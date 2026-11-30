@@ -308,6 +308,7 @@ Each phase ends **shippable and demo-able**: migrations applied, tests green, `d
 - **Done when:** an editor can import a CSV, review, add sources, publish a college, and the public page endpoint returns it with sources and dates; an unverified college returns 404 publicly.
 
 ### Phase 5 — College Finder, closing ranks, compare
+> **Status 2026-11-26: next tool, paused until the owner provides real college data (history.md D-195 to D-197).** Build in three steps, each on its own go-ahead: **5a** Compare + query parser (no new data needed); **5b** closing-rank table, admin CRUD/CSV import and public closing-ranks route (needs closing-rank files and the real India college list); **5c** Finder engine, reasons, ordering and gating (needs READY colleges; the 287 foreign drafts have no fees or sources yet, so none can pass the ready gate). "Near India" = land borders only: Nepal and Bangladesh (Q-7 answered). The unlock-token verifier is built here; Phase 6 issues the tokens.
 - Tables §4.5 (closing ranks first; counselling pages in Phase 7); closing-rank CSV import; finder engine, text parser, gating, reasons, compare; `GET /colleges/{slug}/closing-ranks`.
 - Tests: table-driven query-parser corpus, fit-band boundaries, gating (locked items absent from payload), stable ordering, budget edge cases.
 - **Done when:** the PDF's example ("MBBS under 35 lakh, near India") parses to the expected filters, results are deterministic, and the free/locked split matches the UI.
