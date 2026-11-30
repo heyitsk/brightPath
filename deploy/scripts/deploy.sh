@@ -18,7 +18,14 @@ if [[ -z "$API_HOST" ]]; then
   exit 1
 fi
 
-compose() { docker compose -f docker-compose.prod.yml --env-file .env "$@"; }
+# Always take settings from deploy/.env: a variable exported in the shell would otherwise override it
+# during compose interpolation (e.g. a POSTGRES_PASSWORD left over from a dev .env) and silently
+# give the containers a different password from the one the database was created with.
+compose() {
+  env -u POSTGRES_USER -u POSTGRES_PASSWORD -u POSTGRES_DB -u REDIS_PASSWORD -u API_HOST -u COMPOSE_PROFILES \
+    -u GRAFANA_CLOUD_API_KEY -u BACKUP_METRICS_DIR \
+    docker compose -f docker-compose.prod.yml --env-file .env "$@"
+}
 
 if [[ "${SKIP_PULL:-0}" != "1" ]]; then
   echo "==> Pulling latest code"

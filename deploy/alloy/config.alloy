@@ -1,0 +1,122 @@
+// Grafana Alloy: ships server metrics, container metrics, backup status and container logs to
+// Grafana Cloud (deployment step D5). Runs as the `alloy` service in docker-compose.prod.yml under
+// the compose profile `monitoring`. The connection details come from deploy/.env (GRAFANA_CLOUD_*).
+// Every series and log line carries instance="<INSTANCE_NAME>" so dashboards survive a move to AWS.
+
+// ---------------- where data goes ----------------
+prometheus.remote_write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROM_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROM_USER")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
+    }
+  }
+  external_labels = {
+    instance = sys.env("INSTANCE_NAME"),
+    project  = "brightpath",
+  }
+}
+
+loki.write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_LOKI_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_LOKI_USER")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
+    }
+  }
+  external_labels = {
+    instance = sys.env("INSTANCE_NAME"),
+    project  = "brightpath",
+  }
+}
+
+// ---------------- server: CPU, memory, disk, network + backup status ----------------
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/host/root"
+
+  // Skip the noisy collectors; keep what the alerts and the Node dashboard use.
+  disable_collectors = ["ipvs", "btrfs", "infiniband", "xfs", "zfs", "nfs", "nfsd", "mdadm", "tapestats", "fibrechannel", "powersupplyclass"]
+
+  filesystem {
+    mount_points_exclude = "^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+)($|/)"
+    fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|tmpfs)$"
+  }
+
+  // backup.sh writes brightpath_backup_* here.
+  textfile {
+    directory = "/host/brightpath-metrics"
+  }
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+  scrape_interval = "60s"
+  job_name        = "integrations/node_exporter"
+}
+
+// ---------------- containers: CPU, memory, restarts ----------------
+prometheus.exporter.cadvisor "containers" {
+  docker_host       = "unix:///var/run/docker.sock"
+  storage_duration  = "5m"
+  docker_only       = true
+  enabled_metrics   = ["cpu", "memory", "network", "process"]
+}
+
+prometheus.scrape "containers" {
+  targets         = prometheus.exporter.cadvisor.containers.targets
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+  scrape_interval = "60s"
+  job_name        = "integrations/docker"
+}
+
+// ---------------- logs of the BrightPath containers ----------------
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=brightpath-prod"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.containers.output
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.containers.receiver]
+}
+
+// The API and worker log pino JSON: lift the level into a label so alerts can count errors
+// (pino levels: 30 info, 40 warn, 50 error, 60 fatal).
+loki.process "containers" {
+  forward_to = [loki.write.cloud.receiver]
+
+  stage.match {
+    selector = "{service=~\"api|worker|migrate\"}"
+
+    stage.json {
+      expressions = { level = "level" }
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+}

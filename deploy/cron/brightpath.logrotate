@@ -1,0 +1,9 @@
+# Install: sudo cp deploy/cron/brightpath.logrotate /etc/logrotate.d/brightpath
+/var/log/brightpath/*.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    su deploy deploy
+}
