@@ -98,6 +98,21 @@ export function parseEnv(source: Source) {
     NEWS_FETCH_TIMEOUT_MS: int("NEWS_FETCH_TIMEOUT_MS", 20_000, 1000),
   };
 
+  // Production guards: catch dev values that would otherwise boot fine and fail quietly later.
+  if (NODE_ENV === "production") {
+    for (const origin of env.CORS_ORIGINS) {
+      if (!origin.startsWith("https://") || /localhost|127\.0\.0\.1/.test(origin)) {
+        problems.push(`CORS_ORIGIN must list only https:// addresses that are not localhost in production (got "${origin}")`);
+      }
+    }
+    if (env.NEWS_CONTACT_EMAIL.endsWith(".invalid")) {
+      problems.push("NEWS_CONTACT_EMAIL must be a real address in production (government sites see it)");
+    }
+    if (env.IP_HASH_SALT && env.IP_HASH_SALT.length < 32) {
+      problems.push("IP_HASH_SALT must be at least 32 characters in production (use `openssl rand -hex 32`)");
+    }
+  }
+
   if (problems.length > 0) throw new EnvError(problems);
   return env;
 }

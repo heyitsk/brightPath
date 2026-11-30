@@ -20,6 +20,7 @@ export interface SettingDef {
 }
 
 export const SETTINGS: SettingDef[] = [
+  { key: "site.publicLaunched", description: "Off while staff are still entering data: the website shows a 'coming soon' page instead of its public pages, and the staff admin keeps working. Turn on at launch.", isPublic: true, schema: t.Boolean(), default: false },
   { key: "brand.name", description: "Brand name shown across the site. Null until decided.", isPublic: true, schema: nullableText(80), default: null },
   { key: "contact.phone", description: "Business phone number (call + WhatsApp). Null until added.", isPublic: true, schema: nullableText(20, { pattern: "^\\+?[0-9 ()-]{7,20}$" }), default: null, valueHint: "a phone number of 7 to 20 characters, using digits, spaces, + ( ) or -" },
   { key: "contact.whatsapp", description: "WhatsApp number if different from the phone. Null = use the phone.", isPublic: true, schema: nullableText(20, { pattern: "^\\+?[0-9 ()-]{7,20}$" }), default: null, valueHint: "a phone number of 7 to 20 characters, using digits, spaces, + ( ) or -" },

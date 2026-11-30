@@ -193,6 +193,7 @@ export function getPublicSiteConfig() {
     const [settings, disclaimers] = await Promise.all([getAllSettings(), getActiveDisclaimers()]);
     const v = (key: string) => settings.find((s) => s.key === key)!.value;
     return {
+      site: { publicLaunched: v("site.publicLaunched") as boolean },
       brand: { name: v("brand.name") as string | null },
       contact: {
         phone: v("contact.phone") as string | null,

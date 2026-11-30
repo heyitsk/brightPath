@@ -45,3 +45,15 @@ jobs:
         run: |
           bun run gen:api
           git diff --exit-code docs/openapi.json frontend/src/api/schema.d.ts
+
+  # The production image builds and the production compose file is valid (deploy/README.md).
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t brightpath-backend:ci backend
+      - name: Production compose file is valid
+        run: |
+          cp deploy/env.prod.example deploy/.env
+          docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env config -q

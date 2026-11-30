@@ -1550,6 +1550,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Whether the public website is open. An admin switches it with the setting site.publicLaunched. */
+                        site: {
+                            /** @description false while staff are still entering data: show a 'coming soon' page instead of the public pages, and keep the staff admin working. The public API routes stay open either way (they only ever return ready or published data). */
+                            publicLaunched: boolean;
+                        };
                         brand: {
                             /** @description Brand name, null until decided. The UI shows a placeholder. */
                             name: string | null;

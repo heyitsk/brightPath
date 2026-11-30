@@ -44,6 +44,14 @@ describe("GET /site/config", () => {
     expect(((await call("/site/config")).body as any).company).toEqual({ legalName: "BrightPath Education Pvt Ltd", registrationDetails: "CIN U12345DL2024PTC000000" });
   });
 
+  test("says whether the public site is open: closed by default, opened by an admin", async () => {
+    expect(((await call("/site/config")).body as any).site).toEqual({ publicLaunched: false });
+    const h = await adminHeaders();
+    const put = await call("/admin/settings/site.publicLaunched", { method: "PUT", headers: h, json: { value: true } });
+    expect(put.status).toBe(200);
+    expect(((await call("/site/config")).body as any).site).toEqual({ publicLaunched: true });
+  });
+
   test("does not leak private settings", async () => {
     const h = await adminHeaders();
     await call("/admin/settings/enquiry.alertEmails", { method: "PUT", headers: h, json: { value: ["secret@counsellors.example"] } });

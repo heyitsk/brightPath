@@ -19,6 +19,16 @@ export const siteRoutes = new Elysia({ prefix: "/site", tags: ["Site"] }).get(
     response: {
       200: t.Object(
         {
+          site: t.Object(
+            {
+              publicLaunched: t.Boolean({
+                description:
+                  "false while staff are still entering data: show a 'coming soon' page instead of the public pages, and keep the staff admin working. " +
+                  "The public API routes stay open either way (they only ever return ready or published data).",
+              }),
+            },
+            { description: "Whether the public website is open. An admin switches it with the setting site.publicLaunched." },
+          ),
           brand: t.Object({ name: NullableText("Brand name, null until decided. The UI shows a placeholder.") }),
           contact: t.Object({
             phone: NullableText("Business phone (call + WhatsApp)"),
