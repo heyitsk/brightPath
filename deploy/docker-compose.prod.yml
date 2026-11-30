@@ -108,7 +108,37 @@ services:
     mem_limit: 128m
     logging: *logging
 
+  # Monitoring agent: ships metrics and logs to Grafana Cloud (docs/deploy/runbook.md, "Monitoring").
+  # Off until COMPOSE_PROFILES=monitoring and the GRAFANA_CLOUD_* values are set in .env.
+  alloy:
+    image: grafana/alloy:v1.10.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    command: ["run", "--server.http.listen-addr=127.0.0.1:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      GRAFANA_CLOUD_PROM_URL: ${GRAFANA_CLOUD_PROM_URL:-}
+      GRAFANA_CLOUD_PROM_USER: ${GRAFANA_CLOUD_PROM_USER:-}
+      GRAFANA_CLOUD_LOKI_URL: ${GRAFANA_CLOUD_LOKI_URL:-}
+      GRAFANA_CLOUD_LOKI_USER: ${GRAFANA_CLOUD_LOKI_USER:-}
+      GRAFANA_CLOUD_API_KEY: ${GRAFANA_CLOUD_API_KEY:-}
+      INSTANCE_NAME: ${INSTANCE_NAME:-hostinger-vps}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+      - ${BACKUP_METRICS_DIR:-/var/lib/brightpath-metrics}:/host/brightpath-metrics:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - alloy_data:/var/lib/alloy/data
+    # Host process and cgroup views, so per-container CPU and memory (cAdvisor) can be read.
+    pid: host
+    cgroup: host
+    mem_limit: 256m
+    logging: *logging
+
 volumes:
+  alloy_data:
   pg_data:
   redis_data:
   caddy_data:

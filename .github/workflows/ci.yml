@@ -57,3 +57,8 @@ jobs:
         run: |
           cp deploy/env.prod.example deploy/.env
           docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env config -q
+          docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env --profile monitoring config -q
+      - name: Deploy scripts pass shellcheck
+        run: docker run --rm -v "$PWD/deploy/scripts:/s:ro" koalaman/shellcheck:v0.10.0 /s/deploy.sh /s/server-setup.sh /s/backup.sh /s/restore.sh
+      - name: Alloy config is valid
+        run: docker run --rm -v "$PWD/deploy/alloy:/a:ro" grafana/alloy:v1.10.1 fmt /a/config.alloy > /dev/null
