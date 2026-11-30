@@ -34,6 +34,45 @@ describe("parseEnv", () => {
     expect(env.CORS_ORIGINS).toEqual(["https://a.com", "https://b.com"]);
   });
 
+  describe("production guards", () => {
+    const prod = {
+      ...base,
+      NODE_ENV: "production",
+      CORS_ORIGIN: "https://admin.example.com",
+      NEWS_CONTACT_EMAIL: "news@example.com",
+      IP_HASH_SALT: "a".repeat(64),
+    };
+    const problemsOf = (source: Record<string, string>) => {
+      try {
+        parseEnv(source);
+        return "";
+      } catch (e) {
+        return (e as EnvError).problems.join("|");
+      }
+    };
+
+    test("a complete production env passes", () => {
+      expect(parseEnv(prod).CORS_ORIGINS).toEqual(["https://admin.example.com"]);
+    });
+
+    test("refuses http or localhost CORS origins", () => {
+      expect(problemsOf({ ...prod, CORS_ORIGIN: "http://admin.example.com" })).toContain("CORS_ORIGIN must list only https://");
+      expect(problemsOf({ ...prod, CORS_ORIGIN: "https://admin.example.com,https://localhost:5173" })).toContain('got "https://localhost:5173"');
+    });
+
+    test("refuses the placeholder news contact email", () => {
+      expect(problemsOf({ ...prod, NEWS_CONTACT_EMAIL: "" })).toContain("NEWS_CONTACT_EMAIL must be a real address");
+    });
+
+    test("refuses a short IP hash salt", () => {
+      expect(problemsOf({ ...prod, IP_HASH_SALT: "short" })).toContain("IP_HASH_SALT must be at least 32 characters");
+    });
+
+    test("the same values are fine outside production", () => {
+      expect(() => parseEnv({ ...base, CORS_ORIGIN: "http://localhost:5173", IP_HASH_SALT: "short" })).not.toThrow();
+    });
+  });
+
   test("parses booleans strictly", () => {
     expect(parseEnv({ ...base, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
     expect(() => parseEnv({ ...base, TRUST_PROXY: "maybe" })).toThrow(EnvError);

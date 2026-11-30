@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Deploy or update the backend on the server. Safe to run again at any time.
+#   cd /opt/brightpath && deploy/scripts/deploy.sh
+# Steps: pull main, build the image, start everything (migrations run first), wait for /health.
+set -euo pipefail
+
+DEPLOY_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$DEPLOY_DIR"
+
+if [[ ! -f .env ]]; then
+  echo "deploy/.env is missing. Copy deploy/env.prod.example to deploy/.env and fill it in." >&2
+  exit 1
+fi
+
+API_HOST="$(grep -E '^API_HOST=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")"
+if [[ -z "$API_HOST" ]]; then
+  echo "API_HOST is not set in deploy/.env" >&2
+  exit 1
+fi
+
+compose() { docker compose -f docker-compose.prod.yml --env-file .env "$@"; }
+
+if [[ "${SKIP_PULL:-0}" != "1" ]]; then
+  echo "==> Pulling latest code"
+  git -C "$DEPLOY_DIR/.." pull --ff-only
+fi
+
+echo "==> Building image"
+compose build
+
+echo "==> Starting services (migrations run first)"
+compose up -d --remove-orphans
+
+echo "==> Waiting for https://$API_HOST/health"
+for _ in $(seq 1 45); do
+  if curl -fsS --max-time 5 ${CURL_INSECURE:+-k} "https://$API_HOST/health" >/dev/null 2>&1; then
+    echo "==> Healthy"
+    compose ps
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "!! The API did not become healthy within 90 seconds." >&2
+compose ps >&2
+compose logs --tail=50 migrate api >&2
+exit 1

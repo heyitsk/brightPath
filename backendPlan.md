@@ -1,6 +1,6 @@
 # BrightPath Backend Plan
 
-Status: **Phases 0, 1 and 2 are built (0–1 on 2026-11-06, 2 on 2026-11-07). Phase 3 (rank predictor) is built and the real 2024-2026 NEET figures are loaded as drafts (2026-11-09); publishing waits for the owner. Phases 4–8 are planned only.** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` (D-030 to D-074) is authoritative.
+Status (2026-11-30): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5 is paused until real college data arrives (D-195..D-197). Phases 6 and 7 are planned only. Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
 Sources: `MBBS-Website-What-We-Build-First.pdf` (scope, 4 pages) and `MBBS-Previews-v3-Passport.pdf` (UI sheets 00a–12; data fields below are read from the screens).
 Companion file: [`history.md`](history.md) records every decision and its reason (IDs like `D-012` are referenced here).
 
@@ -324,6 +324,7 @@ Each phase ends **shippable and demo-able**: migrations applied, tests green, `d
 - **Done when:** every UI sheet (01–12) has all of its data available from an endpoint documented in OpenAPI.
 
 ### Phase 8 — Hardening and launch readiness
+> **Deployment first (2026-11-30, history.md D-198..D-203).** Staff must enter college data on a live server before Phases 5–7 finish, so deployment is split out and done now, on a **Hostinger KVM VPS** with Docker Compose + Caddy (`deploy/`), moving to AWS later by `pg_dump`/`pg_restore` + DNS. Steps, each on its own go-ahead: **D0** owner inputs (VPS, domain, backup bucket, emails); **D1** repo production-ready (done 2026-11-30); **D2** server setup and hardening over SSH; **D3** starting data (seed, admin, NEET drafts, 287 foreign colleges as drafts, no mock data); **D4** encrypted off-site nightly backups + a tested restore; **D5** uptime/disk alerts + runbook; **D6** go-live checklist for staff. The public site stays hidden (`site.publicLaunched`) until launch. Load tests and the public launch checklist below stay for later.
 - Cache invalidation review, rate-limit tuning, security checklist (headers, CORS, cookies, dependency audit), backups and restore test, load test of finder/rank endpoints, runbook (failed deliveries, rotating secrets, data refresh each counselling season), deployment config, monitoring/alerting hooks.
 - **Done when:** a written launch checklist is signed off.
 
