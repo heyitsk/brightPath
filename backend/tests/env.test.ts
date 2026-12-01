@@ -41,6 +41,7 @@ describe("parseEnv", () => {
       CORS_ORIGIN: "https://admin.example.com",
       NEWS_CONTACT_EMAIL: "news@example.com",
       IP_HASH_SALT: "a".repeat(64),
+      UNLOCK_TOKEN_SECRET: "b".repeat(64),
     };
     const problemsOf = (source: Record<string, string>) => {
       try {
@@ -64,8 +65,18 @@ describe("parseEnv", () => {
       expect(problemsOf({ ...prod, NEWS_CONTACT_EMAIL: "" })).toContain("NEWS_CONTACT_EMAIL must be a real address");
     });
 
+    test("refuses a missing IP hash salt (it used to fall back to an empty salt)", () => {
+      const { IP_HASH_SALT: _omit, ...noSalt } = prod;
+      expect(problemsOf(noSalt)).toContain("IP_HASH_SALT is required");
+    });
+
     test("refuses a short IP hash salt", () => {
       expect(problemsOf({ ...prod, IP_HASH_SALT: "short" })).toContain("IP_HASH_SALT must be at least 32 characters");
+    });
+
+    test("refuses a missing or short unlock token secret", () => {
+      expect(problemsOf({ ...prod, UNLOCK_TOKEN_SECRET: "" })).toContain("UNLOCK_TOKEN_SECRET is required");
+      expect(problemsOf({ ...prod, UNLOCK_TOKEN_SECRET: "short" })).toContain("UNLOCK_TOKEN_SECRET must be at least 32 characters");
     });
 
     test("the same values are fine outside production", () => {

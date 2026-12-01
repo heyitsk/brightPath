@@ -212,6 +212,7 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | Postgres password | `dc exec postgres psql -U brightpath -d brightpath -c "ALTER ROLE brightpath PASSWORD 'NEW'"`, then put `NEW` in `.env` and run `deploy.sh` |
 | Redis password | change `REDIS_PASSWORD` in `.env`, then `deploy.sh`. Queued news jobs are rebuilt automatically. |
 | `IP_HASH_SALT` | avoid changing it: hashes stored with the old salt stop matching |
+| `UNLOCK_TOKEN_SECRET` | `openssl rand -hex 32`, put it in `.env`, `deploy.sh`. Finder unlock links already given to students stop working; they unlock again by sending the form |
 | Grafana token | create a new token in Grafana Cloud, put it in `.env`, `deploy.sh`, then delete the old token |
 | R2 key | create a new token, `rclone config update r2 access_key_id=... secret_access_key=...`, then delete the old one |
 | Backup key (age) | a new key pair; put the new public key in `.env.backup`. **Keep the old private key**, because the existing backups need it. |
