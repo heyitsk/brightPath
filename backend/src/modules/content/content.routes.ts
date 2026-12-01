@@ -5,9 +5,11 @@ import { staffGuard } from "../../plugins/auth";
 import {
   CountryContentAdminSchema, CountryContentBody, CountryListSchema, CountryPageSchema, FaqListAdminSchema, FaqPublicSchema, FaqScopeSchema, FaqsReplaceBody,
   StateCounsellingAdminSchema, StateCounsellingBody, StateListSchema, StatePageSchema,
+  CreatePageBody, GuideListSchema, PageAdminSchema, PageKindSchema, PageListAdminSchema, PublicGuideSchema, PublicPageSchema, UpdatePageBody,
 } from "./content.schemas";
 import { getCountryContentAdmin, getPublicCountry, listPublicCountries, publishCountryContent, saveCountryContent, unpublishCountryContent } from "./country-content.service";
 import { listFaqsAdmin, publicFaqsBySlug, replaceFaqs } from "./faq.service";
+import { createPage, deletePage, getPageAdmin, getPublicGuide, getPublicPage, listPagesAdmin, listPublicGuides, publishPage, unpublishPage, updatePage } from "./content-page.service";
 import { getPublicStateCounselling, getStateCounsellingAdmin, listPublicStates, publishStateCounselling, saveStateCounselling, unpublishStateCounselling } from "./state-counselling.service";
 
 const editorNote = " Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.";
@@ -60,6 +62,28 @@ export const contentPublicRoutes = new Elysia()
     },
     response: { 200: StatePageSchema, ...errorResponses(404, 422, 429) },
   })
+  .get("/pages/:slug", async (ctx) => sendCacheable(ctx, await getPublicPage(ctx.params.slug), cache), {
+    params: slugParam,
+    detail: {
+      tags: ["Content"],
+      summary: "A site page (About, Contact, legal, How we check)",
+      description: "A published site page. `body` is Markdown: render it with HTML switched off. Guides are under `/guides`. 404 for an unknown or unpublished page. Supports `ETag` / `If-None-Match`.",
+    },
+    response: { 200: PublicPageSchema, ...errorResponses(404, 422, 429) },
+  })
+  .get("/guides", async (ctx) => sendCacheable(ctx, await listPublicGuides(), cache), {
+    detail: { tags: ["Content"], summary: "NEET guides", description: "Published guides (cards: title, summary, dates) in the staff's order. Each guide's page is at `/neet/{slug}` on the site. Supports `ETag` / `If-None-Match`." },
+    response: { 200: GuideListSchema, ...errorResponses(429) },
+  })
+  .get("/guides/:slug", async (ctx) => sendCacheable(ctx, await getPublicGuide(ctx.params.slug), cache), {
+    params: slugParam,
+    detail: {
+      tags: ["Content"],
+      summary: "A NEET guide",
+      description: "A published guide with its sources, check date and FAQs. `body` is Markdown: render it with HTML switched off. 404 for an unknown or unpublished guide. Supports `ETag` / `If-None-Match`.",
+    },
+    response: { 200: PublicGuideSchema, ...errorResponses(404, 422, 429) },
+  })
   .get("/faqs", async (ctx) => sendCacheable(ctx, await publicFaqsBySlug(ctx.query.scope, ctx.query.ref), cache), {
     query: t.Object({ scope: FaqScopeSchema, ref: t.Optional(t.String({ maxLength: 120, description: "The page's slug, for COUNTRY, STATE and GUIDE (e.g. `russia`)" })) }),
     detail: {
@@ -83,6 +107,16 @@ export const contentReadRoutes = new Elysia({ tags: ["Admin · Content"] })
     params: idParam,
     detail: { summary: "A state counselling page (admin)", description: "The page as saved (draft or published), its steps, sources and FAQs, and `missing`: what publishing still needs. Works before anything is written." + anyStaffNote },
     response: { 200: StateCounsellingAdminSchema, ...errorResponses(401, 403, 404, 422) },
+  })
+  .get("/admin/pages", ({ query }) => listPagesAdmin(query), {
+    query: t.Object({ kind: t.Optional(PageKindSchema), status: t.Optional(t.Union([t.Literal("DRAFT"), t.Literal("PUBLISHED")])) }),
+    detail: { summary: "List guides and site pages", description: "Every page, drafts included, grouped by kind and in the staff's order." + anyStaffNote },
+    response: { 200: PageListAdminSchema, ...errorResponses(401, 403, 422) },
+  })
+  .get("/admin/pages/:id", ({ params }) => getPageAdmin(params.id), {
+    params: idParam,
+    detail: { summary: "A guide or site page (admin)", description: "The page as saved, its sources, its FAQs (guides), and `missing`: what publishing still needs." + anyStaffNote },
+    response: { 200: PageAdminSchema, ...errorResponses(401, 403, 404, 422) },
   })
   .get("/admin/faqs", ({ query }) => listFaqsAdmin(query.scope, query.refId), {
     query: faqQuery,
@@ -142,6 +176,53 @@ export const contentAdminRoutes = new Elysia({ tags: ["Admin · Content"] })
     detail: { summary: "Unpublish a state counselling page", description: "Takes the page off the site; the text is kept as a draft." + editorNote },
     response: { 200: StateCounsellingAdminSchema, ...errorResponses(401, 403, 404, 422) },
   })
+  .post(
+    "/admin/pages",
+    async ({ staff, body, set }) => {
+      const res = await createPage(staff, body);
+      set.status = 201;
+      return res;
+    },
+    {
+      body: CreatePageBody,
+      detail: { summary: "Create a guide or site page", description: "Starts as a draft. 422 if the slug is taken or not lower-case-with-hyphens. Long text is Markdown; HTML is refused." + editorNote },
+      response: { 201: PageAdminSchema, ...errorResponses(401, 403, 422) },
+    },
+  )
+  .patch("/admin/pages/:id", ({ staff, params, body }) => updatePage(staff, params.id, body), {
+    params: idParam,
+    body: UpdatePageBody,
+    detail: {
+      summary: "Edit a guide or site page",
+      description: "Send only what changes. The slug can change only until the page is first published (links would break). A published page cannot be saved into an incomplete state." + editorNote,
+    },
+    response: { 200: PageAdminSchema, ...errorResponses(401, 403, 404, 422) },
+  })
+  .post("/admin/pages/:id/publish", ({ staff, params }) => publishPage(staff, params.id), {
+    params: idParam,
+    detail: {
+      summary: "Publish a guide or site page",
+      description: "Every page needs its body. A guide also needs a summary, at least one source and the last-checked date (422 lists what is missing). Publishing fixes the slug for good." + editorNote,
+    },
+    response: { 200: PageAdminSchema, ...errorResponses(401, 403, 404, 422) },
+  })
+  .post("/admin/pages/:id/unpublish", ({ staff, params }) => unpublishPage(staff, params.id), {
+    params: idParam,
+    detail: { summary: "Unpublish a guide or site page", description: "Takes it off the site; the text is kept as a draft and the slug stays reserved." + editorNote },
+    response: { 200: PageAdminSchema, ...errorResponses(401, 403, 404, 422) },
+  })
+  .delete(
+    "/admin/pages/:id",
+    async ({ staff, params }) => {
+      await deletePage(staff, params.id);
+      return { ok: true as const };
+    },
+    {
+      params: idParam,
+      detail: { summary: "Delete a draft page", description: "Only a page that was never published can be deleted (409 otherwise: unpublish it instead)." + editorNote },
+      response: { 200: t.Object({ ok: t.Literal(true) }), ...errorResponses(401, 403, 404, 409, 422) },
+    },
+  )
   .put("/admin/faqs", ({ staff, query, body }) => replaceFaqs(staff, query.scope, query.refId, body.items), {
     query: faqQuery,
     body: FaqsReplaceBody,

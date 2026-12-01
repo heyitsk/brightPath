@@ -219,3 +219,72 @@ export const StatePageSchema = t.Object({
   closingRankYears: t.Array(t.Integer(), { description: "Years for which live colleges in this state have closing ranks (`GET /colleges/{slug}/closing-ranks`), newest first" }),
   meta: t.Object({ disclaimer: t.Object({ key: t.String(), version: t.Integer(), text: t.String({ description: "Show on the page, exactly as written" }) }) }),
 });
+
+// ---- guides and site pages (7c) ----
+
+export const PageKindSchema = t.Union([t.Literal("ABOUT"), t.Literal("CONTACT"), t.Literal("LEGAL"), t.Literal("HOW_WE_CHECK"), t.Literal("GUIDE")], {
+  description: "GUIDE = a NEET guide (shown at /neet/{slug}); the others are site pages (About, Contact, legal pages, How we check)",
+});
+const StatusSchema = t.Union([t.Literal("DRAFT"), t.Literal("PUBLISHED")]);
+
+const pageFields = {
+  slug: t.String({ minLength: 1, maxLength: 120, description: "Web address part, e.g. `aiq-or-state-quota`. Fixed once the page has been published." }),
+  title: t.String({ minLength: 1, maxLength: 160 }),
+  summary: md(300, "One or two lines for cards and search results (required to publish a guide)."),
+  body: md(60000, "The page."),
+  seoTitle: N(t.String({ maxLength: 70 })),
+  seoDescription: N(t.String({ maxLength: 170 })),
+  authorName: N(t.String({ maxLength: 120 })),
+  reviewedBy: N(t.String({ maxLength: 120 })),
+  lastCheckedAt: N(dateInput, "When the page was last checked against its sources (required to publish a guide)"),
+  sort: t.Integer({ minimum: 0, maximum: 100_000, description: "Order in lists, lower first (default 1000)" }),
+  sources: t.Array(t.Object({ sourceId: uuid, checkedAt: dateInput }), { maxItems: 20, description: "Replaces the page's source list, in order (a guide needs at least one to publish)" }),
+};
+
+export const CreatePageBody = t.Object(
+  {
+    kind: PageKindSchema,
+    slug: pageFields.slug,
+    title: pageFields.title,
+    summary: t.Optional(pageFields.summary),
+    body: t.Optional(pageFields.body),
+    seoTitle: t.Optional(pageFields.seoTitle),
+    seoDescription: t.Optional(pageFields.seoDescription),
+    authorName: t.Optional(pageFields.authorName),
+    reviewedBy: t.Optional(pageFields.reviewedBy),
+    lastCheckedAt: t.Optional(pageFields.lastCheckedAt),
+    sort: t.Optional(pageFields.sort),
+    sources: t.Optional(pageFields.sources),
+  },
+  { description: "A new page starts as a draft" },
+);
+
+export const UpdatePageBody = t.Partial(t.Object(pageFields), { description: "Send only what changes. `sources` replaces the list." });
+
+const PageSummary = {
+  id: uuid, slug: t.String(), kind: PageKindSchema, status: StatusSchema, title: t.String(), summary: N(t.String()), sort: t.Integer(),
+  lastCheckedAt: N(iso), publishedAt: N(iso), updatedAt: iso,
+};
+
+export const PageListAdminSchema = t.Object({ items: t.Array(t.Object(PageSummary)) });
+export const PageAdminSchema = t.Object({
+  page: t.Object({
+    ...PageSummary,
+    body: N(t.String()), seoTitle: N(t.String()), seoDescription: N(t.String()), authorName: N(t.String()), reviewedBy: N(t.String()),
+    slugLocked: t.Boolean({ description: "true once the page has been published: the slug can no longer change" }),
+    sources: t.Array(t.Object({ sourceId: uuid, title: t.String(), publisher: N(t.String()), url: N(t.String()), checkedAt: iso })),
+  }),
+  missing: MissingSchema,
+  faqs: t.Array(FaqAdminSchema, { description: "Guides only (edit with `PUT /admin/faqs?scope=GUIDE&refId={id}`); empty for other pages" }),
+});
+
+const PublicPage = t.Object({
+  slug: t.String(), kind: PageKindSchema, title: t.String(), summary: N(t.String()), body: t.String({ description: "Markdown; render with HTML switched off" }),
+  seoTitle: N(t.String()), seoDescription: N(t.String()), authorName: N(t.String()), reviewedBy: N(t.String()),
+  lastCheckedAt: N(iso), publishedAt: N(iso), updatedAt: iso, sources: t.Array(SourceOut),
+});
+export const PublicPageSchema = t.Object({ page: PublicPage });
+export const PublicGuideSchema = t.Object({ guide: PublicPage, faqs: t.Array(FaqPublicSchema) });
+export const GuideListSchema = t.Object({
+  items: t.Array(t.Object({ slug: t.String(), title: t.String(), summary: t.String(), lastCheckedAt: N(iso), publishedAt: N(iso), updatedAt: iso }), { description: "Published guides in the staff's order" }),
+});
