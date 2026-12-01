@@ -8,6 +8,7 @@ import { classify, titleKey } from "./relevance";
 import { urlHash } from "./url";
 import { getSetting } from "../site/site.service";
 import { audit } from "../../lib/audit";
+import { notifySourceHealth } from "../notify/notify.queue";
 
 // Fetch one source, find its notices, store the new ones as candidates, and keep the source's
 // health up to date (plan §15.5 steps 1 to 5, §15.6).
@@ -171,13 +172,19 @@ async function findRepeats(rows: Array<{ id: string; key: string }>, now: Date):
   return out;
 }
 
-/** A source going bad, or coming back, is written to the audit log (and the server log) so it cannot pass unnoticed. Email alerts arrive with the email service (Phase 6). */
+/**
+ * A source going bad, or coming back, is written to the audit log (and the server log) so it cannot pass unnoticed.
+ * Turning BROKEN, and coming back from BROKEN, also emails `news.alertEmails` (Phase 6d) through the notify queue,
+ * which never holds up or fails the fetch.
+ */
 async function recordHealthChange(source: NewsSource, to: NewsSourceStatus, detail: { lastError: string | null; consecutiveFailures: number; consecutiveEmptyRuns: number }) {
   if (source.status === to) return;
   const action = to === "BROKEN" ? "news-source.broken" : to === "DEGRADED" && source.status === "OK" ? "news-source.degraded" : to === "OK" ? "news-source.recovered" : null;
   if (!action) return;
   logger[to === "BROKEN" ? "error" : "warn"]({ source: source.slug, from: source.status, to, ...detail }, "news source health changed");
   await audit(prisma, { actor: null, action, entityType: "NewsSource", entityId: source.id, before: { status: source.status }, after: { status: to, ...detail } });
+  if (to === "BROKEN") await notifySourceHealth(source.id, "BROKEN");
+  else if (to === "OK" && source.status === "BROKEN") await notifySourceHealth(source.id, "OK");
 }
 
 // ---- a real run -------------------------------------------------------------------------

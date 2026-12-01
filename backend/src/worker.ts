@@ -6,6 +6,8 @@ import { env } from "./config/env";
 import { closeEnquiryQueue } from "./modules/enquiry/enquiry.queue";
 import { startEnquiryWorker } from "./modules/enquiry/enquiry.worker";
 import { startNewsWorker } from "./modules/news/news.queue";
+import { closeNotifyQueue } from "./modules/notify/notify.queue";
+import { startNotifyWorker } from "./modules/notify/notify.worker";
 
 // Separate process from the API: `bun run worker` (or `bun run worker:dev`).
 // Register each queue's worker here as the phase that needs it lands.
@@ -19,6 +21,14 @@ workers.push(enquiries.worker);
 stoppers.push(async () => {
   await enquiries.stop();
   await closeEnquiryQueue();
+});
+
+// Phase 6d: staff alert emails (a news source breaking or recovering, the daily news summary).
+const notify = await startNotifyWorker();
+workers.push(notify.worker);
+stoppers.push(async () => {
+  await notify.stop();
+  await closeNotifyQueue();
 });
 
 if (env.NEWS_SCHEDULER_ENABLED) {

@@ -72,7 +72,7 @@ export function detailLines(e: EnquiryForDelivery): Array<[string, string]> {
   return lines.filter((l): l is [string, string] => Boolean(l[1]));
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export function alertEmail(e: EnquiryForDelivery): { subject: string; text: string; html: string } {
   const lines = detailLines(e);
