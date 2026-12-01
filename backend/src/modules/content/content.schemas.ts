@@ -133,3 +133,89 @@ export const CountryPageSchema = t.Object({
   fx: N(t.Object({ currency: t.String(), rateToInr: t.Number(), asOf: t.String({ format: "date" }) }), "Today's rate for the page's currency, null if none is set"),
   meta: t.Object({ disclaimer: t.Object({ key: t.String(), version: t.Integer(), text: t.String({ description: "Show on the page, exactly as written" }) }) }),
 });
+
+// ---- state counselling pages (7b) ----
+
+const StepOut = t.Object({
+  sort: t.Integer(),
+  title: t.String(),
+  description: N(t.String({ description: "Markdown" })),
+  date: N(t.String({ format: "date" }), "null = not announced yet; show `dateNote` or \"date not announced yet\". Never guessed."),
+  dateNote: N(t.String()),
+});
+
+export const StateCounsellingBody = t.Partial(
+  t.Object({
+    counsellingBodyId: N(uuid, "The state's own counselling body (see `/admin/counselling-bodies`) that runs the counselling"),
+    seatsRule: md(2000, "Which seats this counselling fills."),
+    whoCanApply: md(2000, "Who can apply (domicile and other rules)."),
+    seoTitle: N(t.String({ maxLength: 70 })),
+    seoDescription: N(t.String({ maxLength: 170 })),
+    lastCheckedAt: N(dateInput, "When the page was last checked against its sources (not in the future)"),
+    steps: t.Array(
+      t.Object({
+        title: t.String({ maxLength: 120 }),
+        description: t.Optional(md(1000, "What the student does in this step.")),
+        date: t.Optional(N(t.String({ format: "date" }), "Only from the official notice; leave empty until then")),
+        dateNote: t.Optional(N(t.String({ maxLength: 160 }), 'Shown while there is no date, e.g. "After the MCC round 1 result"')),
+      }),
+      { maxItems: 15, description: "The complete list of steps in order; replaces the stored steps" },
+    ),
+    sources: t.Array(t.Object({ sourceId: uuid, checkedAt: dateInput }), { maxItems: 20, description: "Replaces the page's source list, in order" }),
+  }),
+  { description: "Send only what changes. `steps` and `sources` replace the stored lists." },
+);
+
+export const StateCounsellingAdminSchema = t.Object({
+  state: t.Object({ id: uuid, slug: t.String(), name: t.String(), code: t.String(), isLive: t.Boolean() }),
+  counselling: t.Object({
+    status: t.Union([t.Literal("DRAFT"), t.Literal("PUBLISHED")], { description: "PUBLISHED pages show on the site once the state is live" }),
+    publishedAt: N(iso),
+    counsellingBody: N(t.Object({ id: uuid, code: t.String(), name: t.String(), website: N(t.String()) })),
+    seatsRule: N(t.String()),
+    whoCanApply: N(t.String()),
+    seoTitle: N(t.String()),
+    seoDescription: N(t.String()),
+    lastCheckedAt: N(iso),
+    updatedAt: N(iso),
+    steps: t.Array(StepOut),
+    sources: t.Array(t.Object({ sourceId: uuid, title: t.String(), publisher: N(t.String()), url: N(t.String()), checkedAt: iso })),
+  }),
+  missing: MissingSchema,
+  faqs: t.Array(FaqAdminSchema),
+});
+
+export const StateListSchema = t.Object({
+  items: t.Array(
+    t.Object({
+      slug: t.String(),
+      name: t.String(),
+      code: t.String(),
+      isLive: t.Boolean(),
+      hasPage: t.Boolean({ description: "true = `GET /counselling/states/{slug}` has a page to show" }),
+      counsellingBody: N(t.Object({ code: t.String(), name: t.String() }), "Who runs the counselling (states with a page only)"),
+      liveCollegeCount: t.Integer({ description: "Indian colleges in this state that are live on the site" }),
+    }),
+    { description: "States with a page first, then the rest, each in the staff's sort order" },
+  ),
+});
+
+export const StatePageSchema = t.Object({
+  state: t.Object({ slug: t.String(), name: t.String(), code: t.String() }),
+  counselling: t.Object({
+    counsellingBody: N(t.Object({ code: t.String(), name: t.String(), website: N(t.String()) }), "The authority that runs the counselling"),
+    seatsRule: N(t.String({ description: "Markdown" })),
+    whoCanApply: N(t.String({ description: "Markdown" })),
+    seoTitle: N(t.String()),
+    seoDescription: N(t.String()),
+    lastCheckedAt: N(iso),
+    publishedAt: N(iso),
+    updatedAt: N(iso),
+  }),
+  steps: t.Array(StepOut),
+  sources: t.Array(SourceOut),
+  faqs: t.Array(FaqPublicSchema),
+  liveCollegeCount: t.Integer({ description: "The college table comes from `GET /colleges?kind=INDIA&state={slug}`" }),
+  closingRankYears: t.Array(t.Integer(), { description: "Years for which live colleges in this state have closing ranks (`GET /colleges/{slug}/closing-ranks`), newest first" }),
+  meta: t.Object({ disclaimer: t.Object({ key: t.String(), version: t.Integer(), text: t.String({ description: "Show on the page, exactly as written" }) }) }),
+});

@@ -95,3 +95,62 @@ model Faq {
   @@index([scope, refId, sort])
   @@map("faqs")
 }
+
+/// The state counselling page (sheet 08), Phase 7b. One per state. The authority that runs it ("runner") is a
+/// counselling body from Phase 5b, so its name and website live in one place.
+model StateCounselling {
+  stateId           String           @id @db.Uuid
+  state             State            @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  status            ContentStatus    @default(DRAFT)
+  publishedAt       DateTime?
+  counsellingBodyId String?          @db.Uuid
+  counsellingBody   CounsellingBody? @relation(fields: [counsellingBodyId], references: [id], onDelete: Restrict)
+  /// Markdown: which seats this counselling fills.
+  seatsRule         String?
+  /// Markdown: who can apply (domicile and other rules).
+  whoCanApply       String?
+  seoTitle          String?
+  seoDescription    String?
+  lastCheckedAt     DateTime?
+  updatedById       String?          @db.Uuid
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  steps   CounsellingStep[]
+  sources StateCounsellingSource[]
+
+  @@index([status])
+  @@index([counsellingBodyId])
+  @@map("state_counsellings")
+}
+
+/// One step of the counselling process. `date` stays null until the official notice gives it; it is never guessed.
+model CounsellingStep {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  stateId     String           @db.Uuid
+  counselling StateCounselling @relation(fields: [stateId], references: [stateId], onDelete: Cascade)
+  sort        Int
+  title       String
+  /// Markdown.
+  description String?
+  date        DateTime?        @db.Date
+  /// e.g. "Expected in July, after the MCC round 1 result". Shown when there is no date yet.
+  dateNote    String?
+
+  @@index([stateId, sort])
+  @@map("counselling_steps")
+}
+
+model StateCounsellingSource {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  stateId     String           @db.Uuid
+  counselling StateCounselling @relation(fields: [stateId], references: [stateId], onDelete: Cascade)
+  sourceId    String           @db.Uuid
+  source      Source           @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  checkedAt   DateTime
+  sort        Int              @default(0)
+
+  @@unique([stateId, sourceId])
+  @@index([sourceId])
+  @@map("state_counselling_sources")
+}

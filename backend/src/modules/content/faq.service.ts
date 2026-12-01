@@ -84,6 +84,6 @@ export async function publicFaqsBySlug(scope: FaqScope, ref?: string) {
   const slug = ref!.toLowerCase();
   let refId: string | null = null;
   if (scope === "COUNTRY") refId = (await prisma.country.findFirst({ where: { slug, status: "LIVE", content: { is: { status: "PUBLISHED" } } }, select: { id: true } }))?.id ?? null;
-  else if (scope === "STATE") refId = (await prisma.state.findUnique({ where: { slug }, select: { id: true } }))?.id ?? null;
+  else if (scope === "STATE") refId = (await prisma.state.findFirst({ where: { slug, isLive: true, counselling: { is: { status: "PUBLISHED" } } }, select: { id: true } }))?.id ?? null;
   return { items: refId ? await listPublicFaqs(scope, refId) : [] };
 }

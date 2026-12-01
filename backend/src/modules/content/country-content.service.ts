@@ -8,6 +8,7 @@ import { publicWhere } from "../college/college.public.service";
 import { parsePastDate } from "../reference/reference.schemas";
 import { getPublicSiteConfig } from "../site/site.service";
 import { listPublicFaqs, listFaqsFor } from "./faq.service";
+import { checkSourceList, type MissingItem } from "./content.shared";
 
 // Country pages (Phase 7a, history.md D-218 onwards). Staff write the content; the page is public only when the content is
 // PUBLISHED and the country is LIVE. Publishing needs the minimum a student must see with a source (D-220).
@@ -48,7 +49,6 @@ const include = {
 } satisfies Prisma.CountryContentInclude;
 type Row = Prisma.CountryContentGetPayload<{ include: typeof include }>;
 
-export type MissingItem = { field: string; message: string };
 
 /** What publishing still needs. Empty = ready. */
 export function missingFor(c: { intro: string | null; whyStudy: string[]; recognitionExplainer: string | null; lastCheckedAt: Date | null; sourceCount: number }): MissingItem[] {
@@ -161,18 +161,7 @@ async function validate(input: CountryContentInput): Promise<{ data: Prisma.Coun
     if (input.lastCheckedAt === null) lastCheckedAt = null;
     else try { lastCheckedAt = parsePastDate("lastCheckedAt", input.lastCheckedAt); } catch (e) { errors.push(...((e as AppError).fields ?? [])); }
   }
-  let sources: Array<{ sourceId: string; checkedAt: Date }> | undefined;
-  if (input.sources) {
-    sources = [];
-    const seen = new Set<string>();
-    const found = new Set((await prisma.source.findMany({ where: { id: { in: input.sources.map((s) => s.sourceId) } }, select: { id: true } })).map((s) => s.id));
-    input.sources.forEach((s, i) => {
-      if (!found.has(s.sourceId)) errors.push({ path: `sources[${i}].sourceId`, message: "There is no source with this id." });
-      if (seen.has(s.sourceId)) errors.push({ path: `sources[${i}].sourceId`, message: "This source is listed twice." });
-      seen.add(s.sourceId);
-      try { sources!.push({ sourceId: s.sourceId, checkedAt: parsePastDate(`sources[${i}].checkedAt`, s.checkedAt) }); } catch (e) { errors.push(...((e as AppError).fields ?? [])); }
-    });
-  }
+  const sources = input.sources ? await checkSourceList(input.sources, errors) : undefined;
   if (errors.length) fail(errors);
 
   const data: Prisma.CountryContentUncheckedUpdateInput = {};
