@@ -4,7 +4,8 @@ import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { deliveryAdapters } from "./delivery";
 import { PermanentDeliveryError, type EnquiryContext, type EnquiryForDelivery } from "./delivery/types";
-import { deliveryJobId, ENQUIRY_QUEUE, enquiryQueue, type DeliverJobData, type DeliveryChannelName } from "./enquiry.queue";
+import { applyRetention } from "./enquiry.anonymise";
+import { deliveryJobId, ENQUIRY_QUEUE, enquiryQueue, type DeliverJobData, type DeliveryChannelName, type EraseJobData } from "./enquiry.queue";
 
 // The worker side of enquiry delivery (plan §5.4 steps 4–6). Each channel is its own job and is
 // retried on its own (8 attempts, exponential from 30 s, about 2 hours). The database row is the
@@ -17,6 +18,8 @@ export const DEFAULT_MAX_ATTEMPTS = 8;
 export const SWEEP_GRACE_MS = 5 * 60_000;
 const SWEEP_EVERY_MS = 10 * 60_000;
 const SWEEP_SCHEDULER_ID = "enquiry-sweep";
+const RETENTION_SCHEDULER_ID = "enquiry-retention";
+const DAY_MS = 86_400_000;
 const LIVE_STATES = new Set(["waiting", "delayed", "active", "prioritized", "waiting-children"]);
 
 export type DeliveryOutcome = "sent" | "already-sent" | "not-ready" | "skipped";
@@ -110,7 +113,15 @@ export async function sweepPendingDeliveries(now = new Date()): Promise<{ queued
   return { queued, notReady };
 }
 
-type JobData = DeliverJobData | Record<string, never>;
+/** Anonymising: blank the student's row in the Sheet. Throws (and so retries) while the Sheet cannot be reached. */
+export async function eraseSheetRow(enquiryId: string): Promise<{ erased: boolean }> {
+  const adapter = deliveryAdapters.GOOGLE_SHEET;
+  const reason = await adapter.notReadyReason();
+  if (reason) throw new Error(`Cannot clear the Sheet row yet: ${reason}`);
+  return adapter.erase ? adapter.erase(enquiryId) : { erased: false };
+}
+
+type JobData = DeliverJobData | EraseJobData | Record<string, never>;
 
 async function handleJob(job: Job<JobData>) {
   if (job.name === "sweep") {
@@ -118,6 +129,8 @@ async function handleJob(job: Job<JobData>) {
     if (result.queued > 0) logger.info(result, "enquiry sweep queued pending deliveries");
     return result;
   }
+  if (job.name === "retention") return applyRetention();
+  if (job.name === "erase-sheet-row") return eraseSheetRow((job.data as EraseJobData).enquiryId);
   const { enquiryId, channel } = job.data as DeliverJobData;
   return deliverOnce(enquiryId, channel, { attemptsMade: job.attemptsMade, maxAttempts: job.opts.attempts ?? DEFAULT_MAX_ATTEMPTS });
 }
@@ -126,10 +139,14 @@ async function handleJob(job: Job<JobData>) {
 export async function startEnquiryWorker(): Promise<{ worker: Worker; stop: () => Promise<void> }> {
   const worker = new Worker<JobData>(ENQUIRY_QUEUE, handleJob, { connection: bullConnection, concurrency: 4 });
   worker.on("failed", (job, err) => {
-    if (job?.name === "sweep") logger.error({ err: err.message }, "enquiry sweep failed");
+    if (job?.name === "sweep" || job?.name === "retention") logger.error({ job: job.name, err: err.message }, "enquiry maintenance job failed");
+    if (job?.name === "erase-sheet-row" && job.attemptsMade >= (job.opts.attempts ?? DEFAULT_MAX_ATTEMPTS)) {
+      logger.error({ enquiryId: (job.data as EraseJobData).enquiryId, err: err.message }, "could not clear an anonymised enquiry's Sheet row; clear it by hand");
+    }
   });
 
   await enquiryQueue().upsertJobScheduler(SWEEP_SCHEDULER_ID, { every: SWEEP_EVERY_MS }, { name: "sweep", data: {}, opts: { attempts: 1 } });
+  await enquiryQueue().upsertJobScheduler(RETENTION_SCHEDULER_ID, { every: DAY_MS }, { name: "retention", data: {}, opts: { attempts: 3 } });
 
   for (const [channel, adapter] of Object.entries(deliveryAdapters)) {
     const reason = await adapter.notReadyReason();

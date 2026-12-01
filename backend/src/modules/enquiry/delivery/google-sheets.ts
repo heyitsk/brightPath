@@ -118,4 +118,17 @@ export const googleSheetsAdapter: DeliveryAdapter = {
     const rows = ids.length === 0 ? [SHEET_HEADER, sheetRow(enquiry)] : [sheetRow(enquiry)];
     return { externalRef: await append(account, rows) };
   },
+
+  // Anonymising: the row is found by the enquiry id in column A (never by a stored row number, so
+  // sorting or filtering the Sheet cannot make it blank the wrong student). The id stays, so the
+  // row still lines up with the database; every other cell is emptied and the name says why.
+  async erase(enquiryId) {
+    const account = serviceAccount();
+    if (!account || !env.GOOGLE_SHEET_ID) throw new Error("The Google Sheet is not set up, so its row cannot be cleared yet.");
+    const row = (await columnA(account)).indexOf(enquiryId) + 1;
+    if (row === 0) return { erased: false };
+    const blank = SHEET_HEADER.map((_, i) => (i === 0 ? enquiryId : i === 2 ? "Anonymised" : ""));
+    await sheets(account, `/values/${encodeURIComponent(range(`A${row}`))}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [blank] }) });
+    return { erased: true };
+  },
 };

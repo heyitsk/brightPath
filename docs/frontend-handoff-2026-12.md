@@ -1,4 +1,4 @@
-# Frontend handoff: backend changes in PRs #24–#32 and Phase 6a
+# Frontend handoff: backend changes in PRs #24–#32 and Phase 6 (enquiries)
 
 API version went from **0.16.3** to **0.21.0**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
@@ -169,7 +169,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 ---
 
 ## 8. Enquiry form (Phase 6a, API 0.22.0)
-`POST /enquiries` connects "Talk to a counsellor" (`components/site/TalkToCounsellor.tsx`), the Contact page and, later, the Finder's unlock form. Counsellor alerts (Sheet + email) are sent in the background by the next backend step; the form works now.
+`POST /enquiries` connects "Talk to a counsellor" (`components/site/TalkToCounsellor.tsx`), the Contact page and, later, the Finder's unlock form. Counsellor alerts (Sheet + email) are sent in the background by the worker (Phase 6b); the form doesn't wait for them.
 
 **Body:** `name`, `phone`, `city`, `consent` (the `ENQUIRY_CONSENT` checkbox), `source`, plus optional `message`, `pageUrl`, `context` and `website`.
 - `source`: where the form is. One of `HEADER_CTA`, `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK`.
@@ -196,7 +196,57 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 
 **Send it from the browser, not from a server action.** The 5-per-hour limit is per visitor IP. If the website's server sent the form without forwarding the visitor's IP (section 7), every student would share one limit of 5 an hour. Posting straight from the browser to `https://api.<domain>/enquiries` avoids this. CORS already allows the site's own address.
 
-**Admin screens for enquiries come with step 6c.** Don't build them yet.
+---
+
+## 9. Enquiry admin screens (Phase 6c, API 0.24.0)
+**Who:** COUNSELLOR and ADMIN. An EDITOR gets 403, so hide the Enquiries menu item for editors. Anonymising is ADMIN only. Every write needs the usual `X-BP-Admin: 1` header.
+
+**Badges and the channel warning:** `GET /admin/enquiries/stats` returns:
+- `new` and `newLast24h`, for the menu badge
+- `byStatus`
+- `failedDeliveries`, for a badge on the failed-deliveries screen
+- `channels[]` (`{ channel, ready, reason }`). When a channel is not ready, show a banner with `reason`, for example "Email is not set up yet: RESEND_API_KEY is not set on the server." Enquiries still arrive; they're sent once the channel is set up.
+
+**List:** `GET /admin/enquiries`, newest first, cursor paging (`limit`, `cursor`, `nextCursor`).
+- **Filters:**
+  - `status`: one tab per status; label the tabs with `counts`, which ignores the status filter.
+  - `source`
+  - `assignee`: `me` or `none`. "Assigned to me" and "Unassigned" are handy quick filters.
+  - `from` / `to`: a date such as `2026-12-01` means that whole day, India time.
+  - `isRepeat`, `deliveryFailed`
+  - `q`: a name, or the last 4 or more digits of a phone. Fewer than 4 digits returns 422 on `q`.
+- **Row:**
+  - `name`, `phoneMasked` (`+91 98xxxxx210`), `city`, `source`, `status`, `assignedTo`
+  - `rankSummary`: one line, show it as-is.
+  - `isRepeat`: show a "Repeat" tag.
+  - `anonymised`
+  - `deliveries[]`: two small badges, Sheet and Email, coloured by `PENDING` / `SENT` / `FAILED`.
+
+**Detail:** `GET /admin/enquiries/{id}`.
+- The full `phone`: make it a `tel:` link and a WhatsApp link.
+- `message`, `context` (score, category, budget, countries, colleges, search text), `pageUrl`, `consent`.
+- `deliveries[]` with `attempts` and `lastError`.
+- `notes[]`, newest first.
+- `samePhone[]`: the student's other enquiries, linked.
+- Opening the page is logged (`enquiry.view`), so don't prefetch details for every row in the list.
+
+**Working an enquiry:**
+- `PATCH /admin/enquiries/{id}` with `{ status }` and/or `{ assignedToId }` (`null` = nobody). Fill the assignee dropdown from the staff list. Assigning is for information only: every counsellor sees every enquiry.
+- `POST /admin/enquiries/{id}/notes` with `{ body }` (1–2000 characters) returns 201 with the note. Notes cannot be edited or deleted, so say so near the box.
+- Statuses: `NEW`, `CONTACTED`, `CALLBACK_SCHEDULED`, `CLOSED_WON`, `CLOSED_LOST`, `SPAM`.
+
+**Failed deliveries:**
+- `GET /admin/enquiry-deliveries` (default `status=FAILED`) lists each one with `lastError` and a link to its enquiry.
+- "Send again" calls `POST /admin/enquiry-deliveries/{id}/retry`. A delivery that was already sent returns 409.
+- "Send all again" calls `POST /admin/enquiry-deliveries/retry-failed`.
+- `queued: false` means the queue was busy. Say it will go out within 10 minutes.
+
+**Anonymise (ADMIN):** `POST /admin/enquiries/{id}/anonymise`.
+- Show a confirm dialog: "This removes the student's name, phone, city, message and notes from **all their enquiries** (same phone number) and clears their row in the Google Sheet. It cannot be undone. Emails already sent stay in counsellors' inboxes."
+- The answer has `anonymised` (how many enquiries) and `sheetRows.notQueued`. If `notQueued` is above 0, tell the admin to delete that row in the Sheet by hand.
+- After this, the enquiry shows "Anonymised" and refuses new notes (409).
+
+Enquiries older than the setting `enquiry.retentionMonths` (default 24) are anonymised automatically every day. That setting already appears on the settings screen.
 
 ---
 
@@ -207,7 +257,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 4. **`sitemap.xml`** from `/sitemap`.
 5. **Before the public launch:** section 7 (forward the visitor's IP).
 6. **Enquiry form** (section 8): connect "Talk to a counsellor" and the Contact page.
+7. **Enquiry admin screens** (section 9): list, detail with notes, failed deliveries, anonymise.
 
 ## Not built yet (don't build UI for these)
 - **College Finder and Compare** (5a/5c): wait for real college data.
-- **Enquiry admin screens** (Phase 6c): the list, detail, notes and failed deliveries come in a later backend step.

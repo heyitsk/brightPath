@@ -47,6 +47,11 @@ export interface DeliveryAdapter {
   /** Null when the channel can send; otherwise why not, in plain words ("RESEND_API_KEY is not set"). */
   notReadyReason(): Promise<string | null>;
   send(enquiry: EnquiryForDelivery): Promise<SendResult>;
+  /**
+   * Remove what an earlier send left with the provider, when that is possible (anonymising, 6c).
+   * Only the Sheet can: an email already in someone's inbox cannot be recalled.
+   */
+  erase?(enquiryId: string): Promise<{ erased: boolean }>;
 }
 
 /**

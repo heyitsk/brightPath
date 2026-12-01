@@ -9,11 +9,14 @@ import { logger } from "../../lib/logger";
 export const ENQUIRY_QUEUE = "enquiry";
 export type DeliveryChannelName = "GOOGLE_SHEET" | "EMAIL";
 export type DeliverJobData = { enquiryId: string; channel: DeliveryChannelName };
+/** Anonymising (6c): blank the student's row in the Sheet. */
+export type EraseJobData = { enquiryId: string };
 
 /** Queueing must never hold up the student's answer: give up after this long (the 6b sweep sends it later). */
 const ENQUEUE_TIMEOUT_MS = 2000;
 
 export const deliveryJobId = (enquiryId: string, channel: DeliveryChannelName) => `${channel}-${enquiryId}`;
+export const eraseJobId = (enquiryId: string) => `erase-${enquiryId}`;
 
 let queue: Queue | null = null;
 export function enquiryQueue(): Queue {
@@ -39,27 +42,36 @@ async function addDeliveries(enquiryId: string, channels: DeliveryChannelName[])
   );
 }
 
-/** Swappable so tests can simulate a Redis outage. */
-export const enquiryQueueHooks = { add: addDeliveries };
+async function addErasures(enquiryIds: string[]) {
+  await enquiryQueue().addBulk(enquiryIds.map((enquiryId) => ({ name: "erase-sheet-row", data: { enquiryId } satisfies EraseJobData, opts: { jobId: eraseJobId(enquiryId) } })));
+}
 
-/**
- * Queue the deliveries of a saved enquiry. Never throws: if Redis is down or slow the enquiry is
- * already safe in the database, its deliveries stay PENDING, and the sweep queues them later.
- */
-export async function enqueueDeliveries(enquiryId: string, channels: DeliveryChannelName[]): Promise<boolean> {
+/** Swappable so tests can simulate a Redis outage. */
+export const enquiryQueueHooks = { add: addDeliveries, addErasures };
+
+/** Runs a queue call, giving up after ENQUEUE_TIMEOUT_MS. True when it went through; never throws. */
+export async function queueWithin(what: string, ids: Record<string, unknown>, run: () => Promise<unknown>): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      enquiryQueueHooks.add(enquiryId, channels),
+      run(),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`queueing took longer than ${ENQUEUE_TIMEOUT_MS} ms`)), ENQUEUE_TIMEOUT_MS);
       }),
     ]);
     return true;
   } catch (err) {
-    logger.warn({ enquiryId, err: (err as Error).message }, "could not queue enquiry delivery; it stays pending for the sweep");
+    logger.warn({ ...ids, err: (err as Error).message }, `could not queue ${what}`);
     return false;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Queue the deliveries of a saved enquiry. Never throws: if Redis is down or slow the enquiry is
+ * already safe in the database, its deliveries stay PENDING, and the sweep queues them later.
+ */
+export async function enqueueDeliveries(enquiryId: string, channels: DeliveryChannelName[]): Promise<boolean> {
+  return queueWithin("enquiry delivery; it stays pending for the sweep", { enquiryId }, () => enquiryQueueHooks.add(enquiryId, channels));
 }
