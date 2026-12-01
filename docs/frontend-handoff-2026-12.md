@@ -1,12 +1,13 @@
-# Frontend handoff: backend changes in PRs #24–#32 and Phase 6 (enquiries)
+# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6)
 
-API version went from **0.16.3** to **0.21.0**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+*Last updated 2026-12-02.* API version went from **0.16.3** to **0.24.1**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
 - **Admin access:**
   - admin reads are open to every staff role (COUNSELLOR too); writes need EDITOR or ADMIN
   - the featured lists need ADMIN
+  - **exception, the enquiry screens (section 9):** only COUNSELLOR and ADMIN. An EDITOR gets 403 on every `/admin/enquiries*` and `/admin/enquiry-deliveries*` route, so hide that menu for editors
   - every write needs the `X-BP-Admin: 1` header, as before
 - **Publishing:**
   - staff pages have a `status` of DRAFT or PUBLISHED
@@ -15,6 +16,27 @@ API version went from **0.16.3** to **0.21.0**. PR #32 changed only deployment (
   - a published page can't be saved incomplete; the save returns the same 422, and the fix is to unpublish first
 - **Public pages:** a public page that is not published, or whose country or state is not live, returns **404**. Treat it as "page not found".
 - **Disclaimers:** public responses that carry `meta.disclaimer` must show its `text` exactly as written.
+
+---
+
+## Where the project stands (2026-12-02): read this first
+
+**Backend: everything that can be built is built.** The rest waits on the server, real data or the client's accounts. For the frontend this means:
+
+| Area | Backend | What the frontend should do |
+|---|---|---|
+| Coming-soon switch, admin login | Ready | **Build first.** The site goes on the VPS for staff data entry soon, with public pages hidden |
+| College, fee, closing-rank, country, state, guide and page admin; bulk upload | Ready | Build next: staff use these for weeks before launch |
+| Public pages (colleges, countries, states, guides, news, menus, sitemap) | Ready | Swap the sample data for the real endpoints |
+| NEET Rank Predictor | Ready, but no year is published yet | `GET /neet/rank` answers **404 `NOT_PUBLISHED_YET`** until staff publish a year. Show a friendly "coming soon" state for that code |
+| Enquiry form | Ready (section 8) | Connect it |
+| Enquiry admin | Ready (section 9) | Build the screens |
+| Enquiry emails and Google Sheet | Built, **not switched on**: the client's Resend and Google accounts don't exist yet | Nothing extra. Enquiries are saved and wait, then go out once the accounts are added. `GET /admin/enquiries/stats` → `channels[]` says which channel isn't set up; show it as a banner |
+| News alert emails | Built, off until Resend is set up and `news.alertEmails` has addresses | No UI needed (section 10) |
+| College Finder, Compare | **Not built**: waiting for real college data | Don't build yet |
+| Turnstile / CAPTCHA | Not built (off by decision Q-2) | Don't add one; the honeypot (section 8) is the spam check |
+
+**Known frontend issue:** `frontend/src/components/admin/imports/data.ts` has no label for the upload kind `CLOSING_RANKS`, added in 0.17.0, so `tsc` fails there. Add a label such as "Closing ranks". CI doesn't run the frontend `tsc` (it only checks that `schema.d.ts` is up to date), so this won't show up there.
 
 ---
 
@@ -246,20 +268,46 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 - The answer has `anonymised` (how many enquiries) and `sheetRows.notQueued`. If `notQueued` is above 0, tell the admin to delete that row in the Sheet by hand.
 - After this, the enquiry shows "Anonymised" and refuses new notes (409).
 
-**News alert emails (Phase 6d, API 0.24.1):** a new setting `news.alertEmails` appears on the settings screen with no UI work. Optionally, on the news sources screen, add the hint "Get an email when a source breaks: add addresses in Settings → news.alertEmails".
+Enquiries older than the setting `enquiry.retentionMonths` (default 24) are anonymised automatically every day.
 
-Enquiries older than the setting `enquiry.retentionMonths` (default 24) are anonymised automatically every day. That setting already appears on the settings screen.
+---
+
+## 10. New settings and alert emails (Phase 6b–6d, API 0.23.0–0.24.1)
+Three settings were added. They appear on the existing settings screen automatically, so no new screen is needed:
+
+| Key | What it does | Default |
+|---|---|---|
+| `enquiry.alertEmails` | Counsellors who get an email for every new enquiry (up to 20) | empty = the email channel shows "not set up yet" |
+| `news.alertEmails` | Staff who get news alerts: a source breaking, a source working again, and a daily summary at 9:00 India time of notices waiting and sources needing attention | empty = no news emails |
+| `enquiry.retentionMonths` | Enquiries older than this are anonymised every day | 24 |
+
+Optional hints near the relevant screens:
+- On the news sources screen: "Get an email when a source breaks: add addresses in Settings → news.alertEmails".
+- On the enquiry list, when `channels[]` shows EMAIL not ready because of missing addresses: "Add counsellor addresses in Settings → enquiry.alertEmails".
+
+No public route changed in 0.23.0 or 0.24.1.
 
 ---
 
 ## Suggested frontend order
-1. **Coming-soon switch** (`site.publicLaunched`): needed before the deploy.
-2. **Admin screens staff will use first:** closing ranks (college edit + upload kind + counselling bodies), country page editor, state page editor, pages & guides, FAQ editor, featured lists on the homepage admin.
-3. **Swap the sample data files for the real endpoints:** `countries.ts` → `/countries/{slug}`, `states.ts` → `/counselling/states/{slug}`, `home.ts` guides/destinations → `/guides` + `/countries` + `featured`, `navigation.server.ts` → `/navigation/explore`; then new routes `/neet/{slug}` and `/{about,contact,…}`, plus the closing-rank table on India college pages.
-4. **`sitemap.xml`** from `/sitemap`.
-5. **Before the public launch:** section 7 (forward the visitor's IP).
-6. **Enquiry form** (section 8): connect "Talk to a counsellor" and the Contact page.
-7. **Enquiry admin screens** (section 9): list, detail with notes, failed deliveries, anonymise.
+0. **Fix the `CLOSING_RANKS` label** in `admin/imports/data.ts` so `tsc` passes.
+1. **Coming-soon switch** (`site.publicLaunched`, section 1): needed before the VPS deploy.
+2. **Admin screens staff use first, for data entry:**
+   - college edit with fees, sources and closing ranks, plus the closing-ranks upload kind and counselling bodies
+   - country page editor and state page editor
+   - pages and guides, and the FAQ editor
+   - featured lists on the homepage admin
+3. **Enquiry admin screens** (section 9): list, detail with notes, failed deliveries, anonymise, and the "not set up yet" banner. Counsellors need these as soon as the form is live.
+4. **Enquiry form** (section 8): connect "Talk to a counsellor" and the Contact page, sent **from the browser**.
+5. **Swap the sample data files for the real endpoints:**
+   - `countries.ts` → `/countries/{slug}`
+   - `states.ts` → `/counselling/states/{slug}`
+   - `home.ts` guides and destinations → `/guides` + `/countries` + `featured`
+   - `navigation.server.ts` → `/navigation/explore`
+   - then the new routes `/neet/{slug}` and `/{about,contact,…}`, and the closing-rank table on India college pages
+6. **`sitemap.xml`** from `/sitemap`.
+7. **Before the public launch:** section 7 (forward the visitor's IP on server-side calls), and the `NOT_PUBLISHED_YET` state on the rank predictor.
 
 ## Not built yet (don't build UI for these)
-- **College Finder and Compare** (5a/5c): wait for real college data.
+- **College Finder and Compare** (backend 5a/5c): waiting for real college data. The unlock token from the enquiry form (section 8) is already issued, so keep storing it.
+- **Turnstile / CAPTCHA:** not planned for launch.
