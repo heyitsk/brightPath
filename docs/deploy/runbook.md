@@ -246,4 +246,8 @@ The adapter looks for the enquiry id in column A before adding a row, so a retry
 
 - `dc logs --tail=50 worker` after a deploy says `enquiry channel ready` or `enquiry channel not set up yet` with the reason, for each channel.
 - Send a test enquiry from the website. Within a minute the email arrives and a row appears.
-- A delivery is retried 8 times over about 2 hours (429, 5xx, timeouts). A refusal that retrying cannot fix (wrong key, Sheet not shared, sender not verified) marks it `FAILED` at once, with the provider's answer in `lastError`. Fix the setting; the admin "send again" button comes in Phase 6c.
+- A delivery is retried 8 times over about 2 hours (429, 5xx, timeouts). A refusal that retrying cannot fix (wrong key, Sheet not shared, sender not verified) marks it `FAILED` at once, with the provider's answer in `lastError`. Fix the setting, then use **Send again** (or **Send all again**) on the admin's failed-deliveries screen.
+
+### 7.4 A student asks to be erased
+
+An ADMIN opens the enquiry and presses **Anonymise**. All enquiries from that phone are anonymised and the student's Sheet row is blanked by the worker (only the enquiry id and "Anonymised" remain). If the answer says rows were not queued, find the enquiry id in column A of the Sheet and clear that row by hand. Alert emails already sent stay in counsellors' inboxes: ask them to delete it. Enquiries older than `enquiry.retentionMonths` (default 24) are anonymised automatically every day, and their Sheet rows are blanked the same way. The blank rows stay in the Sheet; deleting them is a manual tidy-up (Q-3).

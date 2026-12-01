@@ -9,6 +9,8 @@ export interface FakeAdapter extends DeliveryAdapter {
   failTimes: number;
   /** Non-null = every send fails for good with this message. */
   failPermanently: string | null;
+  /** Enquiry ids whose provider copy was erased. */
+  erased: string[];
 }
 
 /** An adapter that records what it was asked to send instead of calling a provider. Tests script it. */
@@ -19,6 +21,7 @@ export function createFakeAdapter(channel: DeliveryChannelName): FakeAdapter {
     notReady: null,
     failTimes: 0,
     failPermanently: null,
+    erased: [],
     async notReadyReason() {
       return fake.notReady;
     },
@@ -30,6 +33,14 @@ export function createFakeAdapter(channel: DeliveryChannelName): FakeAdapter {
       }
       fake.sent.push(enquiry);
       return { externalRef: `${channel.toLowerCase()}-ref-${fake.sent.length}` };
+    },
+    async erase(enquiryId: string) {
+      if (fake.failTimes > 0) {
+        fake.failTimes--;
+        throw new Error(`${channel} provider answered 503`);
+      }
+      fake.erased.push(enquiryId);
+      return { erased: true };
     },
   };
   return fake;

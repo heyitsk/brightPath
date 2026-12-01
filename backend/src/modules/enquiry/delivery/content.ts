@@ -34,7 +34,7 @@ export function rupees(n: number): string {
 }
 
 /** "AIR 1,23,456 to 1,24,000 (NEET 2024, approximate); OBC rank 45,000" or the reason there is none. */
-export function rankLine(e: EnquiryForDelivery): string | null {
+export function rankLine(e: Pick<EnquiryForDelivery, "context">): string | null {
   const c = e.context;
   if (c.score === null || c.score === undefined) return null;
   const who = `Score ${c.score}${c.category ? `, ${c.category}` : ""}${c.pwd ? ", PwD" : ""}`;
