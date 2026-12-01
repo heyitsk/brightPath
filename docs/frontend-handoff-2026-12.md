@@ -1,6 +1,6 @@
-# Frontend handoff: backend changes in PRs #24–#30
+# Frontend handoff: backend changes in PRs #24–#32
 
-API version went from **0.16.3** to **0.21.0**. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+API version went from **0.16.3** to **0.21.0**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
@@ -27,7 +27,7 @@ API version went from **0.16.3** to **0.21.0**. All changes add new things; noth
 - Website at `https://mbbspathfinder.com` (www redirects to it), API at `https://api.mbbspathfinder.com`, both behind one Caddy.
 - The image is built by `deploy/frontend.Dockerfile` from `frontend/` with `bun run build`, and runs with `react-router-serve` on port 3000. Nothing in `frontend/` needs to change for this.
 - `VITE_API_URL` is set at **build time** to `https://api.<domain>`. `API_URL` is set at run time to the internal address `http://api:4000`, so server-side loaders never leave the server.
-- **One small change is needed before the public launch** (backend item D-210). Every server-side call to the API comes from the website container, so all visitors would share one rate-limit bucket. Fix: in `src/api/client.server.ts`, pass the visitor's `X-Forwarded-For` header (Caddy sets it on the request the website receives) to the API on each server-side call, e.g. with openapi-fetch's per-request `headers`. The API trusts that header, and only Caddy and the website can reach it.
+- **One small change is needed before the public launch** (backend item D-236): forward the visitor's IP on server-side API calls. Details in section 7.
 
 ---
 
@@ -144,11 +144,36 @@ API version went from **0.16.3** to **0.21.0**. All changes add new things; noth
 
 ---
 
+## 7. Forward the visitor's IP on server-side calls (D-236, before the public launch)
+**Why:** the API limits each visitor IP to 300 requests a minute. Browser calls (the admin) go through Caddy, which tells the API the real IP. But page loaders call the API from the website's own server (`http://api:4000`), so without this change the API sees **one IP (the website container) for every visitor**. On a busy day everyone would share one limit and start getting 429 errors.
+
+**What to change** (only `src/api/client.server.ts` and the loaders that call it): Caddy puts the visitor's real IP in the `X-Forwarded-For` header of the request the website receives. Pass that header on to the API on every server-side call. For example:
+```ts
+// src/api/client.server.ts
+export function forwardedHeaders(request: Request): HeadersInit {
+  const ip = request.headers.get('x-forwarded-for')
+  return ip ? { 'x-forwarded-for': ip } : {}
+}
+
+// in a loader
+export async function loader({ request, params }: Route.LoaderArgs) {
+  return unwrap(await api.GET('/countries/{slug}', { params: { path: { slug: params.slug } }, headers: forwardedHeaders(request) }))
+}
+```
+(Or wrap `api` in a helper that takes `request`, so no loader can forget it.)
+
+**Is it safe?** Yes. The API trusts `X-Forwarded-For` only because nobody else can reach it directly: its port is not open to the internet, and Caddy overwrites any `X-Forwarded-For` a visitor tries to send. **How to check:** after deploying, load a public page a few times and look at the API's `ratelimit-remaining` behaviour per visitor, or ask the backend owner to check the logs. Different visitors must no longer share one counter.
+
+Not needed while `site.publicLaunched` is false (only staff use the site then).
+
+---
+
 ## Suggested frontend order
 1. **Coming-soon switch** (`site.publicLaunched`): needed before the deploy.
 2. **Admin screens staff will use first:** closing ranks (college edit + upload kind + counselling bodies), country page editor, state page editor, pages & guides, FAQ editor, featured lists on the homepage admin.
 3. **Swap the sample data files for the real endpoints:** `countries.ts` → `/countries/{slug}`, `states.ts` → `/counselling/states/{slug}`, `home.ts` guides/destinations → `/guides` + `/countries` + `featured`, `navigation.server.ts` → `/navigation/explore`; then new routes `/neet/{slug}` and `/{about,contact,…}`, plus the closing-rank table on India college pages.
 4. **`sitemap.xml`** from `/sitemap`.
+5. **Before the public launch:** section 7 (forward the visitor's IP).
 
 ## Not built yet (don't build UI for these)
 - **College Finder and Compare** (5a/5c): wait for real college data.
