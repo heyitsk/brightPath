@@ -53,6 +53,14 @@ const HomepageSchema = t.Object(
       },
       { description: "The announcement strip" },
     ),
+    featuredCountries: t.Array(
+      t.Object({ slug: t.String(), name: t.Union([t.String(), t.Null()], { description: "null = no country with this slug any more" }), stale: t.Boolean({ description: "true = no longer live, so the homepage leaves it out" }) }),
+      { description: "Featured countries in order" },
+    ),
+    featuredColleges: t.Array(
+      t.Object({ slug: t.String(), name: t.Union([t.String(), t.Null()], { description: "null = no college with this slug any more" }), stale: t.Boolean({ description: "true = no longer live on the site, so the homepage leaves it out" }) }),
+      { description: "Featured colleges in order" },
+    ),
   },
   { description: "Homepage hero text and announcement strip, as set (not just what is live)" },
 );
@@ -68,6 +76,8 @@ const HomepagePatchBody = t.Object({
       showUntil: t.Optional(t.Union([t.String({ format: "date-time" }), t.Null()], { description: "Disappears after this time. null = stays until switched off." })),
     }),
   ),
+  featuredCountries: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 120 }), { maxItems: 8, description: "Country slugs in display order; replaces the list. Each must be a LIVE country. [] clears it." })),
+  featuredColleges: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 120 }), { maxItems: 8, description: "College slugs in display order; replaces the list. Each must be live on the site. [] clears it." })),
 });
 
 export const siteAdminRoutes = new Elysia({ tags: ["Admin · Site"] })
@@ -101,7 +111,7 @@ export const siteAdminRoutes = new Elysia({ tags: ["Admin · Site"] })
     async () => getHomepage(),
     {
       detail: {
-        summary: "Get homepage hero text and announcement strip",
+        summary: "Get homepage hero text, announcement strip and featured lists",
         description:
           "The hero headline and text, and the announcement strip with its switch, link, optional start and end time, and `status` (is it showing right now?). `null` hero text means the site shows its built-in wording." + note,
       },
@@ -115,11 +125,12 @@ export const siteAdminRoutes = new Elysia({ tags: ["Admin · Site"] })
       transform: ({ body }) => rejectUnknownFields(body, HomepagePatchBody),
       body: HomepagePatchBody,
       detail: {
-        summary: "Edit homepage hero text and announcement strip",
+        summary: "Edit homepage hero text, announcement strip and featured lists",
         description:
           "Send only what changes, under `hero` and/or `announcement`; empty text or `null` clears a field. All the changes are saved together or not at all, and take effect on the public site straight away (`GET /site/config`). " +
           "Checks beyond each field: the strip cannot be switched on without text; a link needs both its text and its address; `showUntil` must be after `showFrom`. " +
-          "`linkUrl` is a full https:// address or a path on this site starting with a single `/`. Each changed field is audited." + note,
+          "`linkUrl` is a full https:// address or a path on this site starting with a single `/`. " +
+          "`featuredCountries` / `featuredColleges` replace the ordered lists (at most 8 each, no repeats): a country must be LIVE, a college live on the site. Each changed field is audited." + note,
       },
       response: { 200: HomepageSchema, ...errorResponses(401, 403, 422) },
     },

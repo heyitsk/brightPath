@@ -1,13 +1,14 @@
 import { Elysia, t } from "elysia";
 import { errorResponses } from "../../lib/errors";
 import { sendCacheable } from "../../lib/http-cache";
-import { getPublicSiteConfig } from "./site.service";
+import { getPublicSiteConfigWithFeatured } from "./site.service";
+import { CollegeCardSchema } from "../college/college.public.schemas";
 
 const NullableText = (description: string) => t.Union([t.String(), t.Null()], { description });
 
 export const siteRoutes = new Elysia({ prefix: "/site", tags: ["Site"] }).get(
   "/config",
-  async (ctx) => sendCacheable(ctx, await getPublicSiteConfig(), { maxAgeSec: 60, staleWhileRevalidateSec: 300 }),
+  async (ctx) => sendCacheable(ctx, await getPublicSiteConfigWithFeatured(), { maxAgeSec: 60, staleWhileRevalidateSec: 300 }),
   {
     detail: {
       summary: "Site configuration",
@@ -65,6 +66,16 @@ export const siteRoutes = new Elysia({ prefix: "/site", tags: ["Site"] }).get(
               t.Null(),
             ],
             { description: "The announcement strip to show right now, or null when there is none (off, scheduled, expired or empty)" },
+          ),
+          featured: t.Object(
+            {
+              countries: t.Array(
+                t.Object({ slug: t.String(), name: t.String(), isoCode: t.String(), liveCollegeCount: t.Integer({ description: "Colleges live on the site in this country" }) }),
+                { description: "Featured countries in the admin's order; only live countries" },
+              ),
+              colleges: t.Array(CollegeCardSchema, { description: "Featured colleges in the admin's order, as the same cards as `GET /colleges`; only colleges live on the site" }),
+            },
+            { description: "Homepage featured countries and colleges, chosen by an admin. Empty lists until set." },
           ),
           disclaimers: t.Record(
             t.String({ description: "Disclaimer key: NOT_GUARANTEED, FOREIGN_COLLEGES_NMC, ENQUIRY_CONSENT" }),

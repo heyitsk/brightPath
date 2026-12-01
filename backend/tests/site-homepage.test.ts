@@ -8,7 +8,7 @@ import { cleanup, createStaff, loginAs } from "./admin-helpers";
 const emails: string[] = [];
 
 async function reset() {
-  await prisma.siteSetting.deleteMany({ where: { OR: [{ key: { startsWith: "hero." } }, { key: { startsWith: "announcement." } }] } });
+  await prisma.siteSetting.deleteMany({ where: { OR: [{ key: { startsWith: "hero." } }, { key: { startsWith: "announcement." } }, { key: { startsWith: "home." } }] } });
   await invalidate("site");
 }
 beforeEach(reset);
@@ -82,8 +82,11 @@ describe("starting state", () => {
     expect(body(await call("/admin/site/homepage", { headers: h }))).toEqual({
       hero: { headline: null, subtext: null },
       announcement: { text: null, linkLabel: null, linkUrl: null, isActive: false, showFrom: null, showUntil: null, status: "OFF", id: null },
+      featuredCountries: [],
+      featuredColleges: [],
     });
     const cfg = await publicConfig();
+    expect(cfg.featured).toEqual({ countries: [], colleges: [] });
     expect(cfg.hero).toEqual({ headline: null, subtext: null });
     expect(cfg.announcement).toBeNull();
   });
