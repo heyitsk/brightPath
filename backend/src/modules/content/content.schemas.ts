@@ -288,3 +288,39 @@ export const PublicGuideSchema = t.Object({ guide: PublicPage, faqs: t.Array(Faq
 export const GuideListSchema = t.Object({
   items: t.Array(t.Object({ slug: t.String(), title: t.String(), summary: t.String(), lastCheckedAt: N(iso), publishedAt: N(iso), updatedAt: iso }), { description: "Published guides in the staff's order" }),
 });
+
+// ---- navigation and sitemap (7d) ----
+
+export const ExploreNavigationSchema = t.Object({
+  countries: t.Array(
+    t.Object({
+      slug: t.String(), name: t.String(), isoCode: t.String(),
+      hasPage: t.Boolean({ description: "true = the country page exists (`/countries/{slug}`); false = link to its college list instead" }),
+      liveCollegeCount: t.Integer(),
+      nmcAlert: t.Boolean({ description: "Show the red alert mark" }),
+      colleges: t.Array(t.Object({ slug: t.String(), name: t.String(), shortName: N(t.String()) }), { description: "Up to 8 live colleges, A to Z, for the menu" }),
+    }),
+    { description: "LIVE countries that have a page or at least one live college, in the staff's order" },
+  ),
+  comingSoon: t.Array(t.Object({ slug: t.String(), name: t.String(), isoCode: t.String() }), { description: "Countries shown as \"coming soon\" (no links)" }),
+  states: t.Array(
+    t.Object({
+      slug: t.String(), name: t.String(), code: t.String(),
+      hasPage: t.Boolean({ description: "true = the counselling page exists (`/counselling/states/{slug}`)" }),
+      liveCollegeCount: t.Integer(),
+    }),
+    { description: "States with a counselling page or at least one live college, in the staff's order" },
+  ),
+  guides: t.Array(t.Object({ slug: t.String(), title: t.String() }), { description: "Published guides in the staff's order" }),
+  pages: t.Array(t.Object({ slug: t.String(), kind: PageKindSchema, title: t.String() }), { description: "Published site pages (About, Contact, legal, How we check), for the footer" }),
+});
+
+const SitemapEntry = t.Object({ slug: t.String(), updatedAt: iso });
+export const SitemapSchema = t.Object({
+  colleges: t.Array(SitemapEntry),
+  countries: t.Array(SitemapEntry, { description: "Countries with a public page" }),
+  states: t.Array(SitemapEntry, { description: "States with a public counselling page" }),
+  guides: t.Array(SitemapEntry),
+  pages: t.Array(t.Object({ slug: t.String(), kind: PageKindSchema, updatedAt: iso })),
+  news: t.Array(SitemapEntry),
+});

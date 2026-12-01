@@ -293,6 +293,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/navigation/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data for the menus and footer
+         * @description Everything the Explore menu, phone sheet and footer need that comes from data: live countries (page or not, college count, NMC alert, up to 8 live colleges each), coming-soon countries, states with a page or live colleges, published guides and site pages. Labels and fixed links (Rank Predictor, Exams, ...) and the site's URL patterns stay in the frontend. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getNavigationExplore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every public page, for sitemap.xml
+         * @description Slugs and last-changed times of every public college, country page, state counselling page, guide, site page and news item, grouped by type. The frontend turns them into URLs. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/faqs": {
         parameters: {
             query?: never;
@@ -3866,6 +3906,176 @@ export interface operations {
                             /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
                             requestId: string;
                         };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getNavigationExplore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description LIVE countries that have a page or at least one live college, in the staff's order */
+                        countries: {
+                            slug: string;
+                            name: string;
+                            isoCode: string;
+                            /** @description true = the country page exists (`/countries/{slug}`); false = link to its college list instead */
+                            hasPage: boolean;
+                            liveCollegeCount: string | number;
+                            /** @description Show the red alert mark */
+                            nmcAlert: boolean;
+                            /** @description Up to 8 live colleges, A to Z, for the menu */
+                            colleges: {
+                                slug: string;
+                                name: string;
+                                shortName: string | null;
+                            }[];
+                        }[];
+                        /** @description Countries shown as "coming soon" (no links) */
+                        comingSoon: {
+                            slug: string;
+                            name: string;
+                            isoCode: string;
+                        }[];
+                        /** @description States with a counselling page or at least one live college, in the staff's order */
+                        states: {
+                            slug: string;
+                            name: string;
+                            code: string;
+                            /** @description true = the counselling page exists (`/counselling/states/{slug}`) */
+                            hasPage: boolean;
+                            liveCollegeCount: string | number;
+                        }[];
+                        /** @description Published guides in the staff's order */
+                        guides: {
+                            slug: string;
+                            title: string;
+                        }[];
+                        /** @description Published site pages (About, Contact, legal, How we check), for the footer */
+                        pages: {
+                            slug: string;
+                            /** @enum {string} */
+                            kind: "ABOUT" | "CONTACT" | "LEGAL" | "HOW_WE_CHECK" | "GUIDE";
+                            title: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        colleges: {
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        /** @description Countries with a public page */
+                        countries: {
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        /** @description States with a public counselling page */
+                        states: {
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        guides: {
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        pages: {
+                            slug: string;
+                            /** @enum {string} */
+                            kind: "ABOUT" | "CONTACT" | "LEGAL" | "HOW_WE_CHECK" | "GUIDE";
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        news: {
+                            slug: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
                     };
                 };
             };

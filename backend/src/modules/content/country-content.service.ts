@@ -240,7 +240,7 @@ export async function unpublishCountryContent(actor: AuditActor, countryId: stri
 // ---- public ----------------------------------------------------------------------------------------
 
 /** Ready colleges per country, and which countries have an active NMC WARNING (on the country or one of its live colleges). */
-async function countryStats() {
+export async function countryStats() {
   const [counts, notices] = await Promise.all([
     prisma.college.groupBy({ by: ["countryId"], where: { AND: [publicWhere, { kind: "ABROAD" }] }, _count: { _all: true } }),
     prisma.nmcNotice.findMany({
