@@ -202,6 +202,7 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | HTTPS certificate error | `dc logs caddy`. Usually the `api` A record does not point at this server yet, or port 80/443 is blocked. |
 | Staff cannot log in from the website | `CORS_ORIGIN` must list exactly `https://mbbspathfinder.com` and `https://www.mbbspathfinder.com`. |
 | Website down but `/health` fine | `dc ps web`, `dc logs --tail=100 web`. A website that shows errors on every page usually means the API address built into it is wrong: check `API_HOST` and run `deploy.sh` again (it rebuilds the website). |
+| Enquiry emails or Sheet rows not arriving | `dc logs --tail=100 worker \| grep -i enquiry`. "Not set up yet" names the missing setting; a 4xx from Resend or Google means a wrong key, an unverified sender or a Sheet not shared with the service account (section 7). |
 | Disk alert | `df -h`, `docker system df`, `du -sh /var/backups/brightpath`, then free space as in section 4 |
 | Can't SSH in | Hostinger panel → VPS → Browser terminal (console). Log in there, fix `/etc/ssh/sshd_config.d/99-brightpath.conf` or `~deploy/.ssh/authorized_keys`. |
 
@@ -213,6 +214,36 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | Redis password | change `REDIS_PASSWORD` in `.env`, then `deploy.sh`. Queued news jobs are rebuilt automatically. |
 | `IP_HASH_SALT` | avoid changing it: hashes stored with the old salt stop matching |
 | `UNLOCK_TOKEN_SECRET` | `openssl rand -hex 32`, put it in `.env`, `deploy.sh`. Finder unlock links already given to students stop working; they unlock again by sending the form |
+| `RESEND_API_KEY` | create a new key in Resend, put it in `.env`, `deploy.sh`, then delete the old key |
+| Google service account key | add a new JSON key to the service account, put it in `.env` (base64), `deploy.sh`, then delete the old key in Google Cloud |
 | Grafana token | create a new token in Grafana Cloud, put it in `.env`, `deploy.sh`, then delete the old token |
 | R2 key | create a new token, `rclone config update r2 access_key_id=... secret_access_key=...`, then delete the old one |
 | Backup key (age) | a new key pair; put the new public key in `.env.backup`. **Keep the old private key**, because the existing backups need it. |
+
+## 7. Enquiry email and Google Sheet
+
+Enquiries are always saved. Each one has two deliveries: an alert email to the counsellors (Resend) and a row in the counsellors' Google Sheet. A channel whose settings are missing is **"not set up yet"**: its deliveries wait as `PENDING` and use no retries. Once the settings are filled in and `deploy.sh` is run, the worker's sweep (every 10 minutes) sends everything that was waiting. Nothing needs to be re-entered.
+
+### 7.1 Email (Resend, once)
+
+1. Create a Resend account for the client. **Domains → Add domain** → `mbbspathfinder.com` (or the brand domain, Q-2).
+2. Add the DNS records Resend shows (an MX and a TXT for SPF on the `send` subdomain, a TXT for DKIM) in Hostinger → Domains → DNS. Wait until Resend shows the domain as **Verified**.
+3. **API Keys → Create** with "Sending access" only. Put it in `deploy/.env` as `RESEND_API_KEY`, and set `EMAIL_FROM`, for example `BrightPath <alerts@mbbspathfinder.com>` (it must be on the verified domain).
+4. Run `deploy.sh`. In the admin, an ADMIN sets the site setting `enquiry.alertEmails` to the counsellors' addresses (up to 20). Without at least one address the email channel stays "not set up yet".
+
+Each email carries an idempotency key (`enquiry-<id>`), so a retry never sends a second email.
+
+### 7.2 Google Sheet (service account, once)
+
+1. In the client's Google Cloud console create a project, enable the **Google Sheets API**, then **IAM → Service accounts → Create** (no roles needed). On the account: **Keys → Add key → JSON** and download the file.
+2. Create the Sheet in the client's Google Drive, with a tab named `Enquiries` (or set `GOOGLE_SHEET_TAB`). Put this header in row 1: `Enquiry id, Received (IST), Name, Phone, City, From, Score, Category, Rank, Budget, Home state, Wants to study, Countries, Colleges, Searched for, Message, Repeat, Page, Status`.
+3. **Share** the Sheet with the service account's address (`…@….iam.gserviceaccount.com`) as **Editor**.
+4. In `deploy/.env`: `GOOGLE_SERVICE_ACCOUNT_JSON_B64=$(base64 -w0 key.json)` and `GOOGLE_SHEET_ID` (the part of the Sheet's address between `/d/` and `/edit`). Delete the downloaded key file afterwards. Run `deploy.sh`.
+
+The adapter looks for the enquiry id in column A before adding a row, so a retry never creates a second row. **Deleting old rows from the Sheet is manual** (Q-3): the database is the record.
+
+### 7.3 Checking it works
+
+- `dc logs --tail=50 worker` after a deploy says `enquiry channel ready` or `enquiry channel not set up yet` with the reason, for each channel.
+- Send a test enquiry from the website. Within a minute the email arrives and a row appears.
+- A delivery is retried 8 times over about 2 hours (429, 5xx, timeouts). A refusal that retrying cannot fix (wrong key, Sheet not shared, sender not verified) marks it `FAILED` at once, with the provider's answer in `lastError`. Fix the setting; the admin "send again" button comes in Phase 6c.

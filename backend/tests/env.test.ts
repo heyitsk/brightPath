@@ -42,6 +42,7 @@ describe("parseEnv", () => {
       NEWS_CONTACT_EMAIL: "news@example.com",
       IP_HASH_SALT: "a".repeat(64),
       UNLOCK_TOKEN_SECRET: "b".repeat(64),
+      PUBLIC_SITE_URL: "https://mbbspathfinder.com",
     };
     const problemsOf = (source: Record<string, string>) => {
       try {
@@ -79,6 +80,12 @@ describe("parseEnv", () => {
       expect(problemsOf({ ...prod, UNLOCK_TOKEN_SECRET: "short" })).toContain("UNLOCK_TOKEN_SECRET must be at least 32 characters");
     });
 
+    test("refuses a missing or local site address", () => {
+      const { PUBLIC_SITE_URL: _omit, ...noSite } = prod;
+      expect(problemsOf(noSite)).toContain("PUBLIC_SITE_URL must be the site's https:// address");
+      expect(problemsOf({ ...prod, PUBLIC_SITE_URL: "http://mbbspathfinder.com" })).toContain("PUBLIC_SITE_URL must be");
+    });
+
     test("the same values are fine outside production", () => {
       expect(() => parseEnv({ ...base, CORS_ORIGIN: "http://localhost:5173", IP_HASH_SALT: "short" })).not.toThrow();
     });
@@ -87,5 +94,35 @@ describe("parseEnv", () => {
   test("parses booleans strictly", () => {
     expect(parseEnv({ ...base, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
     expect(() => parseEnv({ ...base, TRUST_PROXY: "maybe" })).toThrow(EnvError);
+  });
+
+  describe("enquiry delivery settings", () => {
+    const problemsOf = (source: Record<string, string>) => {
+      try {
+        parseEnv(source);
+        return "";
+      } catch (e) {
+        return (e as EnvError).problems.join("|");
+      }
+    };
+    const key = Buffer.from(JSON.stringify({ client_email: "sheets@p.iam.gserviceaccount.com", private_key: "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n" })).toString("base64");
+
+    test("all optional; a trailing slash on the site address is removed", () => {
+      const env = parseEnv({ ...base, PUBLIC_SITE_URL: "https://mbbspathfinder.com/" });
+      expect(env.PUBLIC_SITE_URL).toBe("https://mbbspathfinder.com");
+      expect(env.RESEND_API_KEY).toBeNull();
+      expect(env.GOOGLE_SHEET_TAB).toBe("Enquiries");
+    });
+    test("Resend needs a sender in a valid form", () => {
+      expect(problemsOf({ ...base, RESEND_API_KEY: "re_x" })).toContain("EMAIL_FROM is required");
+      expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "not an address" })).toContain("EMAIL_FROM must be an address");
+      expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "BrightPath <alerts@mbbspathfinder.com>" })).toBe("");
+      expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "alerts@mbbspathfinder.com" })).toBe("");
+    });
+    test("the Google key and Sheet id go together, and the key must be a real key file", () => {
+      expect(problemsOf({ ...base, GOOGLE_SHEET_ID: "abc" })).toContain("must be set together");
+      expect(problemsOf({ ...base, GOOGLE_SHEET_ID: "abc", GOOGLE_SERVICE_ACCOUNT_JSON_B64: Buffer.from("{}").toString("base64") })).toContain("needs client_email and private_key");
+      expect(problemsOf({ ...base, GOOGLE_SHEET_ID: "abc", GOOGLE_SERVICE_ACCOUNT_JSON_B64: key })).toBe("");
+    });
   });
 });

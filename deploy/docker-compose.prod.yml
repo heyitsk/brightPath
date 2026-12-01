@@ -20,6 +20,8 @@ x-backend: &backend
     NODE_ENV: production
     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
     REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    # Links in emails (the admin link in an enquiry alert) point at the website.
+    PUBLIC_SITE_URL: https://${SITE_HOST}
   restart: unless-stopped
   logging: *logging
 
