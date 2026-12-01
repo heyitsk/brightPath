@@ -357,6 +357,9 @@ Phase 7 is delivered in 4 steps with 4 PRs (owner's choice 2026-12-01): **7a** c
 - **D-234 — No server-side cache for these reads** (same reasoning as D-222): they are a handful of small queries, so no write anywhere has to remember to clear a cache. They carry ETags and HTTP caching (menus 60 s, sitemap 5 minutes), which is what the frontend server and crawlers use. Revisit in Phase 8's load test if needed. *Done.*
 - **Phase 7 complete.** Every content and navigation sheet (home, country, state counselling, guides, About/Contact/legal, menus, footer, sitemap) now has its data from a documented endpoint. Sheets still waiting on other phases: College Finder and Compare (Phase 5a/5c, paused for college data) and the enquiry form (Phase 6). Result: API 0.21.0; 569 tests pass (3 new); no migration in 7d.
 
+### Frontend handoff (2026-12-01)
+- Everything the frontend needs from PRs #24–#30 (API 0.16.3 → 0.21.0) is written up in `docs/frontend-handoff-2026-12.md`: the public-site switch, closing ranks, country pages, FAQs, featured items, state counselling pages, guides and site pages, menus and sitemap, with the suggested build order and what not to build yet.
+
 ## Discussions and findings
 ### 2026-11-06 — Planning session
 - Read `MBBS-Website-What-We-Build-First.pdf` (4 pages, text) and `MBBS-Previews-v3-Passport.pdf` (18 pages, images only). For the UI PDF I viewed the screens for the menus, rank predictor, college finder, compare, abroad and India college pages, state counselling and enquiry form to extract the data fields. I only skimmed the home, country, guide, about and contact sheets, so their data needs are inferred and should be checked.

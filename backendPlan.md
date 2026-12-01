@@ -1,6 +1,6 @@
 # BrightPath Backend Plan
 
-Status (2026-12-01): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5: step 5b (closing ranks) is built; 5a and 5c wait for real college data (D-195..D-197). Phase 6 is planned only; Phase 7 is complete (2026-12-01). Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
+Status (2026-12-01): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5: step 5b (closing ranks) is built; 5a and 5c wait for real college data (D-195..D-197). Phase 6 is planned only; Phase 7 is complete (2026-12-01). Phase 8 has started with deployment: D1 is done and the D2/D4/D5 scripts and runbook are written (Hostinger VPS first, AWS later, D-198..D-210); running them on the VPS waits for the server.** Frontend handoff for PRs #24–#30: `docs/frontend-handoff-2026-12.md`. Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
 Sources: `MBBS-Website-What-We-Build-First.pdf` (scope, 4 pages) and `MBBS-Previews-v3-Passport.pdf` (UI sheets 00a–12; data fields below are read from the screens).
 Companion file: [`history.md`](history.md) records every decision and its reason (IDs like `D-012` are referenced here).
 

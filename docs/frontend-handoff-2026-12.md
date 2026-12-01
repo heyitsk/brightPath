@@ -1,0 +1,153 @@
+# Frontend handoff: backend changes in PRs #24–#30
+
+API version went from **0.16.3** to **0.21.0**. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+
+**Common rules for everything below**
+- **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
+- **Admin access:**
+  - admin reads are open to every staff role (COUNSELLOR too); writes need EDITOR or ADMIN
+  - the featured lists need ADMIN
+  - every write needs the `X-BP-Admin: 1` header, as before
+- **Publishing:**
+  - staff pages have a `status` of DRAFT or PUBLISHED
+  - "Publish" is refused with **422** until the page is complete; `error.fields` lists what is missing (`path` = field, `message` = plain words)
+  - the admin GET also returns `missing[]`, so a "ready to publish" checklist can be shown before clicking
+  - a published page can't be saved incomplete; the save returns the same 422, and the fix is to unpublish first
+- **Public pages:** a public page that is not published, or whose country or state is not live, returns **404**. Treat it as "page not found".
+- **Disclaimers:** public responses that carry `meta.disclaimer` must show its `text` exactly as written.
+
+---
+
+## 1. Public site switch (#24, API 0.16.4)
+`GET /site/config` → `site.publicLaunched` (boolean, **false** for now).
+- **When false:** show a "coming soon" page on every **public** route and keep `/admin/*` working. The backend is going live for staff data entry first.
+- **To launch:** an ADMIN turns it on with the existing settings page (key `site.publicLaunched`).
+
+**Deployment note:** the API will be at `https://api.mbbspathfinder.com` and the site at `https://mbbspathfinder.com` (Vercel).
+- Vercel env: `API_URL` and `VITE_API_URL` = `https://api.mbbspathfinder.com`
+- The site **must** stay on that domain (not `*.vercel.app`), or the staff login cookie won't be sent.
+
+---
+
+## 2. Closing ranks (#26, API 0.17.0)
+
+### Public
+- **`GET /colleges/{slug}/closing-ranks`**: Indian colleges only, 404 otherwise.
+  - **Query filters (all optional):** `year`, `quota`, `category`, `round`, `pwd`.
+  - **Returns:**
+    - `years[]` (all years, newest first, not narrowed by the filters)
+    - `rows[]`: year, `counsellingBody{code,name}`, `quota` + `quotaLabel`, `category` + `categoryLabel`, `isPwd`, `round`, `closingRank`, `closingScore?`, `stateRank?`, `seats?`, `source{title,url}`, `checkedAt`
+    - `lastCheckedAt`, `definition` (one line to show above the table), `meta.disclaimer`
+  - **`category` can be null** (a state-only category such as "MBC/DNC"). Always display `categoryLabel`; use `category` only for filtering.
+  - `round` values: `ROUND_1`, `ROUND_2`, `ROUND_3`, `MOP_UP`, `STRAY`. `quota` values: `ALL_INDIA`, `STATE`, `MANAGEMENT`, `NRI`, `DEEMED`, `CENTRAL_INSTITUTE`, `ESIC`, `OTHER`; for `OTHER`, show `quotaLabel`.
+- **`GET /colleges/{slug}`** has a new `closingRanksSummary`: `{latestYear, rowCount}` or null. Show the closing-rank section only when it isn't null.
+
+### Admin (college edit screen + a new section)
+- **Counselling bodies:** `GET /admin/counselling-bodies` (any staff); `POST`, `PATCH /{id}`, `DELETE /{id}` (EDITOR+). MCC and 8 states are seeded. A body that closing ranks use can't be deleted (409).
+- **Closing ranks of a college:**
+  - `GET /admin/colleges/{id}/closing-ranks` (any staff)
+  - `POST /admin/colleges/{id}/closing-ranks`, `PATCH /admin/closing-ranks/{id}`, `DELETE /admin/closing-ranks/{id}`
+  - **Source:** give `sourceId`, or `source: {url, title}` to add a new source on the fly.
+  - **Warnings:** the response has `warnings[]` (saved, but worth a look). Show them after saving.
+  - **Duplicates:** 409 for a duplicate row (same year, body, quota, category label, PwD and round).
+- **Bulk upload:** the existing upload screen gets a third kind, **`CLOSING_RANKS`**. The template is at `GET /admin/imports/templates/CLOSING_RANKS`. Preview and save work exactly like fees.
+
+---
+
+## 3. Country pages, FAQs, featured items (#27, API 0.18.0)
+
+### Public
+- **`GET /countries`**: every country, LIVE first. Each has `slug`, `name`, `isoCode`, `status`, `nearIndia`, `typicalFlightFromDelhi`, `liveCollegeCount`, `hasPage`, `nmcAlert`. It replaces the sample destination lists on the home page.
+- **`GET /countries/{slug}`** replaces `frontend/src/data/countries.ts` (`getCountry()`). Returns:
+  - `country`
+  - `content`: intro (md), whyStudy[], recognitionExplainer (md), recognitionRules[{strong,rest}], admissionSteps[], cautions[], costRows[], costNote, typicalFeeRange, courseLengthMonths, teachingLanguage, intakeMonths (1–12), winterLow, currency, heroImageUrl/Hint, writtenBy, reviewedBy, seoTitle/Description, lastCheckedAt, publishedAt, updatedAt
+  - `sources[]`, `faqs[]`, `nmcNotices[]`, `nmcAlert`, `liveCollegeCount`
+  - `fx` (`{currency, rateToInr, asOf}` or null)
+  - `meta.disclaimer`
+
+  The college list still comes from `GET /colleges?kind=ABROAD&country={slug}`.
+- **`GET /faqs?scope=…&ref={slug}`**: published FAQs (`{question, answer(md)}`).
+  - Site-wide scopes: `GLOBAL`, `RANK_PREDICTOR`, `COLLEGE_FINDER` (no `ref`).
+  - Page scopes: `COUNTRY`, `STATE`, `GUIDE` (`ref` = the page slug).
+- **`GET /site/config`** has a new `featured: { countries: [{slug,name,isoCode,liveCollegeCount}], colleges: [college card, same as GET /colleges items] }`. Both lists are empty until an admin picks items.
+
+### Admin
+- **Country page editor:**
+  - `GET /admin/countries/{id}/content` (includes `missing[]` and `faqs[]`)
+  - `PUT /admin/countries/{id}/content` (partial; lists replace; `sources: [{sourceId, checkedAt}]` replaces the source list)
+  - `POST …/publish`, `POST …/unpublish`
+  - To publish: intro, ≥1 whyStudy, recognitionExplainer, ≥1 source, lastCheckedAt.
+- **FAQ editor (shared by all pages):** `GET /admin/faqs?scope=&refId=` and `PUT /admin/faqs?scope=&refId=` with `{items:[{question, answer, isPublished?}]}`. The PUT replaces the ordered list. `refId` = the country, state or guide **id**.
+- **Homepage admin** (`GET/PATCH /admin/site/homepage`) has new `featuredCountries` and `featuredColleges`.
+  - **PATCH:** send ordered slug arrays, at most 8 each.
+  - **GET:** returns `[{slug, name, stale}]`. `stale: true` means the item is no longer live and is hidden on the site; show a warning next to it.
+
+---
+
+## 4. State counselling pages (#28, API 0.19.0)
+
+### Public
+- **`GET /counselling/states`**: every state, those with a page first. Each has `slug`, `name`, `code`, `isLive`, `hasPage`, `counsellingBody{code,name}|null`, `liveCollegeCount`.
+- **`GET /counselling/states/{slug}`** replaces `frontend/src/data/states.ts` (`getStateCounselling()`). Returns:
+  - `state`
+  - `counselling`: counsellingBody{code,name,website} (this is the "runner"), seatsRule (md), whoCanApply (md), seo fields, lastCheckedAt, publishedAt, updatedAt
+  - `steps[]`: sort, title, description (md), **`date` (null = not announced yet; show `dateNote` or "date not announced yet"; never guess)**, dateNote
+  - `sources[]`, `faqs[]`, `liveCollegeCount`
+  - `closingRankYears[]`: years with closing ranks; use them to offer closing ranks on the page
+  - `meta.disclaimer`
+
+  The college table still comes from `GET /colleges?kind=INDIA&state={slug}`.
+
+### Admin
+- **State page editor:**
+  - `GET /admin/states/{id}/counselling`
+  - `PUT /admin/states/{id}/counselling`: partial. `steps[]` and `sources[]` replace the stored lists. `counsellingBodyId` must be that state's own STATE body; filter `/admin/counselling-bodies` by the state.
+  - `POST …/publish`, `POST …/unpublish`
+  - To publish: body, seatsRule, whoCanApply, ≥1 step, ≥1 source, lastCheckedAt.
+- FAQs: `scope=STATE&refId={stateId}`.
+
+---
+
+## 5. Guides and site pages (#29, API 0.20.0)
+
+### Public
+- **`GET /guides`**: published guide cards (`slug`, `title`, `summary`, dates) in the staff's order. It replaces `SAMPLE_GUIDES` in `frontend/src/data/home.ts`. A guide's page on the site is `/neet/{slug}`.
+- **`GET /guides/{slug}`**: `{guide: {title, summary, body(md), author, reviewer, sources[], dates…}, faqs[]}`.
+- **`GET /pages/{slug}`**: About, Contact, legal pages (privacy, terms, grievance officer) and How we check. Returns `{page: {…same shape…, kind}}`.
+
+### Admin (new section "Pages & guides")
+- **Endpoints:**
+  - `GET /admin/pages?kind=&status=`, `GET /admin/pages/{id}`
+  - `POST /admin/pages` (`kind`, `slug`, `title`, …)
+  - `PATCH /admin/pages/{id}`, `POST …/publish`, `POST …/unpublish`, `DELETE /admin/pages/{id}`
+- **Kinds:** `ABOUT`, `CONTACT`, `LEGAL`, `HOW_WE_CHECK`, `GUIDE`.
+- **To publish:**
+  - every page needs a body
+  - a GUIDE also needs a summary, ≥1 source and lastCheckedAt
+- **`slugLocked: true`** once a page has been published. Disable the slug field then; the backend refuses changes either way.
+- DELETE works only for a never-published draft (409 otherwise: offer "Unpublish" instead).
+- Guide FAQs: `scope=GUIDE&refId={pageId}`.
+
+---
+
+## 6. Menus and sitemap (#30, API 0.21.0)
+- **`GET /navigation/explore`** replaces the workaround in `frontend/src/data/navigation.server.ts`, which builds counts from `/colleges` facets.
+  - **Returns:**
+    - `countries[]` (live countries with a page or live colleges): `slug`, `name`, `isoCode`, `hasPage`, `liveCollegeCount`, `nmcAlert`, `colleges[]` (up to 8, `{slug, name, shortName}`)
+    - `comingSoon[]`
+    - `states[]` (with a page or live colleges): `slug`, `name`, `code`, `hasPage`, `liveCollegeCount`
+    - `guides[]` (`{slug, title}`) and `pages[]` (`{slug, kind, title}`), for the menu and footer
+  - **Links:** labels and fixed links stay in the frontend. If a country has `hasPage: false`, link to its college list instead of `/mbbs-abroad/{slug}`.
+- **`GET /sitemap`**: `{colleges, countries, states, guides, pages, news}`, each an array of `{slug, updatedAt}` (pages also have `kind`). Build `sitemap.xml` from it with the site's URL patterns.
+
+---
+
+## Suggested frontend order
+1. **Coming-soon switch** (`site.publicLaunched`): needed before the deploy.
+2. **Admin screens staff will use first:** closing ranks (college edit + upload kind + counselling bodies), country page editor, state page editor, pages & guides, FAQ editor, featured lists on the homepage admin.
+3. **Swap the sample data files for the real endpoints:** `countries.ts` → `/countries/{slug}`, `states.ts` → `/counselling/states/{slug}`, `home.ts` guides/destinations → `/guides` + `/countries` + `featured`, `navigation.server.ts` → `/navigation/explore`; then new routes `/neet/{slug}` and `/{about,contact,…}`, plus the closing-rank table on India college pages.
+4. **`sitemap.xml`** from `/sitemap`.
+
+## Not built yet (don't build UI for these)
+- **College Finder and Compare** (5a/5c): wait for real college data.
+- **Enquiry form** (Phase 6): wait for the next backend phase.
