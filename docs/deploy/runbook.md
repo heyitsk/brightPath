@@ -1,40 +1,35 @@
 # BrightPath server runbook
 
-The backend runs on one Hostinger KVM VPS (Ubuntu 24.04) with Docker Compose. Everything lives in `/opt/brightpath`, the commands run as the `deploy` user, and the files are in `deploy/`.
+The website (frontend) and the backend run together on one Hostinger KVM VPS (Ubuntu 24.04) with Docker Compose, behind one Caddy that handles HTTPS for both. Everything lives in `/opt/brightpath`, the commands run as the `deploy` user, and the files are in `deploy/`.
 
 | Address | What | Hosted on |
 |---|---|---|
-| `https://mbbspathfinder.com` (+ `www`) | Website and staff admin (frontend) | Vercel |
-| `https://api.mbbspathfinder.com` | API (this server) | Hostinger VPS, behind Caddy |
+| `https://mbbspathfinder.com` (`www` redirects here) | Website and staff admin (frontend, `web` service) | This VPS, behind Caddy |
+| `https://api.mbbspathfinder.com` | API (`api` service; `worker` runs alongside) | This VPS, behind Caddy |
 
 **Shortcut used below:**
 ```bash
 cd /opt/brightpath/deploy
 alias dc='docker compose -f docker-compose.prod.yml --env-file .env'
 ```
-The scripts in `deploy/scripts/` ignore any `POSTGRES_*`, `REDIS_PASSWORD`, `API_HOST` or `COMPOSE_PROFILES` variable exported in your shell. They always use `deploy/.env`. The `dc` alias does not, so never export those variables in the server's shell.
+The scripts in `deploy/scripts/` ignore any `POSTGRES_*`, `REDIS_PASSWORD`, `API_HOST`, `SITE_HOST` or `COMPOSE_PROFILES` variable exported in your shell. They always use `deploy/.env`. The `dc` alias does not, so never export those variables in the server's shell.
 
 ---
 
 ## 1. First-time setup (once)
 
 ### 1.1 DNS (Hostinger → Domains → mbbspathfinder.com → DNS)
-1. In Vercel, add the domains `mbbspathfinder.com` and `www.mbbspathfinder.com` to the frontend project. Vercel shows the exact records to create.
-2. In Hostinger DNS, delete the default parking records for `@` and `www`. Then add:
+Everything points at the VPS. Delete Hostinger's default parking records for `@` and `www` first, then add:
 
-   | Type | Name | Value | TTL |
-   |---|---|---|---|
-   | A | `@` | the IP Vercel shows (usually `76.76.21.21`) | 3600 |
-   | CNAME | `www` | the target Vercel shows (e.g. `cname.vercel-dns.com`) | 3600 |
-   | A | `api` | the VPS IP | 3600 |
+| Type | Name | Value | TTL |
+|---|---|---|---|
+| A | `@` | the VPS IP | 3600 |
+| A | `www` | the VPS IP (or CNAME `www` → `mbbspathfinder.com`) | 3600 |
+| A | `api` | the VPS IP | 3600 |
 
-3. Vercel project → Settings → Environment Variables (Production):
-   - `API_URL=https://api.mbbspathfinder.com`
-   - `VITE_API_URL=https://api.mbbspathfinder.com`
+Check with `dig +short mbbspathfinder.com www.mbbspathfinder.com api.mbbspathfinder.com`: all three must print the VPS IP before the first deploy, or Caddy cannot get the HTTPS certificates.
 
-   Redeploy the frontend afterwards.
-
-Check with `dig +short api.mbbspathfinder.com`, which should print the VPS IP.
+There is nothing to configure elsewhere for the website. Its two addresses are set in `deploy/.env`: `SITE_HOST` (the website) and `API_HOST` (the API). The API address is built into the website's browser code during `deploy.sh`, and the website's server talks to the API inside Docker (`http://api:4000`).
 
 ### 1.2 Prepare the server
 ```bash
@@ -54,7 +49,7 @@ printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n' >> ~/.ssh/config
 git clone git@github.com:heyitsk/brightPath.git /opt/brightpath
 cd /opt/brightpath/deploy
 cp env.prod.example .env && chmod 600 .env
-nano .env    # API_HOST=api.mbbspathfinder.com, CORS_ORIGIN=https://mbbspathfinder.com,https://www.mbbspathfinder.com,
+nano .env    # SITE_HOST=mbbspathfinder.com, API_HOST=api.mbbspathfinder.com, CORS_ORIGIN=https://mbbspathfinder.com,https://www.mbbspathfinder.com,
              # ACME_EMAIL, NEWS_CONTACT_EMAIL, and new secrets: openssl rand -hex 32 (one per secret)
 ```
 Save a copy of `.env` in the owner's password manager. Without it the database password is lost.
@@ -63,7 +58,7 @@ Save a copy of `.env` in the owner's password manager. Without it the database p
 ```bash
 /opt/brightpath/deploy/scripts/deploy.sh
 ```
-The script builds the image, runs the migrations, starts everything, and waits until `https://api.mbbspathfinder.com/health` answers. Caddy gets the HTTPS certificate on the first request; this needs the `api` A record to be live already.
+The script builds both images (API and website), runs the migrations, starts everything, and waits until `https://api.mbbspathfinder.com/health` and `https://mbbspathfinder.com/` both answer. Caddy gets the HTTPS certificates on the first request; this needs the three A records to be live already.
 
 ### 1.5 Starting data
 ```bash
@@ -79,7 +74,7 @@ dc exec api bun run scripts/load-neet-data.ts /tmp/neet-ready
 dc exec api bun run scripts/load-colleges.ts /tmp/colleges.xlsx --dry-run
 dc exec api bun run scripts/load-colleges.ts /tmp/colleges.xlsx
 ```
-Everything arrives as a draft. Then log in at the website's admin, change the admin password, create EDITOR and COUNSELLOR accounts, and enter the exchange rates.
+Everything arrives as a draft. Then log in at `https://mbbspathfinder.com/admin`, change the admin password, create EDITOR and COUNSELLOR accounts, and enter the exchange rates.
 
 ### 1.6 Lock SSH (after `ssh deploy@<VPS-IP>` works with your key)
 ```bash
@@ -147,7 +142,7 @@ You must type `RESTORE LIVE`. The script stops the api and worker, replaces the 
 ### 3.1 UptimeRobot (once)
 At uptimerobot.com → *New monitor*:
 - **Type Keyword**, URL `https://api.mbbspathfinder.com/health`, keyword `"status":"ok"`, alert when the keyword is *not* found, interval 5 minutes.
-- **Type HTTP(s)**, URL `https://mbbspathfinder.com`, interval 5 minutes.
+- **Type HTTP(s)**, URL `https://mbbspathfinder.com`, interval 5 minutes (the website runs on this server too, so this checks the `web` service).
 
 Set alert contacts to the owner's email. Test it once with `dc stop api`: you should get an email within about 10 minutes. Then `dc start api`.
 
@@ -188,8 +183,8 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | Deploy the latest `main` | `/opt/brightpath/deploy/scripts/deploy.sh` |
 | Roll back | `cd /opt/brightpath && git log --oneline -5`, then `git checkout <good-commit>`, then `SKIP_PULL=1 deploy/scripts/deploy.sh`. Afterwards `git checkout main` before the next normal deploy. A migration that already ran is **not** undone; if one is the problem, restore a backup (2.3). |
 | Status | `dc ps` |
-| Logs | `dc logs -f --tail=100 api worker` (or Grafana → Explore → Loki) |
-| Restart one service | `dc restart api` (or `worker`, `caddy`) |
+| Logs | `dc logs -f --tail=100 api worker web` (or Grafana → Explore → Loki) |
+| Restart one service | `dc restart api` (or `worker`, `web`, `caddy`) |
 | Open a database shell | `dc exec postgres psql -U brightpath -d brightpath` |
 | Add a staff user | in the website's admin (Users), as an ADMIN |
 | Lost the only admin | `dc exec -e ADMIN_BOOTSTRAP_EMAIL=... -e ADMIN_BOOTSTRAP_PASSWORD=... api bun run admin:bootstrap` (it only creates an admin when no active one exists; otherwise reset the password from another ADMIN account) |
@@ -205,7 +200,8 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | `/health` fails, UptimeRobot alert | `dc ps`. Is `api` restarting? Then `dc logs --tail=100 api`. A startup error lists every bad setting in `.env`. Database down: `dc logs postgres`. |
 | `migrate` exited 1 on deploy | `dc logs migrate`. If it says *authentication failed*, the password in `.env` does not match the one the database was created with: put the original back from the password manager. |
 | HTTPS certificate error | `dc logs caddy`. Usually the `api` A record does not point at this server yet, or port 80/443 is blocked. |
-| Staff cannot log in from the website | `CORS_ORIGIN` must list exactly `https://mbbspathfinder.com` (and `www`). The website must be on that domain, not `*.vercel.app`. |
+| Staff cannot log in from the website | `CORS_ORIGIN` must list exactly `https://mbbspathfinder.com` and `https://www.mbbspathfinder.com`. |
+| Website down but `/health` fine | `dc ps web`, `dc logs --tail=100 web`. A website that shows errors on every page usually means the API address built into it is wrong: check `API_HOST` and run `deploy.sh` again (it rebuilds the website). |
 | Disk alert | `df -h`, `docker system df`, `du -sh /var/backups/brightpath`, then free space as in section 4 |
 | Can't SSH in | Hostinger panel → VPS → Browser terminal (console). Log in there, fix `/etc/ssh/sshd_config.d/99-brightpath.conf` or `~deploy/.ssh/authorized_keys`. |
 

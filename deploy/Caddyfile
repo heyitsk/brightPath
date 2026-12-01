@@ -1,10 +1,22 @@
-# HTTPS in front of the API. Caddy gets and renews the Let's Encrypt certificate by itself
-# (the DNS A record for API_HOST must point at this server, and ports 80/443 must be open).
-# CORS and security headers are set by the API, not here.
+# HTTPS in front of the website and the API, both on this one server. Caddy gets and renews the Let's Encrypt
+# certificates by itself (the DNS A records for SITE_HOST, www.SITE_HOST and API_HOST must point at this server,
+# and ports 80/443 must be open). CORS and security headers for the API are set by the API, not here.
 {
 	email {$ACME_EMAIL}
 }
 
+# The website (frontend server-side rendering, including /admin for staff).
+{$SITE_HOST} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# www goes to the bare domain.
+www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}
+
+# The API.
 {$API_HOST} {
 	encode zstd gzip
 	request_body {

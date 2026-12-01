@@ -23,9 +23,11 @@ API version went from **0.16.3** to **0.21.0**. All changes add new things; noth
 - **When false:** show a "coming soon" page on every **public** route and keep `/admin/*` working. The backend is going live for staff data entry first.
 - **To launch:** an ADMIN turns it on with the existing settings page (key `site.publicLaunched`).
 
-**Deployment note:** the API will be at `https://api.mbbspathfinder.com` and the site at `https://mbbspathfinder.com` (Vercel).
-- Vercel env: `API_URL` and `VITE_API_URL` = `https://api.mbbspathfinder.com`
-- The site **must** stay on that domain (not `*.vercel.app`), or the staff login cookie won't be sent.
+**Deployment note (changed 2026-12-01): the website is deployed on the same Hostinger VPS as the API, not on Vercel.**
+- Website at `https://mbbspathfinder.com` (www redirects to it), API at `https://api.mbbspathfinder.com`, both behind one Caddy.
+- The image is built by `deploy/frontend.Dockerfile` from `frontend/` with `bun run build`, and runs with `react-router-serve` on port 3000. Nothing in `frontend/` needs to change for this.
+- `VITE_API_URL` is set at **build time** to `https://api.<domain>`. `API_URL` is set at run time to the internal address `http://api:4000`, so server-side loaders never leave the server.
+- **One small change is needed before the public launch** (backend item D-210). Every server-side call to the API comes from the website container, so all visitors would share one rate-limit bucket. Fix: in `src/api/client.server.ts`, pass the visitor's `X-Forwarded-For` header (Caddy sets it on the request the website receives) to the API on each server-side call, e.g. with openapi-fetch's per-request `headers`. The API trusts that header, and only Caddy and the website can reach it.
 
 ---
 
