@@ -246,6 +246,8 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 - The answer has `anonymised` (how many enquiries) and `sheetRows.notQueued`. If `notQueued` is above 0, tell the admin to delete that row in the Sheet by hand.
 - After this, the enquiry shows "Anonymised" and refuses new notes (409).
 
+**News alert emails (Phase 6d, API 0.24.1):** a new setting `news.alertEmails` appears on the settings screen with no UI work. Optionally, on the news sources screen, add the hint "Get an email when a source breaks: add addresses in Settings → news.alertEmails".
+
 Enquiries older than the setting `enquiry.retentionMonths` (default 24) are anonymised automatically every day. That setting already appears on the settings screen.
 
 ---
