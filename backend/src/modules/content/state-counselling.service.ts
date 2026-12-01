@@ -168,7 +168,7 @@ export async function unpublishStateCounselling(actor: AuditActor, stateId: stri
 
 const publishedWhere = { isLive: true, counselling: { is: { status: "PUBLISHED" as const } } };
 
-async function liveIndiaCounts() {
+export async function liveIndiaCounts() {
   const rows = await prisma.college.groupBy({ by: ["stateId"], where: { AND: [publicWhere, { kind: "INDIA" }] }, _count: { _all: true } });
   return new Map(rows.map((r) => [r.stateId, r._count._all]));
 }

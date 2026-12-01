@@ -5,10 +5,12 @@ import { staffGuard } from "../../plugins/auth";
 import {
   CountryContentAdminSchema, CountryContentBody, CountryListSchema, CountryPageSchema, FaqListAdminSchema, FaqPublicSchema, FaqScopeSchema, FaqsReplaceBody,
   StateCounsellingAdminSchema, StateCounsellingBody, StateListSchema, StatePageSchema,
+  ExploreNavigationSchema, SitemapSchema,
   CreatePageBody, GuideListSchema, PageAdminSchema, PageKindSchema, PageListAdminSchema, PublicGuideSchema, PublicPageSchema, UpdatePageBody,
 } from "./content.schemas";
 import { getCountryContentAdmin, getPublicCountry, listPublicCountries, publishCountryContent, saveCountryContent, unpublishCountryContent } from "./country-content.service";
 import { listFaqsAdmin, publicFaqsBySlug, replaceFaqs } from "./faq.service";
+import { getExploreNavigation, getSitemap } from "./navigation.service";
 import { createPage, deletePage, getPageAdmin, getPublicGuide, getPublicPage, listPagesAdmin, listPublicGuides, publishPage, unpublishPage, updatePage } from "./content-page.service";
 import { getPublicStateCounselling, getStateCounsellingAdmin, listPublicStates, publishStateCounselling, saveStateCounselling, unpublishStateCounselling } from "./state-counselling.service";
 
@@ -83,6 +85,24 @@ export const contentPublicRoutes = new Elysia()
       description: "A published guide with its sources, check date and FAQs. `body` is Markdown: render it with HTML switched off. 404 for an unknown or unpublished guide. Supports `ETag` / `If-None-Match`.",
     },
     response: { 200: PublicGuideSchema, ...errorResponses(404, 422, 429) },
+  })
+  .get("/navigation/explore", async (ctx) => sendCacheable(ctx, await getExploreNavigation(), cache), {
+    detail: {
+      tags: ["Navigation"],
+      summary: "Data for the menus and footer",
+      description:
+        "Everything the Explore menu, phone sheet and footer need that comes from data: live countries (page or not, college count, NMC alert, up to 8 live colleges each), coming-soon countries, states with a page or live colleges, published guides and site pages. " +
+        "Labels and fixed links (Rank Predictor, Exams, ...) and the site's URL patterns stay in the frontend. Supports `ETag` / `If-None-Match`.",
+    },
+    response: { 200: ExploreNavigationSchema, ...errorResponses(429) },
+  })
+  .get("/sitemap", async (ctx) => sendCacheable(ctx, await getSitemap(), { maxAgeSec: 300, staleWhileRevalidateSec: 3600 }), {
+    detail: {
+      tags: ["Content"],
+      summary: "Every public page, for sitemap.xml",
+      description: "Slugs and last-changed times of every public college, country page, state counselling page, guide, site page and news item, grouped by type. The frontend turns them into URLs. Supports `ETag` / `If-None-Match`.",
+    },
+    response: { 200: SitemapSchema, ...errorResponses(429) },
   })
   .get("/faqs", async (ctx) => sendCacheable(ctx, await publicFaqsBySlug(ctx.query.scope, ctx.query.ref), cache), {
     query: t.Object({ scope: FaqScopeSchema, ref: t.Optional(t.String({ maxLength: 120, description: "The page's slug, for COUNTRY, STATE and GUIDE (e.g. `russia`)" })) }),
