@@ -92,6 +92,7 @@ model Source {
   closingRanks            ClosingRank[]
   countryContentSources   CountryContentSource[]
   stateCounsellingSources StateCounsellingSource[]
+  contentPageSources      ContentPageSource[]
 
   @@index([kind])
   @@map("sources")

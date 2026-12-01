@@ -17,7 +17,7 @@ const dto = (f: { id: string; question: string; answer: string; sort: number; is
   id: f.id, question: f.question, answer: f.answer, sort: f.sort, isPublished: f.isPublished, updatedAt: f.updatedAt.toISOString(),
 });
 
-/** Checks the scope / page pair. Ref lookups for GUIDE arrive with step 7c. */
+/** Checks the scope / page pair: the page must exist (a GUIDE ref must be a guide page). */
 async function checkRef(scope: FaqScope, refId: string | null | undefined): Promise<string | null> {
   if (!NEEDS_REF.has(scope)) {
     if (refId) fail([{ path: "refId", message: `${scope} FAQs are site-wide, so leave refId empty.` }]);
@@ -27,11 +27,8 @@ async function checkRef(scope: FaqScope, refId: string | null | undefined): Prom
   const exists =
     scope === "COUNTRY" ? await prisma.country.findUnique({ where: { id: refId! }, select: { id: true } })
     : scope === "STATE" ? await prisma.state.findUnique({ where: { id: refId! }, select: { id: true } })
-    : null;
-  if (!exists) {
-    if (scope === "GUIDE") fail([{ path: "scope", message: "Guide FAQs become available with the guides (step 7c)." }]);
-    throw AppError.notFound(`There is no ${scope.toLowerCase()} with this id.`);
-  }
+    : await prisma.contentPage.findFirst({ where: { id: refId!, kind: "GUIDE" }, select: { id: true } });
+  if (!exists) throw AppError.notFound(`There is no ${scope.toLowerCase()} with this id.`);
   return refId!;
 }
 
@@ -85,5 +82,6 @@ export async function publicFaqsBySlug(scope: FaqScope, ref?: string) {
   let refId: string | null = null;
   if (scope === "COUNTRY") refId = (await prisma.country.findFirst({ where: { slug, status: "LIVE", content: { is: { status: "PUBLISHED" } } }, select: { id: true } }))?.id ?? null;
   else if (scope === "STATE") refId = (await prisma.state.findFirst({ where: { slug, isLive: true, counselling: { is: { status: "PUBLISHED" } } }, select: { id: true } }))?.id ?? null;
+  else if (scope === "GUIDE") refId = (await prisma.contentPage.findFirst({ where: { slug, kind: "GUIDE", status: "PUBLISHED" }, select: { id: true } }))?.id ?? null;
   return { items: refId ? await listPublicFaqs(scope, refId) : [] };
 }

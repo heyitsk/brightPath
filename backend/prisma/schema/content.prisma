@@ -154,3 +154,58 @@ model StateCounsellingSource {
   @@index([sourceId])
   @@map("state_counselling_sources")
 }
+
+/// Phase 7c. GUIDE = NEET guides (shown at /neet/{slug}); the others are fixed site pages (About, Contact, legal, how we check).
+enum ContentPageKind {
+  ABOUT
+  CONTACT
+  LEGAL
+  HOW_WE_CHECK
+  GUIDE
+}
+
+/// A staff-written page: a guide, About, Contact, the legal pages (privacy, terms, grievance officer) or "How we check".
+model ContentPage {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  /// Public URL part; can change only until the page is first published.
+  slug             String          @unique
+  kind             ContentPageKind
+  status           ContentStatus   @default(DRAFT)
+  title            String
+  /// One or two lines for cards and search results.
+  summary          String?
+  /// Markdown.
+  body             String?
+  seoTitle         String?
+  seoDescription   String?
+  authorName       String?
+  reviewedBy       String?
+  lastCheckedAt    DateTime?
+  /// Order within lists (guides menu); lower first.
+  sort             Int             @default(1000)
+  /// Set when first published and kept, so the slug stays fixed afterwards.
+  firstPublishedAt DateTime?
+  publishedAt      DateTime?
+  updatedById      String?         @db.Uuid
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  sources ContentPageSource[]
+
+  @@index([kind, status, sort])
+  @@map("content_pages")
+}
+
+model ContentPageSource {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  pageId    String      @db.Uuid
+  page      ContentPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  sourceId  String      @db.Uuid
+  source    Source      @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  checkedAt DateTime
+  sort      Int         @default(0)
+
+  @@unique([pageId, sourceId])
+  @@index([sourceId])
+  @@map("content_page_sources")
+}
