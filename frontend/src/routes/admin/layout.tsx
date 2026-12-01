@@ -1,7 +1,8 @@
-import { Form, NavLink, Outlet, redirect } from 'react-router'
+import { Form, isRouteErrorResponse, NavLink, Outlet, redirect } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall } from '../../api/errors'
 import { NEWS_HREF, sectionsFor } from '../../components/admin/sections'
+import { ADMIN_BRAND_NAME } from '../../components/site/config'
 import { formatNumber } from '../../components/shared/format'
 import adminStyles from '../../styles/pages/admin.css?url'
 import type { Route } from './+types/layout'
@@ -45,7 +46,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   return (
     <div className="adm-shell">
       <aside className="adm-side">
-        <div className="adm-brand">BrightPath admin</div>
+        <div className="adm-brand">{ADMIN_BRAND_NAME} admin</div>
         <p className="adm-who">
           <strong>{user.name}</strong>
           {user.role}
@@ -91,12 +92,14 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   )
 }
 
-export function ErrorBoundary() {
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // The session check above throws its message as text, e.g. when the server cannot be reached.
+  const message = isRouteErrorResponse(error) && typeof error.data === 'string' ? error.data : ''
   return (
     <main className="adm-center">
       <div className="adm-card">
         <h1 style={{ fontSize: '1.5rem', marginTop: 0 }}>Admin is unavailable</h1>
-        <p>The staff area could not be loaded. Please try again in a moment.</p>
+        <p>{message || 'The staff area could not be loaded. Please try again in a moment.'}</p>
       </div>
     </main>
   )

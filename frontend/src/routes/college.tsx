@@ -1,4 +1,5 @@
 import { data } from 'react-router'
+import { apiFor } from '../api/client.server'
 import { AbroadCollege } from '../components/college/AbroadCollege'
 import { IndiaCollege } from '../components/college/IndiaCollege'
 import { PageError } from '../components/shared/PageError'
@@ -13,8 +14,8 @@ export const links: Route.LinksFunction = () => [{ rel: 'stylesheet', href: coll
 const notFound = () => data({ code: 'COLLEGE_NOT_FOUND', message: 'We could not find that college.' }, { status: 404 })
 
 /** The only data call on this page: GET /colleges/{slug}. Unknown or unlisted colleges are a 404. */
-export async function loader({ params }: Route.LoaderArgs) {
-  const college = await getCollege(params.slug)
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const college = await getCollege(apiFor(request), params.slug)
   if (!college || !(isAbroad(college) || isIndia(college))) throw notFound()
   return college
 }

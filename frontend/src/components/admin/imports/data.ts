@@ -23,7 +23,12 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
   },
 ]
 
-export const KIND_LABEL: Record<Batch['kind'], string> = { COLLEGES: 'Colleges', FEES: 'Fees', MOCK_SAMPLE: 'Sample' }
+export const KIND_LABEL: Record<Batch['kind'], string> = {
+  COLLEGES: 'Colleges',
+  FEES: 'Fees',
+  CLOSING_RANKS: 'Closing ranks',
+  MOCK_SAMPLE: 'Sample',
+}
 
 export const STATUS_LABEL: Record<Batch['status'], string> = {
   UPLOADED: 'Uploaded',

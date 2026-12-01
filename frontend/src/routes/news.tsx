@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Form, Link } from 'react-router'
+import { apiFor } from '../api/client.server'
 import { Icon } from '../components/Icon'
 import { Crumbs } from '../components/shared/Crumbs'
 import { PageError } from '../components/shared/PageError'
@@ -74,7 +75,7 @@ function hrefFor(f: Filters, page = 1): string {
 /** Published notices from GET /news/, pinned first then newest, with the filter choices. */
 export async function loader({ request }: Route.LoaderArgs) {
   const filters = readFilters(new URL(request.url))
-  const list = await listNews(toQuery(filters))
+  const list = await listNews(apiFor(request), toQuery(filters))
   return { filters, list }
 }
 

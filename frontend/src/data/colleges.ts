@@ -5,7 +5,7 @@
   Server only (it uses api/client.server.ts): components import its types, and the browser-safe
   helpers (isAbroad, isIndia…) live in components/college/college-data.ts.
 */
-import { api, unwrap } from '../api/client.server'
+import { unwrap, type ServerApi } from '../api/client.server'
 import type { paths } from '../api/schema'
 
 type PageResponse = paths['/colleges/{slug}']['get']['responses'][200]['content']['application/json']
@@ -23,13 +23,13 @@ export type AbroadCollegePage = CollegePage & { kind: 'ABROAD'; abroad: NonNulla
 export type IndiaCollegePage = CollegePage & { kind: 'INDIA'; india: NonNullable<CollegePage['india']> }
 
 /** The college page. null for an unknown or unlisted slug (the API answers 404), which the route shows as the 404 page. */
-export async function getCollege(slug: string): Promise<CollegePage | null> {
+export async function getCollege(api: ServerApi, slug: string): Promise<CollegePage | null> {
   const result = await api.GET('/colleges/{slug}', { params: { path: { slug } } })
   if (result.response.status === 404) return null
   return unwrap(result).college
 }
 
 /** Listed colleges matching the filters, up to 50 (the API's page size limit). */
-export async function listColleges(query: CollegeListQuery = {}): Promise<CollegeList> {
+export async function listColleges(api: ServerApi, query: CollegeListQuery = {}): Promise<CollegeList> {
   return unwrap(await api.GET('/colleges/', { params: { query: { pageSize: 50, ...query } } }))
 }

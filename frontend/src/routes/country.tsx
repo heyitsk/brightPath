@@ -1,4 +1,5 @@
 import { data } from 'react-router'
+import { apiFor } from '../api/client.server'
 import { CountryPage } from '../components/country/CountryPage'
 import { PageError } from '../components/shared/PageError'
 import { listColleges } from '../data/colleges'
@@ -14,12 +15,12 @@ export const handle = {
 }
 
 /** Country content (SAMPLE until phase 7, see getCountry()) plus its listed colleges from the API. */
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ request, params }: Route.LoaderArgs) {
   const detail = await getCountry(params.country)
   if (!detail) {
     throw data({ code: 'COUNTRY_NOT_FOUND', message: 'We do not have a page for that country yet.' }, { status: 404 })
   }
-  const list = await listColleges({ kind: 'ABROAD', country: detail.country.slug })
+  const list = await listColleges(apiFor(request), { kind: 'ABROAD', country: detail.country.slug })
   return { ...detail, colleges: list.items, collegesTotal: Number(list.total) }
 }
 

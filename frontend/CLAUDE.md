@@ -28,7 +28,7 @@ We own **only `frontend/`**. Never edit `backend/`, `docs/openapi.json` or `fron
 
 ## API
 - Types come **only** from `src/api/schema.d.ts`. Regenerate it with `bun run gen:api` from the repo root and never hand-write API types.
-- Call the API through `src/api/client.server.ts` (openapi-fetch) from route loaders and actions on the server, and use `unwrap()` so error envelopes reach the ErrorBoundary.
+- Call the API from route loaders and actions on the server with `apiFor(request)` from `src/api/client.server.ts` (openapi-fetch; it forwards the visitor's IP, so there is no client without a request), and use `unwrap()` so error envelopes reach the ErrorBoundary.
 - Admin calls need `credentials: "include"` and `X-BP-Admin: 1` on every non-GET `/admin/*` request.
 
 ## Reference material

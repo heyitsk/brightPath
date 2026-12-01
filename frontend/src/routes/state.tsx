@@ -1,4 +1,5 @@
 import { data } from 'react-router'
+import { apiFor } from '../api/client.server'
 import { PageError } from '../components/shared/PageError'
 import { StatePage } from '../components/state/StatePage'
 import { listColleges } from '../data/colleges'
@@ -14,12 +15,12 @@ export const handle = {
 }
 
 /** State content (SAMPLE until phase 7, see getStateCounselling()) plus its listed colleges from the API. */
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ request, params }: Route.LoaderArgs) {
   const detail = await getStateCounselling(params.state)
   if (!detail) {
     throw data({ code: 'STATE_NOT_FOUND', message: 'We do not have a counselling page for that state yet.' }, { status: 404 })
   }
-  const list = await listColleges({ kind: 'INDIA', state: detail.state.slug })
+  const list = await listColleges(apiFor(request), { kind: 'INDIA', state: detail.state.slug })
   return { ...detail, colleges: list.items }
 }
 

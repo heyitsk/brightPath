@@ -6,7 +6,7 @@ import type { Opt } from '../crud/types'
 import type { College, Kind, Purpose, Status } from './types'
 
 /** Throws so the section ErrorBoundary shows the problem (same as the other lookups). */
-function fail(result: { error?: unknown; response: Response }): never {
+function fail(result: { error?: unknown; response: Pick<Response, 'ok' | 'status'> }): never {
   const failure = handleApiError(result)
   throw new Response(failure.formError, { status: failure.status || 503 })
 }

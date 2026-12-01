@@ -1,5 +1,5 @@
 import { useNavigation } from 'react-router'
-import { api } from '../api/client.server'
+import { apiFor } from '../api/client.server'
 import { safeCall } from '../api/errors'
 import type { components } from '../api/schema'
 import { DataSources } from '../components/rank/DataSources'
@@ -72,6 +72,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     year: (url.searchParams.get('year') ?? '').trim(),
   }
 
+  const api = apiFor(request)
   const sourcesCall = safeCall(api.GET('/neet/data-sources'))
   const rankCall = query.score
     ? safeCall(
