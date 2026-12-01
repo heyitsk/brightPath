@@ -133,6 +133,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/colleges/{slug}/closing-ranks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Past closing ranks of an Indian college
+         * @description The closing ranks of past counselling rounds: the last All-India Rank that got a seat, per year, counselling body, quota, category, PwD and round, each with its official source and check date. Lower is harder. `category` is null for a state category that is not one of the 5 national ones: show `categoryLabel`. Show `definition` and `meta.disclaimer` with the table. 404 for a college that does not exist, is not ready, or is a foreign college. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCollegesBySlugClosing-ranks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/news/": {
         parameters: {
             query?: never;
@@ -797,6 +817,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/counselling-bodies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List counselling bodies
+         * @description MCC first, then the state bodies A to Z, with how many closing ranks cite each. Open to every staff role (COUNSELLOR, EDITOR, ADMIN).
+         */
+        get: operations["getAdminCounselling-bodies"];
+        put?: never;
+        /**
+         * Add a counselling body
+         * @description A STATE body needs its `stateId`; a CENTRAL one has none. 409 if the code is taken. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminCounselling-bodies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/colleges/{id}/closing-ranks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A college's closing ranks
+         * @description Every row for an Indian college (any status, drafts included), newest year first, then quota, category, PwD and round. `years` lists all years the college has, whatever the filters. 422 for a foreign college. Open to every staff role (COUNSELLOR, EDITOR, ADMIN).
+         */
+        get: operations["getAdminCollegesByIdClosing-ranks"];
+        put?: never;
+        /**
+         * Add a closing rank
+         * @description One row: counselling body, year, quota, category, PwD, round and the closing All-India Rank, with its source. The national category is worked out from `categoryLabel` (UR, GEN, OBC-NCL, BC, ...); a state category such as MBC is saved with `category` null and a warning, unless you send `category`. Refused (422): a foreign college, a STATE quota from a central body, no source. 409 if the same year, body, quota, category label, PwD and round already exists. `warnings` lists things worth a second look (e.g. a rank above the number of NEET candidates that year, or a later round much lower than an earlier one). Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminCollegesByIdClosing-ranks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/colleges": {
         parameters: {
             query?: never;
@@ -997,6 +1065,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/counselling-bodies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a counselling body
+         * @description Refused with 409 while any closing rank cites it. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        delete: operations["deleteAdminCounselling-bodiesById"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a counselling body
+         * @description Send only the fields to change. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        patch: operations["patchAdminCounselling-bodiesById"];
+        trace?: never;
+    };
+    "/admin/closing-ranks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a closing rank
+         * @description Removes the row (audited). The source stays. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        delete: operations["deleteAdminClosing-ranksById"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a closing rank
+         * @description Send only the fields to change; the whole row is checked again. Changing `categoryLabel` without `category` works the category out again. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        patch: operations["patchAdminClosing-ranksById"];
+        trace?: never;
+    };
     "/admin/fx-rates": {
         parameters: {
             query?: never;
@@ -1060,11 +1176,13 @@ export interface paths {
         put?: never;
         /**
          * Upload a file and preview it (nothing is saved yet)
-         * @description Send the file as multipart form data (field `file`) with `?kind=COLLEGES` or `?kind=FEES`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = "file"`.
+         * @description Send the file as multipart form data (field `file`) with `?kind=COLLEGES`, `?kind=FEES` or `?kind=CLOSING_RANKS`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = "file"`.
          *
          *     **COLLEGES:** columns Country (or State for India colleges), College, City, and optionally Kind, Ownership, Established, Course length (months), Website, Teaching language, Intake, Internship months, Seats for Indians, MBBS seats, Hospital, Hospital beds, Verified, Note. New colleges are always drafts. Existing colleges are never overwritten, only empty fields are filled.
          *
-         *     **FEES:** columns College (or Slug), Year, Tuition, Currency, and optionally Country/State (to tell apart same-named colleges), Hostel, Other, Source URL, Source, Checked on. A fee row replaces the stored one for that college and year. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         *     **FEES:** columns College (or Slug), Year, Tuition, Currency, and optionally Country/State (to tell apart same-named colleges), Hostel, Other, Source URL, Source, Checked on. A fee row replaces the stored one for that college and year.
+         *
+         *     **CLOSING_RANKS:** columns College (or Slug), Counselling body (a code such as MCC or UP-DGME, or the body's name), Year, Quota (All India, State, Management, NRI, Deemed, AIIMS/JIPMER/central university, ESIC, or the list's own words), Category (as the list shows it: UR, OBC-NCL, SC-PwD, MBC ...), Round (1, 2, 3, Mop-up, Stray), Closing rank (the All-India Rank), and a Source URL or Source title; optionally State, PwD, Closing score, State rank, Seats, Checked on. Indian colleges only. A row replaces the stored one with the same college, year, body, quota, category, PwD and round; nothing is deleted. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         post: operations["postAdminImports"];
         delete?: never;
@@ -2178,6 +2296,13 @@ export interface operations {
                                 stipendInr: (string | number) | null;
                                 domicileRule: string | null;
                             } | null;
+                            /** @description Indian colleges with closing ranks only; null otherwise. Load the rows with `GET /colleges/{slug}/closing-ranks`. */
+                            closingRanksSummary: {
+                                /** @description Newest counselling year with closing ranks */
+                                latestYear: string | number;
+                                /** @description How many closing-rank rows the college has (all years) */
+                                rowCount: string | number;
+                            } | null;
                             abroad: {
                                 wdoms: {
                                     /** @enum {string} */
@@ -2286,6 +2411,164 @@ export interface operations {
                             }[];
                             /** Format: date-time */
                             updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "getCollegesBySlugClosing-ranks": {
+        parameters: {
+            query?: {
+                year?: string | number;
+                quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                pwd?: boolean;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        college: {
+                            slug: string;
+                            name: string;
+                        };
+                        /** @description Every year with closing ranks, newest first (not narrowed by the filters) */
+                        years: (string | number)[];
+                        /** @description Newest year first, then quota, category and round */
+                        rows: {
+                            year: string | number;
+                            counsellingBody: {
+                                code: string;
+                                name: string;
+                            };
+                            /** @enum {string} */
+                            quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                            /** @description The list's own name for the quota, when it says more than `quota` */
+                            quotaLabel: string | null;
+                            /**
+                             * @description null = a state category that is not one of the 5 national ones; show `categoryLabel`
+                             * @enum {string|null}
+                             */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            /** @description The category as the official list shows it */
+                            categoryLabel: string;
+                            isPwd: boolean;
+                            /** @enum {string} */
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            /** @description All-India Rank of the last seat allotted. Lower = harder. */
+                            closingRank: string | number;
+                            closingScore: (string | number) | null;
+                            stateRank: (string | number) | null;
+                            seats: (string | number) | null;
+                            source: {
+                                title: string;
+                                url: string | null;
+                            };
+                            /** Format: date-time */
+                            checkedAt: string;
+                        }[];
+                        /**
+                         * Format: date-time
+                         * @description The OLDEST check date among the rows shown; null when there are none
+                         */
+                        lastCheckedAt: string | null;
+                        /** @description One line explaining a closing rank, to show with the table */
+                        definition: string;
+                        meta: {
+                            disclaimer: {
+                                key: string;
+                                version: string | number;
+                                /** @description Show next to the table, exactly as written */
+                                text: string;
+                            };
                         };
                     };
                 };
@@ -9811,6 +10094,783 @@ export interface operations {
             };
         };
     };
+    "getAdminCounselling-bodies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Short code used in uploads, e.g. "MCC" or "UP-DGME" */
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            level: "CENTRAL" | "STATE";
+                            /** @description The state, for a STATE body */
+                            state: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            } | null;
+                            website: string | null;
+                            /** @description Closing-rank rows that cite this body (it cannot be deleted while above 0) */
+                            closingRankCount: string | number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "postAdminCounselling-bodies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    level: "CENTRAL" | "STATE";
+                    /**
+                     * Format: uuid
+                     * @description Required for a STATE body, empty for a CENTRAL one
+                     */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    level: "CENTRAL" | "STATE";
+                    /**
+                     * Format: uuid
+                     * @description Required for a STATE body, empty for a CENTRAL one
+                     */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+                "multipart/form-data": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    level: "CENTRAL" | "STATE";
+                    /**
+                     * Format: uuid
+                     * @description Required for a STATE body, empty for a CENTRAL one
+                     */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 201 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description An authority that runs MBBS counselling and publishes allotment lists */
+                        counsellingBody: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Short code used in uploads, e.g. "MCC" or "UP-DGME" */
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            level: "CENTRAL" | "STATE";
+                            /** @description The state, for a STATE body */
+                            state: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            } | null;
+                            website: string | null;
+                            /** @description Closing-rank rows that cite this body (it cannot be deleted while above 0) */
+                            closingRankCount: string | number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Conflicts with the current state of the data */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "getAdminCollegesByIdClosing-ranks": {
+        parameters: {
+            query?: {
+                year?: string | number;
+                quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            collegeId: string;
+                            year: string | number;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                /** @enum {string} */
+                                level: "CENTRAL" | "STATE";
+                            };
+                            /** @enum {string} */
+                            quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                            quotaLabel: string | null;
+                            /**
+                             * @description null = not one of the 5 national categories
+                             * @enum {string|null}
+                             */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            categoryLabel: string;
+                            isPwd: boolean;
+                            /** @enum {string} */
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            /** @description All-India Rank of the last seat allotted */
+                            closingRank: string | number;
+                            closingScore: (string | number) | null;
+                            stateRank: (string | number) | null;
+                            seats: (string | number) | null;
+                            source: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                url: string | null;
+                            };
+                            /** Format: date-time */
+                            checkedAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        years: (string | number)[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "postAdminCollegesByIdClosing-ranks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description One closing rank. A source is required. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    counsellingBodyId: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year: string | number;
+                    /** @enum {string} */
+                    quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** Format: uuid */
+                    counsellingBodyId: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year: string | number;
+                    /** @enum {string} */
+                    quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+                "multipart/form-data": {
+                    /** Format: uuid */
+                    counsellingBodyId: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year: string | number;
+                    /** @enum {string} */
+                    quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 201 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        closingRank: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            collegeId: string;
+                            year: string | number;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                /** @enum {string} */
+                                level: "CENTRAL" | "STATE";
+                            };
+                            /** @enum {string} */
+                            quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                            quotaLabel: string | null;
+                            /**
+                             * @description null = not one of the 5 national categories
+                             * @enum {string|null}
+                             */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            categoryLabel: string;
+                            isPwd: boolean;
+                            /** @enum {string} */
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            /** @description All-India Rank of the last seat allotted */
+                            closingRank: string | number;
+                            closingScore: (string | number) | null;
+                            stateRank: (string | number) | null;
+                            seats: (string | number) | null;
+                            source: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                url: string | null;
+                            };
+                            /** Format: date-time */
+                            checkedAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                        /** @description Saved, but worth a look: e.g. a category the Finder cannot use, or a rank that looks like a typo */
+                        warnings: string[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Conflicts with the current state of the data */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getAdminColleges: {
         parameters: {
             query?: {
@@ -13998,6 +15058,810 @@ export interface operations {
             };
         };
     };
+    "deleteAdminCounselling-bodiesById": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Conflicts with the current state of the data */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "patchAdminCounselling-bodiesById": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code?: string;
+                    name?: string;
+                    /** @enum {string} */
+                    level?: "CENTRAL" | "STATE";
+                    /** Format: uuid */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code?: string;
+                    name?: string;
+                    /** @enum {string} */
+                    level?: "CENTRAL" | "STATE";
+                    /** Format: uuid */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+                "multipart/form-data": {
+                    /** @description 2 to 30 letters, digits or hyphens; stored upper case */
+                    code?: string;
+                    name?: string;
+                    /** @enum {string} */
+                    level?: "CENTRAL" | "STATE";
+                    /** Format: uuid */
+                    stateId?: string | null;
+                    /** @description Official website, starting with https:// */
+                    website?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description An authority that runs MBBS counselling and publishes allotment lists */
+                        counsellingBody: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Short code used in uploads, e.g. "MCC" or "UP-DGME" */
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            level: "CENTRAL" | "STATE";
+                            /** @description The state, for a STATE body */
+                            state: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            } | null;
+                            website: string | null;
+                            /** @description Closing-rank rows that cite this body (it cannot be deleted while above 0) */
+                            closingRankCount: string | number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Conflicts with the current state of the data */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "deleteAdminClosing-ranksById": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "patchAdminClosing-ranksById": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Only the fields to change */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    counsellingBodyId?: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year?: string | number;
+                    /** @enum {string} */
+                    quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel?: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank?: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** Format: uuid */
+                    counsellingBodyId?: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year?: string | number;
+                    /** @enum {string} */
+                    quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel?: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank?: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+                "multipart/form-data": {
+                    /** Format: uuid */
+                    counsellingBodyId?: string;
+                    /** @description Counselling year (the NEET year), e.g. 2025 */
+                    year?: string | number;
+                    /** @enum {string} */
+                    quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                    /** @description The list's own name for the quota. Required when quota is OTHER. */
+                    quotaLabel?: string | null;
+                    /**
+                     * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
+                     * @enum {string|null}
+                     */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    categoryLabel?: string;
+                    /** @description Seat reserved for persons with disabilities */
+                    isPwd?: boolean;
+                    /** @enum {string} */
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    /** @description All-India Rank of the last seat allotted (required) */
+                    closingRank?: string | number;
+                    /** @description NEET marks of that last seat, if the list gives them */
+                    closingScore?: (string | number) | null;
+                    /** @description State merit rank of that last seat, if the list gives it */
+                    stateRank?: (string | number) | null;
+                    /** @description Seats in this quota and category, if known */
+                    seats?: (string | number) | null;
+                    /**
+                     * Format: uuid
+                     * @description The official list this comes from (see `/admin/sources`). Or send `source` instead.
+                     */
+                    sourceId?: string | null;
+                    /** @description Web address of the official list; reused if already in the sources list, otherwise added on save */
+                    source?: {
+                        url: string;
+                        title?: string | null;
+                    } | null;
+                    /** @description When the figure was checked against the source (default today; not in the future) */
+                    checkedAt?: (string) | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        closingRank: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            collegeId: string;
+                            year: string | number;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                /** @enum {string} */
+                                level: "CENTRAL" | "STATE";
+                            };
+                            /** @enum {string} */
+                            quota: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
+                            quotaLabel: string | null;
+                            /**
+                             * @description null = not one of the 5 national categories
+                             * @enum {string|null}
+                             */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            categoryLabel: string;
+                            isPwd: boolean;
+                            /** @enum {string} */
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            /** @description All-India Rank of the last seat allotted */
+                            closingRank: string | number;
+                            closingScore: (string | number) | null;
+                            stateRank: (string | number) | null;
+                            seats: (string | number) | null;
+                            source: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                url: string | null;
+                            };
+                            /** Format: date-time */
+                            checkedAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                        /** @description Saved, but worth a look: e.g. a category the Finder cannot use, or a rank that looks like a typo */
+                        warnings: string[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Conflicts with the current state of the data */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     "getAdminFx-rates": {
         parameters: {
             query?: never;
@@ -14544,7 +16408,7 @@ export interface operations {
     getAdminImports: {
         parameters: {
             query?: {
-                kind?: ("COLLEGES" | "FEES") | "MOCK_SAMPLE";
+                kind?: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
                 status?: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
                 limit?: string | number;
                 cursor?: string;
@@ -14565,7 +16429,7 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES") | "MOCK_SAMPLE";
+                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -14673,7 +16537,7 @@ export interface operations {
     postAdminImports: {
         parameters: {
             query: {
-                kind: "COLLEGES" | "FEES";
+                kind: "COLLEGES" | "FEES" | "CLOSING_RANKS";
                 action?: "CREATE" | "UPDATE" | "UNCHANGED" | "SKIP" | "ERROR";
                 warnings?: boolean;
                 limit?: string | number;
@@ -14723,7 +16587,7 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES") | "MOCK_SAMPLE";
+                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -14887,7 +16751,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "COLLEGES" | "FEES";
+                kind: "COLLEGES" | "FEES" | "CLOSING_RANKS";
             };
             cookie?: never;
         };
@@ -15006,7 +16870,7 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES") | "MOCK_SAMPLE";
+                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -15382,7 +17246,7 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES") | "MOCK_SAMPLE";
+                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -15406,7 +17270,7 @@ export interface operations {
                             /** Format: date-time */
                             committedAt: string | null;
                         };
-                        /** @description COLLEGES: `created`, `updated`. FEES: also `colleges` and `sourcesCreated`. */
+                        /** @description COLLEGES: `created`, `updated`. FEES and CLOSING_RANKS: also `colleges` and `sourcesCreated`. */
                         result: {
                             [key: string]: string | number;
                         };

@@ -1,0 +1,100 @@
+// Phase 5b: closing ranks (plan §4.5, history.md D-211 onwards).
+// A closing rank is the All-India Rank of the last candidate who got a seat at a college in one counselling round, for one
+// quota and category. The College Finder (5c) compares it with the predicted All-India rank range (D-011, D-012).
+
+enum CounsellingLevel {
+  /// MCC and other national counselling.
+  CENTRAL
+  /// A state's own counselling authority.
+  STATE
+}
+
+enum ClosingQuota {
+  /// 15% All-India quota (MCC).
+  ALL_INDIA
+  /// 85% state quota.
+  STATE
+  MANAGEMENT
+  NRI
+  /// Deemed universities (MCC).
+  DEEMED
+  /// AIIMS, JIPMER, central and other central-government institutions (MCC).
+  CENTRAL_INSTITUTE
+  /// ESIC insured-persons quota.
+  ESIC
+  /// Anything else; `quotaLabel` holds the list's own words.
+  OTHER
+}
+
+/// The 5 national categories the Finder compares against. A list's own sub-category that does not map is stored as null.
+enum ReservationCategory {
+  GENERAL
+  EWS
+  OBC
+  SC
+  ST
+}
+
+enum CounsellingRound {
+  ROUND_1
+  ROUND_2
+  ROUND_3
+  MOP_UP
+  STRAY
+}
+
+model CounsellingBody {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  /// Short upper-case code used in uploads, e.g. "MCC", "UP-DGME".
+  code      String           @unique
+  name      String
+  level     CounsellingLevel
+  stateId   String?          @db.Uuid
+  state     State?           @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  website   String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  closingRanks ClosingRank[]
+
+  @@index([stateId])
+  @@map("counselling_bodies")
+}
+
+model ClosingRank {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  collegeId         String               @db.Uuid
+  college           College              @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  counsellingBodyId String               @db.Uuid
+  counsellingBody   CounsellingBody      @relation(fields: [counsellingBodyId], references: [id], onDelete: Restrict)
+  /// Counselling year (the NEET year), e.g. 2025.
+  year              Int
+  quota             ClosingQuota
+  /// The list's own words for the quota, e.g. "AIIMS" or "Muslim minority". Required when quota is OTHER.
+  quotaLabel        String?
+  /// null = the list's category is not one of the 5 national ones (shown on the page, skipped by the Finder).
+  category          ReservationCategory?
+  /// The category exactly as published, e.g. "OBC", "MBC/DNC", "GM". Part of the unique key.
+  categoryLabel     String
+  isPwd             Boolean              @default(false)
+  round             CounsellingRound
+  /// All-India Rank of the last seat allotted. Lower = harder.
+  closingRank       Int
+  /// NEET marks of that last seat, when the list gives them.
+  closingScore      Int?
+  /// State merit rank of that last seat, when the list gives it.
+  stateRank         Int?
+  seats             Int?
+  sourceId          String               @db.Uuid
+  source            Source               @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  checkedAt         DateTime
+  createdById       String?              @db.Uuid
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([collegeId, year, counsellingBodyId, quota, categoryLabel, isPwd, round])
+  @@index([collegeId, year])
+  @@index([counsellingBodyId])
+  @@index([sourceId])
+  @@map("closing_ranks")
+}

@@ -3,6 +3,8 @@ import { errorResponses } from "../../lib/errors";
 import { sendCacheable } from "../../lib/http-cache";
 import { CollegeListSchema, CollegePageSchema, PublicOwnershipSchema } from "./college.public.schemas";
 import { getPublicCollege, listPublicColleges } from "./college.public.service";
+import { CategorySchema, PublicClosingRanksSchema, QuotaSchema, RoundSchema } from "../counselling/counselling.schemas";
+import { getPublicClosingRanks } from "../counselling/counselling.service";
 
 export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Colleges"] })
   .get(
@@ -44,5 +46,27 @@ export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Col
           "404 for a college that does not exist, is not ready, or is a foreign college whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.",
       },
       response: { 200: t.Object({ college: CollegePageSchema }), ...errorResponses(404, 422, 429) },
+    },
+  )
+  .get(
+    "/:slug/closing-ranks",
+    async (ctx) => sendCacheable(ctx, await getPublicClosingRanks(ctx.params.slug, ctx.query), { maxAgeSec: 60, staleWhileRevalidateSec: 300 }),
+    {
+      params: t.Object({ slug: t.String({ minLength: 1, maxLength: 120, pattern: "^[a-zA-Z0-9-]+$", description: "The college's web address part" }) }),
+      query: t.Object({
+        year: t.Optional(t.Integer({ minimum: 2015, maximum: 2100, description: "Only this counselling year" })),
+        quota: t.Optional(QuotaSchema),
+        category: t.Optional(CategorySchema),
+        round: t.Optional(RoundSchema),
+        pwd: t.Optional(t.Boolean({ description: "true = only PwD seats, false = only non-PwD seats" })),
+      }),
+      detail: {
+        summary: "Past closing ranks of an Indian college",
+        description:
+          "The closing ranks of past counselling rounds: the last All-India Rank that got a seat, per year, counselling body, quota, category, PwD and round, each with its official source and check date. " +
+          "Lower is harder. `category` is null for a state category that is not one of the 5 national ones: show `categoryLabel`. Show `definition` and `meta.disclaimer` with the table. " +
+          "404 for a college that does not exist, is not ready, or is a foreign college. Supports `ETag` / `If-None-Match`.",
+      },
+      response: { 200: PublicClosingRanksSchema, ...errorResponses(404, 422, 429) },
     },
   );

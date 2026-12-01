@@ -205,6 +205,7 @@ export async function getPublicCollege(slug: string) {
   });
 
   const notices = (await noticesFor([{ id: c.id, countryId: c.countryId }])).get(c.id) ?? [];
+  const closing = c.kind === "INDIA" ? await prisma.closingRank.aggregate({ where: { collegeId: c.id }, _count: { _all: true }, _max: { year: true } }) : null;
   const i = c.indiaProfile;
   const a = c.abroadProfile;
 
@@ -241,6 +242,7 @@ export async function getPublicCollege(slug: string) {
           seatsForIndians: a.seatsForIndians, eligibility: (a.eligibility as Record<string, string> | null) ?? null, documents: a.documents,
         }
       : null,
+    closingRanksSummary: closing && closing._count._all ? { latestYear: closing._max.year!, rowCount: closing._count._all } : null,
     nmc: {
       alert: alertOf(notices),
       notices: notices.map((n) => ({ title: n.title, url: n.url, publishedAt: n.publishedAt.toISOString(), severity: n.severity, scope: n.scope, checkedAt: n.checkedAt.toISOString() })),

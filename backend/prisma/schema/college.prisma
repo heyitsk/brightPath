@@ -50,6 +50,8 @@ enum ImportKind {
   FEES
   /// Mock rows created by `scripts/load-mock-colleges.ts`; deleting by batch removes them cleanly.
   MOCK_SAMPLE
+  /// Closing ranks (Phase 5b).
+  CLOSING_RANKS
 }
 
 enum ImportStatus {
@@ -106,6 +108,7 @@ model College {
   sourceLinks   CollegeSourceLink[]
   faqs          CollegeFaq[]
   nmcNotices    NmcNotice[]
+  closingRanks  ClosingRank[]
 
   @@index([status, kind])
   @@index([countryId, status])

@@ -116,6 +116,15 @@ export const CollegePageSchema = t.Object(
         domicileRule: nullable(t.String()),
       }),
     ),
+    closingRanksSummary: nullable(
+      t.Object(
+        {
+          latestYear: t.Integer({ description: "Newest counselling year with closing ranks" }),
+          rowCount: t.Integer({ description: "How many closing-rank rows the college has (all years)" }),
+        },
+        { description: "Indian colleges with closing ranks only; null otherwise. Load the rows with `GET /colleges/{slug}/closing-ranks`." },
+      ),
+    ),
     abroad: nullable(
       t.Object({
         wdoms: t.Object({ status: t.Union([t.Literal("LISTED"), t.Literal("NOT_LISTED"), t.Literal("UNKNOWN")]), id: nullable(t.String()), url: nullable(t.String()), checkedAt: nullable(iso) }),

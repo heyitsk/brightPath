@@ -7,8 +7,8 @@ const note = " Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` he
 const iso = t.String({ format: "date-time" });
 const nullable = <T extends ReturnType<typeof t.String>>(s: T) => t.Union([s, t.Null()]);
 const idParam = t.Object({ id: t.String({ format: "uuid" }) });
-const UploadKindSchema = t.Union([t.Literal("COLLEGES"), t.Literal("FEES")], {
-  description: "COLLEGES = a list of colleges (India or abroad). FEES = one row per college per course year.",
+const UploadKindSchema = t.Union([t.Literal("COLLEGES"), t.Literal("FEES"), t.Literal("CLOSING_RANKS")], {
+  description: "COLLEGES = a list of colleges (India or abroad). FEES = one row per college per course year. CLOSING_RANKS = one row per college, year, counselling body, quota, category, PwD and round.",
 });
 const ActionSchema = t.Union([t.Literal("CREATE"), t.Literal("UPDATE"), t.Literal("UNCHANGED"), t.Literal("SKIP"), t.Literal("ERROR")], {
   description: "CREATE = new. UPDATE = changes something stored. UNCHANGED = already the same. SKIP = left alone (e.g. already live). ERROR = problem, will not be saved.",
@@ -110,9 +110,10 @@ export const importsAdminRoutes = new Elysia({ tags: ["Admin · Imports"] })
       detail: {
         summary: "Upload a file and preview it (nothing is saved yet)",
         description:
-          "Send the file as multipart form data (field `file`) with `?kind=COLLEGES` or `?kind=FEES`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = \"file\"`.\n\n" +
+          "Send the file as multipart form data (field `file`) with `?kind=COLLEGES`, `?kind=FEES` or `?kind=CLOSING_RANKS`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = \"file\"`.\n\n" +
           "**COLLEGES:** columns Country (or State for India colleges), College, City, and optionally Kind, Ownership, Established, Course length (months), Website, Teaching language, Intake, Internship months, Seats for Indians, MBBS seats, Hospital, Hospital beds, Verified, Note. New colleges are always drafts. Existing colleges are never overwritten, only empty fields are filled.\n\n" +
-          "**FEES:** columns College (or Slug), Year, Tuition, Currency, and optionally Country/State (to tell apart same-named colleges), Hostel, Other, Source URL, Source, Checked on. A fee row replaces the stored one for that college and year." + note,
+          "**FEES:** columns College (or Slug), Year, Tuition, Currency, and optionally Country/State (to tell apart same-named colleges), Hostel, Other, Source URL, Source, Checked on. A fee row replaces the stored one for that college and year.\n\n" +
+          "**CLOSING_RANKS:** columns College (or Slug), Counselling body (a code such as MCC or UP-DGME, or the body's name), Year, Quota (All India, State, Management, NRI, Deemed, AIIMS/JIPMER/central university, ESIC, or the list's own words), Category (as the list shows it: UR, OBC-NCL, SC-PwD, MBC ...), Round (1, 2, 3, Mop-up, Stray), Closing rank (the All-India Rank), and a Source URL or Source title; optionally State, PwD, Closing score, State rank, Seats, Checked on. Indian colleges only. A row replaces the stored one with the same college, year, body, quota, category, PwD and round; nothing is deleted." + note,
       },
       response: { 201: t.Object({ batch: BatchSchema, preview: PreviewSchema }), ...errorResponses(401, 403, 422) },
     },
@@ -140,7 +141,7 @@ export const importsAdminRoutes = new Elysia({ tags: ["Admin · Imports"] })
         description:
           "Recomputes the preview against the current data and saves it in one step: all of it or none of it. 422 listing the problem rows if any row has an error, unless `skipBadRows` is true. 409 if the upload was already saved. Rows that change nothing are left alone." + note,
       },
-      response: { 200: t.Object({ batch: BatchSchema, result: t.Record(t.String(), t.Integer(), { description: "COLLEGES: `created`, `updated`. FEES: also `colleges` and `sourcesCreated`." }) }), ...errorResponses(401, 403, 404, 409, 422) },
+      response: { 200: t.Object({ batch: BatchSchema, result: t.Record(t.String(), t.Integer(), { description: "COLLEGES: `created`, `updated`. FEES and CLOSING_RANKS: also `colleges` and `sourcesCreated`." }) }), ...errorResponses(401, 403, 404, 409, 422) },
     },
   )
   .delete(
