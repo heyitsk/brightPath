@@ -50,8 +50,10 @@ export function parseEnv(source: Source) {
     return fallback;
   };
 
-  const url = (name: string, protocols: string[]): string => {
-    const value = str(name);
+  const optional = (name: string): string | null => source[name]?.trim() || null;
+
+  const url = (name: string, protocols: string[], fallback?: string): string => {
+    const value = str(name, fallback);
     if (!value) return value;
     try {
       const parsed = new URL(value);
@@ -90,6 +92,20 @@ export function parseEnv(source: Source) {
     IP_HASH_SALT: str("IP_HASH_SALT", NODE_ENV === "production" ? undefined : "dev-only-ip-salt"),
     /** Signs the Finder unlock token an enquiry returns (D-013). Must be set in production. */
     UNLOCK_TOKEN_SECRET: str("UNLOCK_TOKEN_SECRET", NODE_ENV === "production" ? undefined : "dev-only-unlock-token-secret"),
+    /** The website's address, for links in emails (e.g. the admin link in an enquiry alert). */
+    PUBLIC_SITE_URL: url("PUBLIC_SITE_URL", ["http:", "https:"], "http://localhost:5173").replace(/\/+$/, ""),
+    // ---- enquiry delivery (Phase 6b). All optional: a channel without them is "not set up yet"
+    // and its enquiries wait as PENDING until it is.
+    /** Resend API key for counsellor alert emails. */
+    RESEND_API_KEY: optional("RESEND_API_KEY"),
+    /** Sender, e.g. `BrightPath <alerts@mbbspathfinder.com>`, on a domain verified in Resend. */
+    EMAIL_FROM: optional("EMAIL_FROM"),
+    /** The Google service account's JSON key file, base64-encoded (one line). */
+    GOOGLE_SERVICE_ACCOUNT_JSON_B64: optional("GOOGLE_SERVICE_ACCOUNT_JSON_B64"),
+    /** The enquiry Sheet's id (the long part of its address between /d/ and /edit). */
+    GOOGLE_SHEET_ID: optional("GOOGLE_SHEET_ID"),
+    /** The tab inside the Sheet that receives one row per enquiry. */
+    GOOGLE_SHEET_TAB: str("GOOGLE_SHEET_TAB", "Enquiries"),
     /** News tool (plan §15): the worker schedules fetches only while this is on. */
     NEWS_SCHEDULER_ENABLED: bool("NEWS_SCHEDULER_ENABLED", NODE_ENV !== "test"),
     /** Sent to government sites so their administrators can see who is reading and reach us. */
@@ -113,8 +129,28 @@ export function parseEnv(source: Source) {
     if (env.IP_HASH_SALT && env.IP_HASH_SALT.length < 32) {
       problems.push("IP_HASH_SALT must be at least 32 characters in production (use `openssl rand -hex 32`)");
     }
+    if (!env.PUBLIC_SITE_URL.startsWith("https://") || /localhost|127\.0\.0\.1/.test(env.PUBLIC_SITE_URL)) {
+      problems.push(`PUBLIC_SITE_URL must be the site's https:// address in production (got "${env.PUBLIC_SITE_URL}")`);
+    }
     if (env.UNLOCK_TOKEN_SECRET && env.UNLOCK_TOKEN_SECRET.length < 32) {
       problems.push("UNLOCK_TOKEN_SECRET must be at least 32 characters in production (use `openssl rand -hex 32`)");
+    }
+  }
+
+  // Delivery settings: half-filled is a mistake, so say so at startup instead of at the first enquiry.
+  if (env.RESEND_API_KEY && !env.EMAIL_FROM) problems.push("EMAIL_FROM is required when RESEND_API_KEY is set");
+  if (env.EMAIL_FROM && !/^([^<>]*<)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/.test(env.EMAIL_FROM)) {
+    problems.push(`EMAIL_FROM must be an address such as "BrightPath <alerts@example.com>" (got "${env.EMAIL_FROM}")`);
+  }
+  if (Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON_B64) !== Boolean(env.GOOGLE_SHEET_ID)) {
+    problems.push("GOOGLE_SERVICE_ACCOUNT_JSON_B64 and GOOGLE_SHEET_ID must be set together");
+  }
+  if (env.GOOGLE_SERVICE_ACCOUNT_JSON_B64) {
+    try {
+      const key = JSON.parse(Buffer.from(env.GOOGLE_SERVICE_ACCOUNT_JSON_B64, "base64").toString("utf8")) as Record<string, unknown>;
+      if (typeof key.client_email !== "string" || typeof key.private_key !== "string") throw new Error("missing fields");
+    } catch {
+      problems.push("GOOGLE_SERVICE_ACCOUNT_JSON_B64 must be the service account's JSON key, base64-encoded (it needs client_email and private_key)");
     }
   }
 

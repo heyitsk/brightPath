@@ -3,13 +3,23 @@ import { logger } from "./lib/logger";
 import { prisma } from "./lib/prisma";
 import { redis } from "./lib/redis";
 import { env } from "./config/env";
+import { closeEnquiryQueue } from "./modules/enquiry/enquiry.queue";
+import { startEnquiryWorker } from "./modules/enquiry/enquiry.worker";
 import { startNewsWorker } from "./modules/news/news.queue";
 
 // Separate process from the API: `bun run worker` (or `bun run worker:dev`).
-// Register each queue's worker here as the phase that needs it lands:
-//   Phase 6 enquiry delivery (Google Sheets + Resend). Phase 9 news fetching is below.
+// Register each queue's worker here as the phase that needs it lands.
 const workers: Worker[] = [];
 const stoppers: Array<() => Promise<void>> = [];
+
+// Phase 6: enquiry delivery to Google Sheets and email. Always on: an enquiry must never wait
+// for a switch to be flipped.
+const enquiries = await startEnquiryWorker();
+workers.push(enquiries.worker);
+stoppers.push(async () => {
+  await enquiries.stop();
+  await closeEnquiryQueue();
+});
 
 if (env.NEWS_SCHEDULER_ENABLED) {
   const news = startNewsWorker();
