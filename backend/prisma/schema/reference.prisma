@@ -51,22 +51,23 @@ model State {
 
 /// Study-abroad destinations. Never deleted: use status COMING_SOON to hide.
 model Country {
-  id                     String        @id @default(uuid(7)) @db.Uuid
-  slug                   String        @unique
+  id                     String          @id @default(uuid(7)) @db.Uuid
+  slug                   String          @unique
   name                   String
   /// ISO 3166-1 alpha-2, e.g. "RU". Unique.
-  isoCode                String        @unique
-  status                 CountryStatus @default(COMING_SOON)
+  isoCode                String          @unique
+  status                 CountryStatus   @default(COMING_SOON)
   /// Editable flag behind the "near India" search phrase.
-  nearIndia              Boolean       @default(false)
+  nearIndia              Boolean         @default(false)
   /// Free text such as "about 5 hours". Left empty until a staff member verifies it.
   typicalFlightFromDelhi String?
-  sortOrder              Int           @default(1000)
+  sortOrder              Int             @default(1000)
   aliases                String[]
-  createdAt              DateTime      @default(now())
-  updatedAt              DateTime      @updatedAt
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
   nmcNotices             NmcNotice[]
   colleges               College[]
+  content                CountryContent?
 
   @@index([status, sortOrder])
   @@map("countries")
@@ -84,10 +85,11 @@ model Source {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  neetExamYears      NeetExamYear[]
-  collegeFeeLines    CollegeFeeLine[]
-  collegeSourceLinks CollegeSourceLink[]
-  closingRanks       ClosingRank[]
+  neetExamYears         NeetExamYear[]
+  collegeFeeLines       CollegeFeeLine[]
+  collegeSourceLinks    CollegeSourceLink[]
+  closingRanks          ClosingRank[]
+  countryContentSources CountryContentSource[]
 
   @@index([kind])
   @@map("sources")

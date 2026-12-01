@@ -1,0 +1,97 @@
+// Phase 7: content written by staff for the public pages (plan §4.7, history.md D-218 onwards).
+// Long text is Markdown, stored as text; raw HTML is refused when saving. Nothing is public until PUBLISHED.
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Which page a FAQ belongs to. COUNTRY, STATE and GUIDE need `refId`; the others are site-wide lists.
+/// College FAQs live in `college_faqs` (Phase 4) and are not part of this table.
+enum FaqScope {
+  GLOBAL
+  RANK_PREDICTOR
+  COLLEGE_FINDER
+  COUNTRY
+  STATE
+  GUIDE
+}
+
+/// The country page (sheet 05). One per country; the college list on the page comes from the colleges themselves.
+model CountryContent {
+  countryId            String        @id @db.Uuid
+  country              Country       @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  status               ContentStatus @default(DRAFT)
+  publishedAt          DateTime?
+  /// Markdown.
+  intro                String?
+  /// "Why students choose it": one short line each.
+  whyStudy             String[]
+  /// Markdown paragraph above the recognition rules.
+  recognitionExplainer String?
+  /// [{ strong, rest }]: the NMC 2021 rules in the page's own words (bold part, then the rest).
+  recognitionRules     Json          @default("[]")
+  /// "Who can apply" lines.
+  admissionSteps       String[]
+  /// "What to be careful about" lines.
+  cautions             String[]
+  /// [{ label, perYearInr: { min, max }, wholeCourseInr: { min, max } }]
+  costRows             Json          @default("[]")
+  costNote             String?
+  typicalFeeMinInr     Int?
+  typicalFeeMaxInr     Int?
+  courseLengthMonths   Int?
+  teachingLanguage     String?
+  /// Months of intake, 1 = January.
+  intakeMonths         Int[]
+  winterLow            String?
+  /// The local currency (ISO 4217); the page shows today's rate from fx_rates.
+  currency             String?       @db.VarChar(3)
+  heroImageUrl         String?
+  heroImageHint        String?
+  writtenBy            String?
+  reviewedBy           String?
+  seoTitle             String?
+  seoDescription       String?
+  lastCheckedAt        DateTime?
+  updatedById          String?       @db.Uuid
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  sources CountryContentSource[]
+
+  @@index([status])
+  @@map("country_contents")
+}
+
+/// The "Sources" block of a country page.
+model CountryContentSource {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  countryId String         @db.Uuid
+  content   CountryContent @relation(fields: [countryId], references: [countryId], onDelete: Cascade)
+  sourceId  String         @db.Uuid
+  source    Source         @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  checkedAt DateTime
+  sort      Int            @default(0)
+
+  @@unique([countryId, sourceId])
+  @@index([sourceId])
+  @@map("country_content_sources")
+}
+
+model Faq {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  scope       FaqScope
+  /// The country, state or guide the FAQ belongs to; null for the site-wide scopes.
+  refId       String?  @db.Uuid
+  question    String
+  /// Markdown.
+  answer      String
+  sort        Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([scope, refId, sort])
+  @@map("faqs")
+}

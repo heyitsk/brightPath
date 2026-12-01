@@ -21,7 +21,7 @@ const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 type Severity = "NONE" | "ADVISORY" | "WARNING";
 const SEVERITY_RANK: Record<Severity, number> = { NONE: 0, ADVISORY: 1, WARNING: 2 };
 
-const cardInclude = {
+export const cardInclude = {
   country: { select: { slug: true, name: true } },
   state: { select: { slug: true, name: true, code: true } },
   indiaProfile: true,
@@ -93,7 +93,7 @@ function toCard(c: CardRow, notices: Notice[], rates: ReadonlyMap<string, number
   };
 }
 
-async function cards(rows: CardRow[]) {
+export async function cards(rows: CardRow[]) {
   const currencies = [...new Set(rows.flatMap((r) => r.feeLines.filter((f) => f.yearNumber === 1 && f.currency !== "INR").map((f) => f.currency)))];
   const [notices, rateRows] = await Promise.all([
     noticesFor(rows.map((r) => ({ id: r.id, countryId: r.countryId }))),

@@ -6,6 +6,7 @@ import { prisma } from "../../lib/prisma";
 import { DISCLAIMER_DEFS, DISCLAIMER_DEFS_BY_KEY } from "./disclaimers";
 import { cleanText, publicAnnouncement, stripId, stripStatus, type StripValues } from "./site.homepage";
 import { SETTINGS, SETTINGS_BY_KEY, describeExpectedValue } from "./settings.registry";
+import { featuredAdminView, featuredProblems, publicFeatured } from "../content/featured.service";
 
 const NS = "site";
 
@@ -128,12 +129,17 @@ export async function getHomepage() {
   return {
     hero: { headline: val<string | null>(rows, "hero.headline"), subtext: val<string | null>(rows, "hero.subtext") },
     announcement: { ...strip, status: stripStatus(strip, new Date()), id: stripId(strip) },
+    ...(await featuredAdminView(val<string[]>(rows, "home.featuredCountries"), val<string[]>(rows, "home.featuredColleges"))),
   };
 }
 
 export interface HomepagePatch {
   hero?: { headline?: string | null; subtext?: string | null };
   announcement?: { text?: string | null; linkLabel?: string | null; linkUrl?: string | null; isActive?: boolean; showFrom?: string | null; showUntil?: string | null };
+  /** Ordered country slugs (replaces the list). */
+  featuredCountries?: string[];
+  /** Ordered college slugs (replaces the list). */
+  featuredColleges?: string[];
 }
 
 /**
@@ -142,7 +148,8 @@ export interface HomepagePatch {
  * the end must be after the start). The cross-field checks apply only to the strip, and only when the strip is part of the request.
  */
 export async function updateHomepage(actor: AuditActor, patch: HomepagePatch) {
-  const touched = Object.entries({ ...(patch.hero ?? {}), ...(patch.announcement ?? {}) }).some(([, v]) => v !== undefined);
+  const touched = Object.entries({ ...(patch.hero ?? {}), ...(patch.announcement ?? {}) }).some(([, v]) => v !== undefined)
+    || patch.featuredCountries !== undefined || patch.featuredColleges !== undefined;
   if (!touched) throw AppError.invalid("Nothing to change. Send at least one field.");
 
   const rows = await getAllSettings();
@@ -151,11 +158,17 @@ export async function updateHomepage(actor: AuditActor, patch: HomepagePatch) {
   put("hero.headline", patch.hero?.headline);
   put("hero.subtext", patch.hero?.subtext);
   for (const k of ["text", "linkLabel", "linkUrl", "isActive", "showFrom", "showUntil"] as const) put(`announcement.${k}`, patch.announcement?.[k]);
+  if (patch.featuredCountries !== undefined) wanted.set("home.featuredCountries", patch.featuredCountries.map((x) => x.trim().toLowerCase()));
+  if (patch.featuredColleges !== undefined) wanted.set("home.featuredColleges", patch.featuredColleges.map((x) => x.trim().toLowerCase()));
 
   const errors: FieldError[] = [];
   for (const [key, value] of wanted) {
     const def = SETTINGS_BY_KEY.get(key)!;
     if (!Value.Check(def.schema, value)) errors.push({ path: key, message: describeExpectedValue(def) });
+  }
+  for (const kind of ["featuredCountries", "featuredColleges"] as const) {
+    const list = wanted.get(`home.${kind}`) as string[] | undefined;
+    if (list) errors.push(...(await featuredProblems(kind, list)));
   }
   if (errors.length) throw AppError.invalid(errors.length === 1 ? "Please fix 1 thing below." : `Please fix ${errors.length} things below.`, errors);
 
@@ -212,4 +225,11 @@ export function getPublicSiteConfig() {
       disclaimers: Object.fromEntries(Object.values(disclaimers).map((d) => [d.key, { version: d.version, text: d.text }])),
     };
   });
+}
+
+/** `GET /site/config`: the cached settings bundle plus the featured cards, which are built fresh so a college or country
+ *  that stops being live drops out at once (the response itself is cached for 60 s by HTTP). */
+export async function getPublicSiteConfigWithFeatured() {
+  const [base, rows] = await Promise.all([getPublicSiteConfig(), getAllSettings()]);
+  return { ...base, featured: await publicFeatured(val<string[]>(rows, "home.featuredCountries"), val<string[]>(rows, "home.featuredColleges")) };
 }

@@ -153,6 +153,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Study-abroad countries
+         * @description Every country, LIVE first, with its live-college count, whether it has a page, and an NMC alert flag. Use it for the homepage destinations and the country menu. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCountries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/countries/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A country page
+         * @description The country page written by staff: introduction, why students choose it, recognition, who can apply, cautions, costs, FAQs, sources and dates, NMC notices, and today's exchange rate. Markdown fields are text: render them as Markdown with HTML switched off. The college list comes from `GET /colleges?kind=ABROAD&country={slug}`. Show `meta.disclaimer`. 404 for an unknown country, a country that is not live, or one whose page is not published (all look the same). Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCountriesBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FAQs for a page
+         * @description Published questions and answers in display order. Answers are Markdown. An unknown or unpublished page gives an empty list. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getFaqs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/news/": {
         parameters: {
             query?: never;
@@ -389,7 +449,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get homepage hero text and announcement strip
+         * Get homepage hero text, announcement strip and featured lists
          * @description The hero headline and text, and the announcement strip with its switch, link, optional start and end time, and `status` (is it showing right now?). `null` hero text means the site shows its built-in wording. Requires role ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         get: operations["getAdminSiteHomepage"];
@@ -399,8 +459,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit homepage hero text and announcement strip
-         * @description Send only what changes, under `hero` and/or `announcement`; empty text or `null` clears a field. All the changes are saved together or not at all, and take effect on the public site straight away (`GET /site/config`). Checks beyond each field: the strip cannot be switched on without text; a link needs both its text and its address; `showUntil` must be after `showFrom`. `linkUrl` is a full https:// address or a path on this site starting with a single `/`. Each changed field is audited. Requires role ADMIN. Writes need the `X-BP-Admin: 1` header.
+         * Edit homepage hero text, announcement strip and featured lists
+         * @description Send only what changes, under `hero` and/or `announcement`; empty text or `null` clears a field. All the changes are saved together or not at all, and take effect on the public site straight away (`GET /site/config`). Checks beyond each field: the strip cannot be switched on without text; a link needs both its text and its address; `showUntil` must be after `showFrom`. `linkUrl` is a full https:// address or a path on this site starting with a single `/`. `featuredCountries` / `featuredColleges` replace the ordered lists (at most 8 each, no repeats): a country must be LIVE, a college live on the site. Each changed field is audited. Requires role ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         patch: operations["patchAdminSiteHomepage"];
         trace?: never;
@@ -1113,6 +1173,94 @@ export interface paths {
         patch: operations["patchAdminClosing-ranksById"];
         trace?: never;
     };
+    "/admin/countries/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A country page (admin)
+         * @description The page as saved (draft or published), its sources and FAQs, and `missing`: what publishing still needs. Works before anything is written (empty page). Open to every staff role.
+         */
+        get: operations["getAdminCountriesByIdContent"];
+        /**
+         * Save a country page
+         * @description Saves what is sent (draft or live); lists replace the stored lists, and `sources` replaces the source list. Long text is Markdown; a value containing HTML is refused with the field named. A published page cannot be saved into an incomplete state (422 with the missing items): unpublish it first. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        put: operations["putAdminCountriesByIdContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/faqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * FAQs of one page (admin)
+         * @description Every question, hidden ones included, in display order. Open to every staff role.
+         */
+        get: operations["getAdminFaqs"];
+        /**
+         * Replace the FAQs of one page
+         * @description Send the complete list in display order; it replaces what was there. Answers are Markdown (HTML refused). `refId` is required for COUNTRY, STATE and GUIDE and refused for the site-wide scopes. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        put: operations["putAdminFaqs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/countries/{id}/content/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a country page
+         * @description Needs an introduction, at least one reason to study there, the recognition explainer, at least one source and the last-checked date (422 lists what is missing). The page shows on the site once the country is also LIVE. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminCountriesByIdContentPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/countries/{id}/content/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish a country page
+         * @description Takes the page off the site; the text is kept as a draft. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminCountriesByIdContentUnpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/fx-rates": {
         parameters: {
             query?: never;
@@ -1717,6 +1865,60 @@ export interface operations {
                             /** @description A full https:// address or a path on this site (starts with /); null when the strip has no link */
                             linkUrl: string | null;
                         } | null;
+                        /** @description Homepage featured countries and colleges, chosen by an admin. Empty lists until set. */
+                        featured: {
+                            /** @description Featured countries in the admin's order; only live countries */
+                            countries: {
+                                slug: string;
+                                name: string;
+                                isoCode: string;
+                                /** @description Colleges live on the site in this country */
+                                liveCollegeCount: string | number;
+                            }[];
+                            /** @description Featured colleges in the admin's order, as the same cards as `GET /colleges`; only colleges live on the site */
+                            colleges: {
+                                /** @description The page is `/colleges/<slug>` */
+                                slug: string;
+                                /** @enum {string} */
+                                kind: "INDIA" | "ABROAD";
+                                name: string;
+                                shortName: string | null;
+                                city: string;
+                                country: {
+                                    slug: string;
+                                    name: string;
+                                } | null;
+                                state: {
+                                    slug: string;
+                                    name: string;
+                                    code: string;
+                                } | null;
+                                /** @enum {string|null} */
+                                ownership: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
+                                establishedYear: (string | number) | null;
+                                heroImageUrl: string | null;
+                                courseLengthMonths: (string | number) | null;
+                                totalCourseFeeInr: (string | number) | null;
+                                firstYearFeeInr: (string | number) | null;
+                                mbbsSeats: (string | number) | null;
+                                /** @description The coloured chips on a college card */
+                                badges: {
+                                    /** @enum {string} */
+                                    nmcAlert: "NONE" | "ADVISORY" | "WARNING";
+                                    /** @description INDIA colleges: recognised by NMC. null for foreign colleges. */
+                                    nmcRecognised: boolean | null;
+                                    /** @enum {string|null} */
+                                    wdomsListed: "LISTED" | "NOT_LISTED" | "UNKNOWN" | null;
+                                    /** @enum {string|null} */
+                                    meetsNmc2021: "MEETS" | "DOES_NOT_MEET" | "UNKNOWN" | null;
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @description The OLDEST check date among the facts shown, so this never overstates how fresh the data is
+                                 */
+                                dataCheckedAt: string | null;
+                            }[];
+                        };
                         /** @description Current disclaimer texts by key */
                         disclaimers: {
                             [key: string]: {
@@ -2595,6 +2797,341 @@ export interface operations {
                             /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
                             requestId: string;
                         };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCountries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description LIVE countries first, then COMING_SOON, each in the staff's sort order */
+                        items: {
+                            slug: string;
+                            name: string;
+                            isoCode: string;
+                            /** @enum {string} */
+                            status: "LIVE" | "COMING_SOON";
+                            nearIndia: boolean;
+                            typicalFlightFromDelhi: string | null;
+                            /** @description Colleges live on the site (0 for a COMING_SOON country) */
+                            liveCollegeCount: string | number;
+                            /** @description true = `GET /countries/{slug}` has a page to show */
+                            hasPage: boolean;
+                            /** @description An active NMC warning covers the country or one of its live colleges */
+                            nmcAlert: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCountriesBySlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        country: {
+                            slug: string;
+                            name: string;
+                            isoCode: string;
+                            nearIndia: boolean;
+                            typicalFlightFromDelhi: string | null;
+                        };
+                        /** @description Markdown fields are plain text to render as Markdown with HTML switched off */
+                        content: {
+                            intro: string | null;
+                            whyStudy: string[];
+                            recognitionExplainer: string | null;
+                            recognitionRules: {
+                                /** @description The bold part */
+                                strong: string;
+                                rest: string;
+                            }[];
+                            admissionSteps: string[];
+                            cautions: string[];
+                            costRows: {
+                                label: string;
+                                /** @description Whole rupees; min = max shows one figure */
+                                perYearInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                                /** @description Whole rupees; min = max shows one figure */
+                                wholeCourseInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                            }[];
+                            costNote: string | null;
+                            typicalFeeRange: {
+                                minInr: string | number;
+                                maxInr: string | number;
+                            } | null;
+                            courseLengthMonths: (string | number) | null;
+                            teachingLanguage: string | null;
+                            intakeMonths: (string | number)[];
+                            winterLow: string | null;
+                            currency: string | null;
+                            heroImageUrl: string | null;
+                            heroImageHint: string | null;
+                            writtenBy: string | null;
+                            reviewedBy: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                        };
+                        /** @description The "Sources" block */
+                        sources: {
+                            title: string;
+                            publisher: string | null;
+                            url: string | null;
+                            /** Format: date-time */
+                            checkedAt: string;
+                        }[];
+                        faqs: {
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                        }[];
+                        /** @description Active country-level NMC notices; college notices show on each college card */
+                        nmcNotices: {
+                            title: string;
+                            url: string;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            /** @enum {string} */
+                            severity: "ADVISORY" | "WARNING";
+                            /** Format: date-time */
+                            checkedAt: string;
+                        }[];
+                        nmcAlert: boolean;
+                        liveCollegeCount: string | number;
+                        /** @description Today's rate for the page's currency, null if none is set */
+                        fx: {
+                            currency: string;
+                            rateToInr: number;
+                            /** Format: date */
+                            asOf: string;
+                        } | null;
+                        meta: {
+                            disclaimer: {
+                                key: string;
+                                version: string | number;
+                                /** @description Show on the page, exactly as written */
+                                text: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getFaqs: {
+        parameters: {
+            query: {
+                scope: "GLOBAL" | "RANK_PREDICTOR" | "COLLEGE_FINDER" | "COUNTRY" | "STATE" | "GUIDE";
+                ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                        }[];
                     };
                 };
             };
@@ -4397,6 +4934,22 @@ export interface operations {
                             /** @description What visitors' dismiss-memory is keyed on; changes when the wording or link changes */
                             id: string | null;
                         };
+                        /** @description Featured countries in order */
+                        featuredCountries: {
+                            slug: string;
+                            /** @description null = no country with this slug any more */
+                            name: string | null;
+                            /** @description true = no longer live, so the homepage leaves it out */
+                            stale: boolean;
+                        }[];
+                        /** @description Featured colleges in order */
+                        featuredColleges: {
+                            slug: string;
+                            /** @description null = no college with this slug any more */
+                            name: string | null;
+                            /** @description true = no longer live on the site, so the homepage leaves it out */
+                            stale: boolean;
+                        }[];
                     };
                 };
             };
@@ -4487,6 +5040,10 @@ export interface operations {
                          */
                         showUntil?: string | null;
                     };
+                    /** @description Country slugs in display order; replaces the list. Each must be a LIVE country. [] clears it. */
+                    featuredCountries?: string[];
+                    /** @description College slugs in display order; replaces the list. Each must be live on the site. [] clears it. */
+                    featuredColleges?: string[];
                 };
                 "application/x-www-form-urlencoded": {
                     hero?: {
@@ -4514,6 +5071,10 @@ export interface operations {
                          */
                         showUntil?: string | null;
                     };
+                    /** @description Country slugs in display order; replaces the list. Each must be a LIVE country. [] clears it. */
+                    featuredCountries?: string[];
+                    /** @description College slugs in display order; replaces the list. Each must be live on the site. [] clears it. */
+                    featuredColleges?: string[];
                 };
                 "multipart/form-data": {
                     hero?: {
@@ -4541,6 +5102,10 @@ export interface operations {
                          */
                         showUntil?: string | null;
                     };
+                    /** @description Country slugs in display order; replaces the list. Each must be a LIVE country. [] clears it. */
+                    featuredCountries?: string[];
+                    /** @description College slugs in display order; replaces the list. Each must be live on the site. [] clears it. */
+                    featuredColleges?: string[];
                 };
             };
         };
@@ -4573,6 +5138,22 @@ export interface operations {
                             /** @description What visitors' dismiss-memory is keyed on; changes when the wording or link changes */
                             id: string | null;
                         };
+                        /** @description Featured countries in order */
+                        featuredCountries: {
+                            slug: string;
+                            /** @description null = no country with this slug any more */
+                            name: string | null;
+                            /** @description true = no longer live, so the homepage leaves it out */
+                            stale: boolean;
+                        }[];
+                        /** @description Featured colleges in order */
+                        featuredColleges: {
+                            slug: string;
+                            /** @description null = no college with this slug any more */
+                            name: string | null;
+                            /** @description true = no longer live on the site, so the homepage leaves it out */
+                            stale: boolean;
+                        }[];
                     };
                 };
             };
@@ -15812,6 +16393,1327 @@ export interface operations {
             };
             /** @description Conflicts with the current state of the data */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAdminCountriesByIdContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        country: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "LIVE" | "COMING_SOON";
+                        };
+                        content: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            intro: string | null;
+                            whyStudy: string[];
+                            recognitionExplainer: string | null;
+                            recognitionRules: {
+                                /** @description The bold part */
+                                strong: string;
+                                rest: string;
+                            }[];
+                            admissionSteps: string[];
+                            cautions: string[];
+                            costRows: {
+                                label: string;
+                                /** @description Whole rupees; min = max shows one figure */
+                                perYearInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                                /** @description Whole rupees; min = max shows one figure */
+                                wholeCourseInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                            }[];
+                            costNote: string | null;
+                            typicalFeeRange: {
+                                minInr: string | number;
+                                maxInr: string | number;
+                            } | null;
+                            courseLengthMonths: (string | number) | null;
+                            teachingLanguage: string | null;
+                            intakeMonths: (string | number)[];
+                            winterLow: string | null;
+                            currency: string | null;
+                            heroImageUrl: string | null;
+                            heroImageHint: string | null;
+                            writtenBy: string | null;
+                            reviewedBy: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminCountriesByIdContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Send only what changes. Lists replace the stored list. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The introduction. Markdown; HTML is refused. */
+                    intro?: string | null;
+                    /** @description "Why students choose it": one short line each */
+                    whyStudy?: string[];
+                    /** @description Paragraph above the recognition rules. Markdown; HTML is refused. */
+                    recognitionExplainer?: string | null;
+                    /** @description The NMC 2021 rules in the page's own words */
+                    recognitionRules?: {
+                        /** @description The bold part */
+                        strong: string;
+                        rest: string;
+                    }[];
+                    /** @description "Who can apply" lines */
+                    admissionSteps?: string[];
+                    /** @description "What to be careful about" lines */
+                    cautions?: string[];
+                    /** @description The cost table */
+                    costRows?: {
+                        label: string;
+                        /** @description Whole rupees; min = max shows one figure */
+                        perYearInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                        /** @description Whole rupees; min = max shows one figure */
+                        wholeCourseInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                    }[];
+                    /** @description Note under the cost table. Markdown; HTML is refused. */
+                    costNote?: string | null;
+                    /** @description Whole-course fee range shown in the hero, lower end */
+                    typicalFeeMinInr?: (string | number) | null;
+                    /** @description Upper end */
+                    typicalFeeMaxInr?: (string | number) | null;
+                    courseLengthMonths?: (string | number) | null;
+                    teachingLanguage?: string | null;
+                    /** @description Intake months, 1 = January */
+                    intakeMonths?: (string | number)[];
+                    /** @description e.g. "-15 °C in January" */
+                    winterLow?: string | null;
+                    /** @description Local currency (ISO code); the page shows today's rate from the exchange-rates page */
+                    currency?: string | null;
+                    /** @description https:// address */
+                    heroImageUrl?: string | null;
+                    heroImageHint?: string | null;
+                    writtenBy?: string | null;
+                    reviewedBy?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the whole page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description The introduction. Markdown; HTML is refused. */
+                    intro?: string | null;
+                    /** @description "Why students choose it": one short line each */
+                    whyStudy?: string[];
+                    /** @description Paragraph above the recognition rules. Markdown; HTML is refused. */
+                    recognitionExplainer?: string | null;
+                    /** @description The NMC 2021 rules in the page's own words */
+                    recognitionRules?: {
+                        /** @description The bold part */
+                        strong: string;
+                        rest: string;
+                    }[];
+                    /** @description "Who can apply" lines */
+                    admissionSteps?: string[];
+                    /** @description "What to be careful about" lines */
+                    cautions?: string[];
+                    /** @description The cost table */
+                    costRows?: {
+                        label: string;
+                        /** @description Whole rupees; min = max shows one figure */
+                        perYearInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                        /** @description Whole rupees; min = max shows one figure */
+                        wholeCourseInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                    }[];
+                    /** @description Note under the cost table. Markdown; HTML is refused. */
+                    costNote?: string | null;
+                    /** @description Whole-course fee range shown in the hero, lower end */
+                    typicalFeeMinInr?: (string | number) | null;
+                    /** @description Upper end */
+                    typicalFeeMaxInr?: (string | number) | null;
+                    courseLengthMonths?: (string | number) | null;
+                    teachingLanguage?: string | null;
+                    /** @description Intake months, 1 = January */
+                    intakeMonths?: (string | number)[];
+                    /** @description e.g. "-15 °C in January" */
+                    winterLow?: string | null;
+                    /** @description Local currency (ISO code); the page shows today's rate from the exchange-rates page */
+                    currency?: string | null;
+                    /** @description https:// address */
+                    heroImageUrl?: string | null;
+                    heroImageHint?: string | null;
+                    writtenBy?: string | null;
+                    reviewedBy?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the whole page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+                "multipart/form-data": {
+                    /** @description The introduction. Markdown; HTML is refused. */
+                    intro?: string | null;
+                    /** @description "Why students choose it": one short line each */
+                    whyStudy?: string[];
+                    /** @description Paragraph above the recognition rules. Markdown; HTML is refused. */
+                    recognitionExplainer?: string | null;
+                    /** @description The NMC 2021 rules in the page's own words */
+                    recognitionRules?: {
+                        /** @description The bold part */
+                        strong: string;
+                        rest: string;
+                    }[];
+                    /** @description "Who can apply" lines */
+                    admissionSteps?: string[];
+                    /** @description "What to be careful about" lines */
+                    cautions?: string[];
+                    /** @description The cost table */
+                    costRows?: {
+                        label: string;
+                        /** @description Whole rupees; min = max shows one figure */
+                        perYearInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                        /** @description Whole rupees; min = max shows one figure */
+                        wholeCourseInr: {
+                            min: string | number;
+                            max: string | number;
+                        };
+                    }[];
+                    /** @description Note under the cost table. Markdown; HTML is refused. */
+                    costNote?: string | null;
+                    /** @description Whole-course fee range shown in the hero, lower end */
+                    typicalFeeMinInr?: (string | number) | null;
+                    /** @description Upper end */
+                    typicalFeeMaxInr?: (string | number) | null;
+                    courseLengthMonths?: (string | number) | null;
+                    teachingLanguage?: string | null;
+                    /** @description Intake months, 1 = January */
+                    intakeMonths?: (string | number)[];
+                    /** @description e.g. "-15 °C in January" */
+                    winterLow?: string | null;
+                    /** @description Local currency (ISO code); the page shows today's rate from the exchange-rates page */
+                    currency?: string | null;
+                    /** @description https:// address */
+                    heroImageUrl?: string | null;
+                    heroImageHint?: string | null;
+                    writtenBy?: string | null;
+                    reviewedBy?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the whole page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        country: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "LIVE" | "COMING_SOON";
+                        };
+                        content: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            intro: string | null;
+                            whyStudy: string[];
+                            recognitionExplainer: string | null;
+                            recognitionRules: {
+                                /** @description The bold part */
+                                strong: string;
+                                rest: string;
+                            }[];
+                            admissionSteps: string[];
+                            cautions: string[];
+                            costRows: {
+                                label: string;
+                                /** @description Whole rupees; min = max shows one figure */
+                                perYearInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                                /** @description Whole rupees; min = max shows one figure */
+                                wholeCourseInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                            }[];
+                            costNote: string | null;
+                            typicalFeeRange: {
+                                minInr: string | number;
+                                maxInr: string | number;
+                            } | null;
+                            courseLengthMonths: (string | number) | null;
+                            teachingLanguage: string | null;
+                            intakeMonths: (string | number)[];
+                            winterLow: string | null;
+                            currency: string | null;
+                            heroImageUrl: string | null;
+                            heroImageHint: string | null;
+                            writtenBy: string | null;
+                            reviewedBy: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAdminFaqs: {
+        parameters: {
+            query: {
+                scope: "GLOBAL" | "RANK_PREDICTOR" | "COLLEGE_FINDER" | "COUNTRY" | "STATE" | "GUIDE";
+                refId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "GLOBAL" | "RANK_PREDICTOR" | "COLLEGE_FINDER" | "COUNTRY" | "STATE" | "GUIDE";
+                        /** Format: uuid */
+                        refId: string | null;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminFaqs: {
+        parameters: {
+            query: {
+                scope: "GLOBAL" | "RANK_PREDICTOR" | "COLLEGE_FINDER" | "COUNTRY" | "STATE" | "GUIDE";
+                refId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The complete list in display order; replaces what was there. [] removes all. */
+                    items: {
+                        question: string;
+                        /** @description Markdown; HTML is refused */
+                        answer: string;
+                        /** @description false = kept but hidden from the site (default true) */
+                        isPublished?: boolean;
+                    }[];
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description The complete list in display order; replaces what was there. [] removes all. */
+                    items: {
+                        question: string;
+                        /** @description Markdown; HTML is refused */
+                        answer: string;
+                        /** @description false = kept but hidden from the site (default true) */
+                        isPublished?: boolean;
+                    }[];
+                };
+                "multipart/form-data": {
+                    /** @description The complete list in display order; replaces what was there. [] removes all. */
+                    items: {
+                        question: string;
+                        /** @description Markdown; HTML is refused */
+                        answer: string;
+                        /** @description false = kept but hidden from the site (default true) */
+                        isPublished?: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "GLOBAL" | "RANK_PREDICTOR" | "COLLEGE_FINDER" | "COUNTRY" | "STATE" | "GUIDE";
+                        /** Format: uuid */
+                        refId: string | null;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminCountriesByIdContentPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        country: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "LIVE" | "COMING_SOON";
+                        };
+                        content: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            intro: string | null;
+                            whyStudy: string[];
+                            recognitionExplainer: string | null;
+                            recognitionRules: {
+                                /** @description The bold part */
+                                strong: string;
+                                rest: string;
+                            }[];
+                            admissionSteps: string[];
+                            cautions: string[];
+                            costRows: {
+                                label: string;
+                                /** @description Whole rupees; min = max shows one figure */
+                                perYearInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                                /** @description Whole rupees; min = max shows one figure */
+                                wholeCourseInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                            }[];
+                            costNote: string | null;
+                            typicalFeeRange: {
+                                minInr: string | number;
+                                maxInr: string | number;
+                            } | null;
+                            courseLengthMonths: (string | number) | null;
+                            teachingLanguage: string | null;
+                            intakeMonths: (string | number)[];
+                            winterLow: string | null;
+                            currency: string | null;
+                            heroImageUrl: string | null;
+                            heroImageHint: string | null;
+                            writtenBy: string | null;
+                            reviewedBy: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminCountriesByIdContentUnpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        country: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "LIVE" | "COMING_SOON";
+                        };
+                        content: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            intro: string | null;
+                            whyStudy: string[];
+                            recognitionExplainer: string | null;
+                            recognitionRules: {
+                                /** @description The bold part */
+                                strong: string;
+                                rest: string;
+                            }[];
+                            admissionSteps: string[];
+                            cautions: string[];
+                            costRows: {
+                                label: string;
+                                /** @description Whole rupees; min = max shows one figure */
+                                perYearInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                                /** @description Whole rupees; min = max shows one figure */
+                                wholeCourseInr: {
+                                    min: string | number;
+                                    max: string | number;
+                                };
+                            }[];
+                            costNote: string | null;
+                            typicalFeeRange: {
+                                minInr: string | number;
+                                maxInr: string | number;
+                            } | null;
+                            courseLengthMonths: (string | number) | null;
+                            teachingLanguage: string | null;
+                            intakeMonths: (string | number)[];
+                            winterLow: string | null;
+                            currency: string | null;
+                            heroImageUrl: string | null;
+                            heroImageHint: string | null;
+                            writtenBy: string | null;
+                            reviewedBy: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
