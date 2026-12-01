@@ -4,7 +4,7 @@ Tick each item with the owner before staff start entering data. Record the date 
 
 ## Server and HTTPS
 - [ ] `https://api.mbbspathfinder.com/health` returns `{"status":"ok",...}` with a valid certificate (no browser warning)
-- [ ] `https://mbbspathfinder.com` loads from Vercel; `www` redirects to it
+- [ ] `https://mbbspathfinder.com` loads from the VPS (`web` service) with a valid certificate; `https://www.mbbspathfinder.com` redirects to it
 - [ ] Postgres and Redis are not reachable from outside (`nc -zv <VPS-IP> 5432` and `6379` fail from a laptop)
 - [ ] SSH: password login and root login are refused (`server-setup.sh --lock-ssh` done); `ssh deploy@<VPS-IP>` with a key works
 - [ ] `ufw status` shows only 22, 80 and 443
@@ -33,5 +33,5 @@ Tick each item with the owner before staff start entering data. Record the date 
 - [ ] The admin email and password
 - [ ] A copy of `deploy/.env` and `deploy/.env.backup` (password manager)
 - [ ] The age private key (`brightpath-backup.key`)
-- [ ] Logins for Hostinger, Vercel, Cloudflare (R2), Grafana Cloud and UptimeRobot
+- [ ] Logins for Hostinger, Cloudflare (R2), Grafana Cloud and UptimeRobot
 - [ ] This runbook: `docs/deploy/runbook.md`

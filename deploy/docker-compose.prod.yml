@@ -1,4 +1,5 @@
-# Production stack for one server (Hostinger VPS now; the same file works on an EC2 host later).
+# Production stack for one server (Hostinger VPS now; the same file works on an EC2 host later):
+# the website (frontend) and the API with its worker, database and Redis, behind one Caddy.
 # Run from this folder with the secrets in deploy/.env:
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 # Only Caddy is reachable from outside (80/443). Postgres and Redis have no host ports.
@@ -89,6 +90,25 @@ services:
         condition: service_healthy
     mem_limit: 768m
 
+  # The website: React Router server-side rendering (public pages and the staff admin).
+  web:
+    build:
+      context: ../frontend
+      dockerfile: ../deploy/frontend.Dockerfile
+      args:
+        VITE_API_URL: https://${API_HOST}
+    image: brightpath-frontend:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Server-side loaders call the API inside the Docker network (no TLS, no trip through Caddy).
+      API_URL: http://api:4000
+    depends_on:
+      - api
+    mem_limit: 512m
+    logging: *logging
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -97,6 +117,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
+      SITE_HOST: ${SITE_HOST}
       API_HOST: ${API_HOST}
       ACME_EMAIL: ${ACME_EMAIL}
     volumes:
@@ -105,6 +126,7 @@ services:
       - caddy_config:/config
     depends_on:
       - api
+      - web
     mem_limit: 128m
     logging: *logging
 
