@@ -315,6 +315,7 @@ Each phase ends **shippable and demo-able**: migrations applied, tests green, `d
 - **Done when:** the PDF's example ("MBBS under 35 lakh, near India") parses to the expected filters, results are deterministic, and the free/locked split matches the UI.
 
 ### Phase 6 — Enquiries (Sheets + Resend)
+> **Status 2026-12-01: 4 steps, 4 PRs.** **6a built** (`POST /enquiries`, unlock token, honeypot, per-IP and per-phone limits; history.md D-237..D-244). **6b** delivery adapters (Resend over HTTPS, Google Sheets with a service-account JWT, no new dependencies), retries and a sweep for pending deliveries; **6c** admin enquiry API, failed-delivery requeue, anonymise, retention job; **6d** news alert email. Built now with fake adapters; the client's credentials are only settings.
 - Tables §4.6; `POST /enquiries`, unlock token, BullMQ delivery queues/workers, Sheets + Resend adapters (interface + fake for tests), admin enquiry screens' API, failed-delivery requeue, rate limits/honeypot, anonymise action.
 - **Needs from the owner:** Resend account + verified sending domain, Google Cloud service account and the Sheet shared with it, counsellor alert email list (see §12).
 - **Done when:** a test enquiry produces a DB row, a Sheet row and an email; killing Google/Resend mid-flight leaves the enquiry saved and later delivered by retry; duplicate submit creates one row; unlock token reveals the full finder list.

@@ -1,4 +1,4 @@
-# Frontend handoff: backend changes in PRs #24–#32
+# Frontend handoff: backend changes in PRs #24–#32 and Phase 6a
 
 API version went from **0.16.3** to **0.21.0**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
@@ -168,13 +168,46 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 
 ---
 
+## 8. Enquiry form (Phase 6a, API 0.22.0)
+`POST /enquiries` connects "Talk to a counsellor" (`components/site/TalkToCounsellor.tsx`), the Contact page and, later, the Finder's unlock form. Counsellor alerts (Sheet + email) are sent in the background by the next backend step; the form works now.
+
+**Body:** `name`, `phone`, `city`, `consent` (the `ENQUIRY_CONSENT` checkbox), `source`, plus optional `message`, `pageUrl`, `context` and `website`.
+- `source`: where the form is. One of `HEADER_CTA`, `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK`.
+- `message`: Contact page only.
+- `pageUrl`: the current path.
+- `context`: what the student was doing. Fill in what you have:
+  - from the predictor: `score`, `category`, `pwd`
+  - `budgetInr`, `homeStateSlug`, `studyPreference`
+  - `countrySlugs`, `collegeSlugs` (the college page being viewed, or the colleges being compared)
+  - `searchText`
+  - **Never send a rank**; the server works it out from the score.
+- `phone` may be typed any usual way (`98765 43210`, `+91-98765-43210`); the server tidies it.
+
+**Spam protection:**
+- **Honeypot:** add a text input named `website`, hidden with CSS (off-screen, `tabindex="-1"`, `autocomplete="off"`, `aria-hidden="true"`). Do not use `type="hidden"`. Send whatever it contains; people leave it empty.
+- **`Idempotency-Key` header:** make one random id when the form is shown (`crypto.randomUUID()`) and send it with every submit of that form, so a double-click or a retry stores one enquiry.
+
+**Responses:**
+- **201** (new) and **200** (we already had it): show the same "received" screen for both.
+- **422**: `error.fields` lists every problem at once with `path` = `name`/`phone`/`city`/`consent`/`message`. Show each message under its field and `error.message` ("Please fix 2 things below.") at the top. The consent message is the one from the design: "Tick this box so we're allowed to call you."
+- **429**: more than 5 forms an hour from one visitor. Say "Please wait a little and try again" (`Retry-After` gives the seconds).
+
+**Unlock token:** the body has `unlockToken` and `unlockExpiresAt` (30 days). Keep them in `localStorage`. The College Finder (5c, not built yet) will read the token from the `X-Unlock-Token` header to show every result.
+
+**Send it from the browser, not from a server action.** The 5-per-hour limit is per visitor IP. If the website's server sent the form without forwarding the visitor's IP (section 7), every student would share one limit of 5 an hour. Posting straight from the browser to `https://api.<domain>/enquiries` avoids this. CORS already allows the site's own address.
+
+**Admin screens for enquiries come with step 6c.** Don't build them yet.
+
+---
+
 ## Suggested frontend order
 1. **Coming-soon switch** (`site.publicLaunched`): needed before the deploy.
 2. **Admin screens staff will use first:** closing ranks (college edit + upload kind + counselling bodies), country page editor, state page editor, pages & guides, FAQ editor, featured lists on the homepage admin.
 3. **Swap the sample data files for the real endpoints:** `countries.ts` → `/countries/{slug}`, `states.ts` → `/counselling/states/{slug}`, `home.ts` guides/destinations → `/guides` + `/countries` + `featured`, `navigation.server.ts` → `/navigation/explore`; then new routes `/neet/{slug}` and `/{about,contact,…}`, plus the closing-rank table on India college pages.
 4. **`sitemap.xml`** from `/sitemap`.
 5. **Before the public launch:** section 7 (forward the visitor's IP).
+6. **Enquiry form** (section 8): connect "Talk to a counsellor" and the Contact page.
 
 ## Not built yet (don't build UI for these)
 - **College Finder and Compare** (5a/5c): wait for real college data.
-- **Enquiry form** (Phase 6): wait for the next backend phase.
+- **Enquiry admin screens** (Phase 6c): the list, detail, notes and failed deliveries come in a later backend step.

@@ -22,6 +22,8 @@ model StaffUser {
   updatedAt          DateTime    @updatedAt
   sessions           StaffSession[]
   auditLogs          AuditLog[]
+  assignedEnquiries  Enquiry[]     @relation("EnquiryAssignee")
+  enquiryNotes       EnquiryNote[] @relation("EnquiryNoteAuthor")
 
   @@map("staff_users")
 }

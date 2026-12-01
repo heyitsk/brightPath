@@ -13,7 +13,7 @@ export const logger = pino(
       paths: [
         "req.headers.authorization",
         "req.headers.cookie",
-        ...["password", "passwordHash", "token", "name", "email", "phone", "phoneE164", "city"].flatMap((k) => [k, `*.${k}`]),
+        ...["password", "passwordHash", "token", "name", "email", "phone", "phoneE164", "city", "message"].flatMap((k) => [k, `*.${k}`]),
       ],
       censor: "[redacted]",
     },

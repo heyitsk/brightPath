@@ -1,0 +1,109 @@
+// Phase 6: enquiries (plan §4.6, §5.4). The database is the source of truth: every enquiry is
+// saved first, then delivered to Google Sheets and email by background jobs, each retried on its own.
+
+/// Where on the site the student left their details.
+enum EnquirySource {
+  FINDER_UNLOCK
+  PREDICTOR
+  COLLEGE_PAGE
+  COMPARE
+  CONTACT
+  HEADER_CTA
+  COUNTRY_PAGE
+  STATE_PAGE
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CALLBACK_SCHEDULED
+  CLOSED_WON
+  CLOSED_LOST
+  SPAM
+}
+
+enum DeliveryChannel {
+  GOOGLE_SHEET
+  EMAIL
+}
+
+enum DeliveryStatus {
+  /// Waiting to be sent (also while the channel is not set up yet).
+  PENDING
+  SENT
+  /// Every retry failed; staff can send it again from the admin.
+  FAILED
+}
+
+model Enquiry {
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  name               String
+  /// +91XXXXXXXXXX. Null once anonymised.
+  phoneE164          String?
+  city               String?
+  /// Free text from the Contact page.
+  message            String?
+  source             EnquirySource
+  consent            Boolean
+  /// Version of the ENQUIRY_CONSENT text the student agreed to (0 = the built-in text).
+  consentTextVersion Int
+  consentAt          DateTime
+  /// What the student was looking at: score, category, the rank the server worked out, budget, countries, colleges...
+  context            Json
+  pageUrl            String?
+  ipHash             String?
+  userAgent          String?
+  status             EnquiryStatus     @default(NEW)
+  assignedToId       String?           @db.Uuid
+  assignedTo         StaffUser?        @relation("EnquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  /// True when the same phone sent an earlier enquiry (more than 10 minutes before).
+  isRepeat           Boolean           @default(false)
+  repeatOfId         String?           @db.Uuid
+  repeatOf           Enquiry?          @relation("EnquiryRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)
+  repeats            Enquiry[]         @relation("EnquiryRepeat")
+  /// From the Idempotency-Key header: a double-click returns the same enquiry.
+  idempotencyKey     String?           @unique
+  anonymisedAt       DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deliveries         EnquiryDelivery[]
+  notes              EnquiryNote[]
+
+  @@index([phoneE164, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("enquiries")
+}
+
+model EnquiryDelivery {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  enquiryId   String          @db.Uuid
+  enquiry     Enquiry         @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  channel     DeliveryChannel
+  status      DeliveryStatus  @default(PENDING)
+  attempts    Int             @default(0)
+  lastError   String?
+  sentAt      DateTime?
+  /// The Sheet row range or the email id returned by the provider.
+  externalRef String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([enquiryId, channel])
+  @@index([status, createdAt])
+  @@map("enquiry_deliveries")
+}
+
+model EnquiryNote {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  enquiryId String    @db.Uuid
+  enquiry   Enquiry   @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  /// Null only if the staff account was later deleted; the note is kept.
+  staffId   String?    @db.Uuid
+  staff     StaffUser? @relation("EnquiryNoteAuthor", fields: [staffId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime  @default(now())
+
+  @@index([enquiryId, createdAt])
+  @@map("enquiry_notes")
+}

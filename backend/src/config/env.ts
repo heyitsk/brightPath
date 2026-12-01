@@ -87,7 +87,9 @@ export function parseEnv(source: Source) {
     /** Staff session lifetime in days (absolute, not sliding). */
     SESSION_TTL_DAYS: int("SESSION_TTL_DAYS", 7, 1),
     /** Salt for hashing client IPs before they are stored. Must be set in production. */
-    IP_HASH_SALT: str("IP_HASH_SALT", NODE_ENV === "production" ? "" : "dev-only-ip-salt"),
+    IP_HASH_SALT: str("IP_HASH_SALT", NODE_ENV === "production" ? undefined : "dev-only-ip-salt"),
+    /** Signs the Finder unlock token an enquiry returns (D-013). Must be set in production. */
+    UNLOCK_TOKEN_SECRET: str("UNLOCK_TOKEN_SECRET", NODE_ENV === "production" ? undefined : "dev-only-unlock-token-secret"),
     /** News tool (plan §15): the worker schedules fetches only while this is on. */
     NEWS_SCHEDULER_ENABLED: bool("NEWS_SCHEDULER_ENABLED", NODE_ENV !== "test"),
     /** Sent to government sites so their administrators can see who is reading and reach us. */
@@ -110,6 +112,9 @@ export function parseEnv(source: Source) {
     }
     if (env.IP_HASH_SALT && env.IP_HASH_SALT.length < 32) {
       problems.push("IP_HASH_SALT must be at least 32 characters in production (use `openssl rand -hex 32`)");
+    }
+    if (env.UNLOCK_TOKEN_SECRET && env.UNLOCK_TOKEN_SECRET.length < 32) {
+      problems.push("UNLOCK_TOKEN_SECRET must be at least 32 characters in production (use `openssl rand -hex 32`)");
     }
   }
 

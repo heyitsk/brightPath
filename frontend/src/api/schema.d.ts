@@ -393,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/enquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an enquiry
+         * @description Saves a student's request for a counsellor to call, then alerts counsellors by email and adds a row to the enquiry Google Sheet in the background. **201** = a new enquiry; **200** = we already had it (same `Idempotency-Key`, the same phone within 10 minutes, or more than 3 from that phone in a day). Show the same "received" message for both. Every problem with the form comes back at once in `error.fields` (422), e.g. `phone`: "Enter a 10-digit Indian mobile number, such as 98765 43210." and `consent`: "Tick this box so we're allowed to call you." The rank is worked out on the server from `context.score` and `context.category`; never send a rank. Limited to 5 per hour per visitor (429). Send the form from the browser, or from the website's server with the visitor's IP forwarded (D-236). The response's `unlockToken` unlocks every College Finder result.
+         */
+        post: operations["postEnquiries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/auth/login": {
         parameters: {
             query?: never;
@@ -4396,6 +4416,291 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postEnquiries: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Student's (or parent's) name, 2 to 80 characters */
+                    name: string;
+                    /** @description Indian mobile number. Spaces, dashes and a leading +91, 91 or 0 are fine: `98765 43210`, `+91-98765-43210` */
+                    phone: string;
+                    /** @description City, 2 to 80 characters */
+                    city: string;
+                    /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
+                    consent: boolean;
+                    /** @enum {string} */
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    /** @description Contact page only: the student's message, at most 1000 characters */
+                    message?: string;
+                    /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
+                    pageUrl?: string;
+                    /** @description What the student was doing on the site. Every part is optional and none of it can make the form fail, except a value of the wrong type */
+                    context?: {
+                        /** @description NEET score the student entered. The server works out the rank itself from this; a rank sent by the site is never used */
+                        score?: string | number;
+                        /** @enum {string} */
+                        category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                        /** @description PwD, as ticked in the predictor */
+                        pwd?: boolean;
+                        /** @description Budget for the whole course in rupees */
+                        budgetInr?: string | number;
+                        /** @description Home state slug, e.g. `karnataka` */
+                        homeStateSlug?: string;
+                        /** @enum {string} */
+                        studyPreference?: "INDIA" | "ABROAD" | "BOTH";
+                        /** @description Countries the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        countrySlugs?: string[];
+                        /** @description Colleges the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        collegeSlugs?: string[];
+                        /** @description What the student typed into the Finder's search box */
+                        searchText?: string;
+                    };
+                    /** @description Leave empty. A hidden field that people never see and only bots fill in; hide it with CSS, not `type=hidden` */
+                    website?: string;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description Student's (or parent's) name, 2 to 80 characters */
+                    name: string;
+                    /** @description Indian mobile number. Spaces, dashes and a leading +91, 91 or 0 are fine: `98765 43210`, `+91-98765-43210` */
+                    phone: string;
+                    /** @description City, 2 to 80 characters */
+                    city: string;
+                    /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
+                    consent: boolean;
+                    /** @enum {string} */
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    /** @description Contact page only: the student's message, at most 1000 characters */
+                    message?: string;
+                    /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
+                    pageUrl?: string;
+                    /** @description What the student was doing on the site. Every part is optional and none of it can make the form fail, except a value of the wrong type */
+                    context?: {
+                        /** @description NEET score the student entered. The server works out the rank itself from this; a rank sent by the site is never used */
+                        score?: string | number;
+                        /** @enum {string} */
+                        category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                        /** @description PwD, as ticked in the predictor */
+                        pwd?: boolean;
+                        /** @description Budget for the whole course in rupees */
+                        budgetInr?: string | number;
+                        /** @description Home state slug, e.g. `karnataka` */
+                        homeStateSlug?: string;
+                        /** @enum {string} */
+                        studyPreference?: "INDIA" | "ABROAD" | "BOTH";
+                        /** @description Countries the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        countrySlugs?: string[];
+                        /** @description Colleges the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        collegeSlugs?: string[];
+                        /** @description What the student typed into the Finder's search box */
+                        searchText?: string;
+                    };
+                    /** @description Leave empty. A hidden field that people never see and only bots fill in; hide it with CSS, not `type=hidden` */
+                    website?: string;
+                };
+                "multipart/form-data": {
+                    /** @description Student's (or parent's) name, 2 to 80 characters */
+                    name: string;
+                    /** @description Indian mobile number. Spaces, dashes and a leading +91, 91 or 0 are fine: `98765 43210`, `+91-98765-43210` */
+                    phone: string;
+                    /** @description City, 2 to 80 characters */
+                    city: string;
+                    /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
+                    consent: boolean;
+                    /** @enum {string} */
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    /** @description Contact page only: the student's message, at most 1000 characters */
+                    message?: string;
+                    /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
+                    pageUrl?: string;
+                    /** @description What the student was doing on the site. Every part is optional and none of it can make the form fail, except a value of the wrong type */
+                    context?: {
+                        /** @description NEET score the student entered. The server works out the rank itself from this; a rank sent by the site is never used */
+                        score?: string | number;
+                        /** @enum {string} */
+                        category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                        /** @description PwD, as ticked in the predictor */
+                        pwd?: boolean;
+                        /** @description Budget for the whole course in rupees */
+                        budgetInr?: string | number;
+                        /** @description Home state slug, e.g. `karnataka` */
+                        homeStateSlug?: string;
+                        /** @enum {string} */
+                        studyPreference?: "INDIA" | "ABROAD" | "BOTH";
+                        /** @description Countries the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        countrySlugs?: string[];
+                        /** @description Colleges the student was looking at (slugs, at most 10). Slugs that are not live on the site are ignored */
+                        collegeSlugs?: string[];
+                        /** @description What the student typed into the Finder's search box */
+                        searchText?: string;
+                    };
+                    /** @description Leave empty. A hidden field that people never see and only bots fill in; hide it with CSS, not `type=hidden` */
+                    website?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description We already had this enquiry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Quote it if the student calls about this enquiry
+                         */
+                        enquiryId: string;
+                        /** Format: date-time */
+                        receivedAt: string;
+                        /** @description True when this is an answer to a repeat of an enquiry we already have (a double-click, the same number again within minutes, or more than 3 in a day). Show the same "received" message either way */
+                        alreadyReceived: boolean;
+                        /** @description Send it as the `X-Unlock-Token` header to the College Finder to see every result. Keep it in the browser (e.g. localStorage) until `unlockExpiresAt` */
+                        unlockToken: string;
+                        /**
+                         * Format: date-time
+                         * @description The token stops working after this (30 days)
+                         */
+                        unlockExpiresAt: string;
+                    };
+                };
+            };
+            /** @description The enquiry is saved. Counsellors are alerted in the background; the student never waits for that */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Quote it if the student calls about this enquiry
+                         */
+                        enquiryId: string;
+                        /** Format: date-time */
+                        receivedAt: string;
+                        /** @description True when this is an answer to a repeat of an enquiry we already have (a double-click, the same number again within minutes, or more than 3 in a day). Show the same "received" message either way */
+                        alreadyReceived: boolean;
+                        /** @description Send it as the `X-Unlock-Token` header to the College Finder to see every result. Keep it in the browser (e.g. localStorage) until `unlockExpiresAt` */
+                        unlockToken: string;
+                        /**
+                         * Format: date-time
+                         * @description The token stops working after this (30 days)
+                         */
+                        unlockExpiresAt: string;
+                    };
+                };
+            };
+            /** @description Malformed request (e.g. unparseable JSON) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Request body too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
