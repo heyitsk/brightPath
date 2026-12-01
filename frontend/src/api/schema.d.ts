@@ -193,6 +193,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/counselling/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * States and their counselling pages
+         * @description Every state and union territory, those with a counselling page first, with who runs the counselling and how many of its colleges are live. Use it for the state menu. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCounsellingStates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/counselling/states/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A state counselling page
+         * @description The page written by staff: who runs the counselling, which seats it fills, who can apply, the steps (a step's `date` stays null until the official notice gives it, never guessed), sources and dates, and FAQs. Markdown fields are text: render them with HTML switched off. The college table comes from `GET /colleges?kind=INDIA&state={slug}`; `closingRankYears` says whether closing ranks exist. Show `meta.disclaimer`. 404 for an unknown state, a state that is not live, or one whose page is not published (all look the same). Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCounsellingStatesBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/faqs": {
         parameters: {
             query?: never;
@@ -1197,6 +1237,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/states/{id}/counselling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A state counselling page (admin)
+         * @description The page as saved (draft or published), its steps, sources and FAQs, and `missing`: what publishing still needs. Works before anything is written. Open to every staff role.
+         */
+        get: operations["getAdminStatesByIdCounselling"];
+        /**
+         * Save a state counselling page
+         * @description Saves what is sent (draft or live); `steps` and `sources` replace the stored lists. The counselling body must be this state's own STATE body (422 otherwise). Step dates only from the official notice. Long text is Markdown; HTML is refused. A published page cannot be saved into an incomplete state. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        put: operations["putAdminStatesByIdCounselling"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/faqs": {
         parameters: {
             query?: never;
@@ -1255,6 +1319,46 @@ export interface paths {
          * @description Takes the page off the site; the text is kept as a draft. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         post: operations["postAdminCountriesByIdContentUnpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/states/{id}/counselling/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a state counselling page
+         * @description Needs the counselling body, the seats rule, who can apply, at least one step, at least one source and the last-checked date (422 lists what is missing). The page shows on the site once the state is also live. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminStatesByIdCounsellingPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/states/{id}/counselling/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish a state counselling page
+         * @description Takes the page off the site; the text is kept as a draft. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         */
+        post: operations["postAdminStatesByIdCounsellingUnpublish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3020,6 +3124,227 @@ export interface operations {
                             /** Format: date */
                             asOf: string;
                         } | null;
+                        meta: {
+                            disclaimer: {
+                                key: string;
+                                version: string | number;
+                                /** @description Show on the page, exactly as written */
+                                text: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCounsellingStates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description States with a page first, then the rest, each in the staff's sort order */
+                        items: {
+                            slug: string;
+                            name: string;
+                            code: string;
+                            isLive: boolean;
+                            /** @description true = `GET /counselling/states/{slug}` has a page to show */
+                            hasPage: boolean;
+                            /** @description Who runs the counselling (states with a page only) */
+                            counsellingBody: {
+                                code: string;
+                                name: string;
+                            } | null;
+                            /** @description Indian colleges in this state that are live on the site */
+                            liveCollegeCount: string | number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCounsellingStatesBySlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: {
+                            slug: string;
+                            name: string;
+                            code: string;
+                        };
+                        counselling: {
+                            /** @description The authority that runs the counselling */
+                            counsellingBody: {
+                                code: string;
+                                name: string;
+                                website: string | null;
+                            } | null;
+                            /** @description Markdown */
+                            seatsRule: string | null;
+                            /** @description Markdown */
+                            whoCanApply: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                        };
+                        steps: {
+                            sort: string | number;
+                            title: string;
+                            /** @description Markdown */
+                            description: string | null;
+                            /**
+                             * Format: date
+                             * @description null = not announced yet; show `dateNote` or "date not announced yet". Never guessed.
+                             */
+                            date: string | null;
+                            dateNote: string | null;
+                        }[];
+                        sources: {
+                            title: string;
+                            publisher: string | null;
+                            url: string | null;
+                            /** Format: date-time */
+                            checkedAt: string;
+                        }[];
+                        faqs: {
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                        }[];
+                        /** @description The college table comes from `GET /colleges?kind=INDIA&state={slug}` */
+                        liveCollegeCount: string | number;
+                        /** @description Years for which live colleges in this state have closing ranks (`GET /colleges/{slug}/closing-ranks`), newest first */
+                        closingRankYears: (string | number)[];
                         meta: {
                             disclaimer: {
                                 key: string;
@@ -17043,6 +17368,493 @@ export interface operations {
             };
         };
     };
+    getAdminStatesByIdCounselling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            code: string;
+                            isLive: boolean;
+                        };
+                        counselling: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                website: string | null;
+                            } | null;
+                            seatsRule: string | null;
+                            whoCanApply: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            steps: {
+                                sort: string | number;
+                                title: string;
+                                /** @description Markdown */
+                                description: string | null;
+                                /**
+                                 * Format: date
+                                 * @description null = not announced yet; show `dateNote` or "date not announced yet". Never guessed.
+                                 */
+                                date: string | null;
+                                dateNote: string | null;
+                            }[];
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminStatesByIdCounselling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Send only what changes. `steps` and `sources` replace the stored lists. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The state's own counselling body (see `/admin/counselling-bodies`) that runs the counselling
+                     */
+                    counsellingBodyId?: string | null;
+                    /** @description Which seats this counselling fills. Markdown; HTML is refused. */
+                    seatsRule?: string | null;
+                    /** @description Who can apply (domicile and other rules). Markdown; HTML is refused. */
+                    whoCanApply?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description The complete list of steps in order; replaces the stored steps */
+                    steps?: {
+                        title: string;
+                        /** @description What the student does in this step. Markdown; HTML is refused. */
+                        description?: string | null;
+                        /**
+                         * Format: date
+                         * @description Only from the official notice; leave empty until then
+                         */
+                        date?: string | null;
+                        /** @description Shown while there is no date, e.g. "After the MCC round 1 result" */
+                        dateNote?: string | null;
+                    }[];
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+                "application/x-www-form-urlencoded": {
+                    /**
+                     * Format: uuid
+                     * @description The state's own counselling body (see `/admin/counselling-bodies`) that runs the counselling
+                     */
+                    counsellingBodyId?: string | null;
+                    /** @description Which seats this counselling fills. Markdown; HTML is refused. */
+                    seatsRule?: string | null;
+                    /** @description Who can apply (domicile and other rules). Markdown; HTML is refused. */
+                    whoCanApply?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description The complete list of steps in order; replaces the stored steps */
+                    steps?: {
+                        title: string;
+                        /** @description What the student does in this step. Markdown; HTML is refused. */
+                        description?: string | null;
+                        /**
+                         * Format: date
+                         * @description Only from the official notice; leave empty until then
+                         */
+                        date?: string | null;
+                        /** @description Shown while there is no date, e.g. "After the MCC round 1 result" */
+                        dateNote?: string | null;
+                    }[];
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+                "multipart/form-data": {
+                    /**
+                     * Format: uuid
+                     * @description The state's own counselling body (see `/admin/counselling-bodies`) that runs the counselling
+                     */
+                    counsellingBodyId?: string | null;
+                    /** @description Which seats this counselling fills. Markdown; HTML is refused. */
+                    seatsRule?: string | null;
+                    /** @description Who can apply (domicile and other rules). Markdown; HTML is refused. */
+                    whoCanApply?: string | null;
+                    seoTitle?: string | null;
+                    seoDescription?: string | null;
+                    /** @description When the page was last checked against its sources (not in the future) */
+                    lastCheckedAt?: (string) | null;
+                    /** @description The complete list of steps in order; replaces the stored steps */
+                    steps?: {
+                        title: string;
+                        /** @description What the student does in this step. Markdown; HTML is refused. */
+                        description?: string | null;
+                        /**
+                         * Format: date
+                         * @description Only from the official notice; leave empty until then
+                         */
+                        date?: string | null;
+                        /** @description Shown while there is no date, e.g. "After the MCC round 1 result" */
+                        dateNote?: string | null;
+                    }[];
+                    /** @description Replaces the page's source list, in order */
+                    sources?: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        /** @description ISO date (`2026-10-01`) or date-time (`2026-10-01T09:30:00Z`) */
+                        checkedAt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            code: string;
+                            isLive: boolean;
+                        };
+                        counselling: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                website: string | null;
+                            } | null;
+                            seatsRule: string | null;
+                            whoCanApply: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            steps: {
+                                sort: string | number;
+                                title: string;
+                                /** @description Markdown */
+                                description: string | null;
+                                /**
+                                 * Format: date
+                                 * @description null = not announced yet; show `dateNote` or "date not announced yet". Never guessed.
+                                 */
+                                date: string | null;
+                                dateNote: string | null;
+                            }[];
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getAdminFaqs: {
         parameters: {
             query: {
@@ -17633,6 +18445,384 @@ export interface operations {
                             publishedAt: string | null;
                             /** Format: date-time */
                             updatedAt: string | null;
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminStatesByIdCounsellingPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            code: string;
+                            isLive: boolean;
+                        };
+                        counselling: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                website: string | null;
+                            } | null;
+                            seatsRule: string | null;
+                            whoCanApply: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            steps: {
+                                sort: string | number;
+                                title: string;
+                                /** @description Markdown */
+                                description: string | null;
+                                /**
+                                 * Format: date
+                                 * @description null = not announced yet; show `dateNote` or "date not announced yet". Never guessed.
+                                 */
+                                date: string | null;
+                                dateNote: string | null;
+                            }[];
+                            sources: {
+                                /** Format: uuid */
+                                sourceId: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        };
+                        /** @description What publishing still needs; empty = ready to publish */
+                        missing: {
+                            field: string;
+                            message: string;
+                        }[];
+                        faqs: {
+                            /** Format: uuid */
+                            id: string;
+                            question: string;
+                            /** @description Markdown */
+                            answer: string;
+                            sort: string | number;
+                            isPublished: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminStatesByIdCounsellingUnpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            code: string;
+                            isLive: boolean;
+                        };
+                        counselling: {
+                            /** @enum {string} */
+                            status: "DRAFT" | "PUBLISHED";
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            counsellingBody: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                website: string | null;
+                            } | null;
+                            seatsRule: string | null;
+                            whoCanApply: string | null;
+                            seoTitle: string | null;
+                            seoDescription: string | null;
+                            /** Format: date-time */
+                            lastCheckedAt: string | null;
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                            steps: {
+                                sort: string | number;
+                                title: string;
+                                /** @description Markdown */
+                                description: string | null;
+                                /**
+                                 * Format: date
+                                 * @description null = not announced yet; show `dateNote` or "date not announced yet". Never guessed.
+                                 */
+                                date: string | null;
+                                dateNote: string | null;
+                            }[];
                             sources: {
                                 /** Format: uuid */
                                 sourceId: string;

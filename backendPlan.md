@@ -1,6 +1,6 @@
 # BrightPath Backend Plan
 
-Status (2026-12-01): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5: step 5b (closing ranks) is built; 5a and 5c wait for real college data (D-195..D-197). Phase 6 is planned only; Phase 7 is in progress (7a built). Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
+Status (2026-12-01): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5: step 5b (closing ranks) is built; 5a and 5c wait for real college data (D-195..D-197). Phase 6 is planned only; Phase 7 is in progress (7a and 7b built). Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
 Sources: `MBBS-Website-What-We-Build-First.pdf` (scope, 4 pages) and `MBBS-Previews-v3-Passport.pdf` (UI sheets 00a–12; data fields below are read from the screens).
 Companion file: [`history.md`](history.md) records every decision and its reason (IDs like `D-012` are referenced here).
 
@@ -320,7 +320,7 @@ Each phase ends **shippable and demo-able**: migrations applied, tests green, `d
 - **Done when:** a test enquiry produces a DB row, a Sheet row and an email; killing Google/Resend mid-flight leaves the enquiry saved and later delivered by retry; duplicate submit creates one row; unlock token reveals the full finder list.
 
 ### Phase 7 — Content and navigation
-> **Status 2026-12-01: 4 steps, 4 PRs (owner's choice). 7a built (country pages, shared FAQs, featured countries and colleges; history.md D-218..D-223). Next: 7b state counselling pages (linked to the 5b counselling bodies), 7c guides/About/Contact/legal pages, 7d `GET /navigation/explore` and `GET /sitemap`. Long text is Markdown, HTML refused (D-219).**
+> **Status 2026-12-01: 4 steps, 4 PRs (owner's choice). 7a built (country pages, shared FAQs, featured countries and colleges; history.md D-218..D-223). 7b built (state counselling pages, runner = the state's 5b counselling body; D-224..D-227). Next: 7c guides/About/Contact/legal pages, 7d `GET /navigation/explore` and `GET /sitemap`. Long text is Markdown, HTML refused (D-219).**
 - Tables §4.7 + `StateCounselling`/`CounsellingStep`; country/state/guide/page/FAQ endpoints; `GET /navigation/explore`; `GET /sitemap`; admin CRUD with publish.
 - **Also in Phase 7 (D-192):** featured colleges and featured countries for the home page, managed in the homepage admin (see §4.7). To be looked at in detail at the start of Phase 7, with a short plan first.
 - **Done when:** every UI sheet (01–12) has all of its data available from an endpoint documented in OpenAPI.

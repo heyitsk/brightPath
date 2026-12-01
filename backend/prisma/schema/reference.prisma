@@ -44,6 +44,7 @@ model State {
   newsSources       NewsSource[]
   newsItems         NewsItem[]
   counsellingBodies CounsellingBody[]
+  counselling       StateCounselling?
 
   @@index([isLive, sortOrder])
   @@map("states")
@@ -85,11 +86,12 @@ model Source {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  neetExamYears         NeetExamYear[]
-  collegeFeeLines       CollegeFeeLine[]
-  collegeSourceLinks    CollegeSourceLink[]
-  closingRanks          ClosingRank[]
-  countryContentSources CountryContentSource[]
+  neetExamYears           NeetExamYear[]
+  collegeFeeLines         CollegeFeeLine[]
+  collegeSourceLinks      CollegeSourceLink[]
+  closingRanks            ClosingRank[]
+  countryContentSources   CountryContentSource[]
+  stateCounsellingSources StateCounsellingSource[]
 
   @@index([kind])
   @@map("sources")
