@@ -5,13 +5,16 @@ import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { applyCollegePlan, COLLEGE_NEEDS, COLLEGE_SHEETS, COLLEGE_SPEC, collegeHeaderOk, planCollegeRows, type CollegeField, type CollegeRow } from "../college/college-import";
 import { applyFeePlan, FEE_NEEDS, FEE_SHEETS, FEE_SPEC, feeHeaderOk, planFeeRows, type FeeField, type FeeRow } from "../college/fee-import";
+import { applyClosingPlan, CLOSING_NEEDS, CLOSING_SHEETS, CLOSING_SPEC, closingHeaderOk, planClosingRows, type ClosingField, type ClosingRow } from "../counselling/closing-rank-import";
 import { ACTION_PRIORITY, toPreview, type Plan, type PlanAction, type PreviewItem } from "./plan";
 import { extractRecords, readTable } from "./table";
 
 // Upload -> preview -> save (Phase 4d). A batch is created by the upload (status VALIDATED) and keeps the parsed rows. Saving
 // recomputes the plan against the data as it is then, so the preview can never be stale, and runs in one transaction.
 
-export type UploadKind = "COLLEGES" | "FEES";
+export type UploadKind = "COLLEGES" | "FEES" | "CLOSING_RANKS";
+const UPLOAD_KINDS: readonly string[] = ["COLLEGES", "FEES", "CLOSING_RANKS"];
+const isUploadKind = (k: string): k is UploadKind => UPLOAD_KINDS.includes(k);
 
 interface Payload {
   sheet: string;
@@ -22,14 +25,18 @@ interface Payload {
 type AnyPlan = Plan<unknown>;
 
 async function planFor(kind: UploadKind, payload: Payload): Promise<AnyPlan> {
-  return (kind === "COLLEGES" ? planCollegeRows(payload.rows as CollegeRow[]) : planFeeRows(payload.rows as FeeRow[])) as Promise<AnyPlan>;
+  if (kind === "COLLEGES") return planCollegeRows(payload.rows as CollegeRow[]) as Promise<AnyPlan>;
+  if (kind === "FEES") return planFeeRows(payload.rows as FeeRow[]) as Promise<AnyPlan>;
+  return planClosingRows(payload.rows as ClosingRow[]) as Promise<AnyPlan>;
 }
 
 async function parseUpload(kind: UploadKind, filename: string, bytes: Uint8Array): Promise<Payload> {
-  const table = await readTable(bytes, filename, kind === "COLLEGES" ? COLLEGE_SHEETS : FEE_SHEETS);
+  const table = await readTable(bytes, filename, kind === "COLLEGES" ? COLLEGE_SHEETS : kind === "FEES" ? FEE_SHEETS : CLOSING_SHEETS);
   const rec = kind === "COLLEGES"
     ? extractRecords<CollegeField>(table, COLLEGE_SPEC, collegeHeaderOk, COLLEGE_NEEDS)
-    : extractRecords<FeeField>(table, FEE_SPEC, feeHeaderOk, FEE_NEEDS);
+    : kind === "FEES"
+      ? extractRecords<FeeField>(table, FEE_SPEC, feeHeaderOk, FEE_NEEDS)
+      : extractRecords<ClosingField>(table, CLOSING_SPEC, closingHeaderOk, CLOSING_NEEDS);
   return { sheet: rec.sheet, ignoredColumns: rec.ignoredColumns, rows: rec.rows as Payload["rows"] };
 }
 
@@ -125,7 +132,7 @@ export async function getImport(id: string, q: PreviewQuery = {}) {
   const batch = await prisma.importBatch.findUnique({ where: { id } });
   if (!batch) throw AppError.notFound("Import not found.");
   let preview = null;
-  if (batch.status === "VALIDATED" && batch.payload && (batch.kind === "COLLEGES" || batch.kind === "FEES")) {
+  if (batch.status === "VALIDATED" && batch.payload && isUploadKind(batch.kind)) {
     const payload = batch.payload as unknown as Payload;
     preview = buildPreview(await planFor(batch.kind, payload), payload, [], q);
   }
@@ -133,7 +140,7 @@ export async function getImport(id: string, q: PreviewQuery = {}) {
   return { batch: await batchDto(batch), preview, errors: batch.status === "COMMITTED" ? errors : [] };
 }
 
-export async function listImports(q: { kind?: "COLLEGES" | "FEES" | "MOCK_SAMPLE"; status?: BatchRow["status"]; limit?: number; cursor?: string }) {
+export async function listImports(q: { kind?: UploadKind | "MOCK_SAMPLE"; status?: BatchRow["status"]; limit?: number; cursor?: string }) {
   const limit = q.limit ?? 50;
   const rows = await prisma.importBatch.findMany({
     where: { ...(q.kind ? { kind: q.kind } : {}), ...(q.status ? { status: q.status } : {}), ...(q.cursor ? { id: { lt: q.cursor } } : {}) },
@@ -150,9 +157,9 @@ export async function commitImport(actor: AuditActor, id: string, opts: { skipBa
   const batch = await prisma.importBatch.findUnique({ where: { id } });
   if (!batch) throw AppError.notFound("Import not found.");
   if (batch.status === "COMMITTED") throw AppError.conflict(`This file was already saved on ${batch.committedAt?.toISOString().slice(0, 10)}. Upload it again to preview a new save.`);
-  if (batch.status !== "VALIDATED" || !batch.payload || (batch.kind !== "COLLEGES" && batch.kind !== "FEES")) throw AppError.conflict("This import cannot be saved. Upload the file again.");
+  if (batch.status !== "VALIDATED" || !batch.payload || !isUploadKind(batch.kind)) throw AppError.conflict("This import cannot be saved. Upload the file again.");
 
-  const kind = batch.kind;
+  const kind: UploadKind = batch.kind;
   const payload = batch.payload as unknown as Payload;
   const plan = await planFor(kind, payload); // against the data as it is now
   if (plan.counts.ERROR > 0 && !opts.skipBadRows) {
@@ -169,7 +176,9 @@ export async function commitImport(actor: AuditActor, id: string, opts: { skipBa
       if (claimed.count !== 1) throw AppError.conflict("This import was just saved by someone else.");
       const done = kind === "COLLEGES"
         ? await applyCollegePlan(tx, plan as Plan<never>, id)
-        : await applyFeePlan(tx, plan as Plan<never>, actor.id);
+        : kind === "FEES"
+          ? await applyFeePlan(tx, plan as Plan<never>, actor.id)
+          : await applyClosingPlan(tx, plan as Plan<never>, actor.id);
       await tx.importBatch.update({ where: { id }, data: { stats: { counts: plan.counts, result: done }, errors: errorList(plan) } });
       await audit(tx, { actor, action: "import.commit", entityType: "ImportBatch", entityId: id, after: { kind, filename: batch.filename, counts: plan.counts, result: done, skippedBadRows: opts.skipBadRows ? plan.counts.ERROR : 0 } });
       return done;
@@ -193,7 +202,13 @@ export async function discardImport(actor: AuditActor, id: string) {
 // ---- templates -------------------------------------------------------------------------------------
 
 export function templateCsv(kind: UploadKind): string {
-  const rows = kind === "COLLEGES"
+  const rows = kind === "CLOSING_RANKS"
+    ? [
+        ["College", "State", "Counselling body", "Year", "Quota", "Category", "PwD", "Round", "Closing rank", "Closing score", "State rank", "Seats", "Source URL", "Source", "Checked on"],
+        ["Example Government Medical College", "Maharashtra", "MCC", "2025", "All India", "General", "No", "1", "12450", "", "", "", "https://mcc.nic.in/example-allotment-round-1.pdf", "MCC UG 2025 round 1 allotment", "2026-11-01"],
+        ["Example Government Medical College", "Maharashtra", "MH-CET", "2025", "State", "OBC", "No", "1", "18320", "612", "1450", "", "https://cetcell.mahacet.org/example-cutoff.pdf", "Maharashtra 2025 round 1 cut-off", "2026-11-01"],
+      ]
+    : kind === "COLLEGES"
     ? [
         ["Kind", "Country", "State", "College", "City", "Ownership", "Established", "Course length (months)", "Website", "Teaching language", "Intake", "Internship months", "Seats for Indians", "MBBS seats", "Hospital", "Hospital beds", "Verified", "Note"],
         ["Abroad", "Russia", "", "Example State Medical University", "Kazan", "Government", "1804", "72", "https://example.edu", "English", "Sep", "12", "", "", "", "", "Checked online", "Example row: delete me"],

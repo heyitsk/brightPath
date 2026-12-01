@@ -1,8 +1,9 @@
 // Loads a college list or a fee list (Excel or CSV) from the command line, through the same pipeline as the admin upload.
 //
-//   bun run scripts/load-colleges.ts "<file>" [--fees] [--dry-run] [--skip-bad-rows]
+//   bun run scripts/load-colleges.ts "<file>" [--fees | --closing-ranks] [--dry-run] [--skip-bad-rows]
 //
-// Without --fees the file is a college list (columns Country/State, College, City, ...); with --fees it is a fee list.
+// Without a flag the file is a college list (columns Country/State, College, City, ...); --fees = a fee list;
+// --closing-ranks = closing ranks (College, Counselling body, Year, Quota, Category, Round, Closing rank, Source URL ...).
 // Prerequisite: `bun run db:seed` (countries and states must exist).
 // Prints the preview, then saves. Safe to re-run: existing colleges are never overwritten (empty fields are filled).
 // Nothing is made public; every college starts as a draft. Acts as the first active ADMIN so the audit log shows who loaded it.
@@ -12,8 +13,8 @@ import { commitImport, createImport, previewFile, type UploadKind } from "../src
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
-if (!file) throw new Error('Usage: bun run scripts/load-colleges.ts "<file.xlsx|csv>" [--fees] [--dry-run] [--skip-bad-rows]');
-const kind: UploadKind = args.includes("--fees") ? "FEES" : "COLLEGES";
+if (!file) throw new Error('Usage: bun run scripts/load-colleges.ts "<file.xlsx|csv>" [--fees | --closing-ranks] [--dry-run] [--skip-bad-rows]');
+const kind: UploadKind = args.includes("--fees") ? "FEES" : args.includes("--closing-ranks") ? "CLOSING_RANKS" : "COLLEGES";
 const dryRun = args.includes("--dry-run");
 const skipBad = args.includes("--skip-bad-rows");
 

@@ -1,6 +1,6 @@
 # BrightPath Backend Plan
 
-Status (2026-11-30): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5 is paused until real college data arrives (D-195..D-197). Phases 6 and 7 are planned only. Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
+Status (2026-12-01): **Phases 0–4 and 9 (news) are built. Phase 3's real 2024–2026 NEET figures are loaded as drafts, and publishing them waits for the owner. Phase 5: step 5b (closing ranks) is built; 5a and 5c wait for real college data (D-195..D-197). Phases 6 and 7 are planned only. Phase 8 has started with deployment: step D1 is done (Hostinger VPS first, AWS later, D-198..D-203).** Work starts on a phase only when the owner says so. Where the build differs from this plan, `history.md` is authoritative.
 Sources: `MBBS-Website-What-We-Build-First.pdf` (scope, 4 pages) and `MBBS-Previews-v3-Passport.pdf` (UI sheets 00a–12; data fields below are read from the screens).
 Companion file: [`history.md`](history.md) records every decision and its reason (IDs like `D-012` are referenced here).
 
@@ -124,6 +124,7 @@ One `College` table, two kinds (D-007):
 Derived at publish time: `totalCourseFeeInr` (denormalised on `College` for fast budget filtering), `lastCheckedAt`, `nmcAlertStatus` (from active `NmcNotice` rows).
 
 ### 4.5 Closing ranks and counselling (Phase 5)
+> **Closing ranks built 2026-12-01 (step 5b, history.md D-211..D-217), with changes to the fields below:** `category` is nullable and `categoryLabel` keeps the list's own label (part of the unique key); `closingScore` and `stateRank` added; quotas extended (CENTRAL_INSTITUTE, ESIC, OTHER + `quotaLabel`); rounds are ROUND_1..3, MOP_UP, STRAY; `CounsellingBody` has `code` and `level` (CENTRAL|STATE). The schema as built is `backend/prisma/schema/counselling.prisma`.
 - `CounsellingBody(code: MCC|STATE, name, stateId?, website)`
 - `ClosingRank(collegeId, year, counsellingBodyId, quota: ALL_INDIA|STATE|MANAGEMENT|NRI|DEEMED, category: GENERAL|EWS|OBC|SC|ST, isPwd, round: 1|2|3|STRAY, closingRank (All-India rank of last admit), seats?, sourceId, checkedAt)`, unique on `(collegeId, year, quota, category, isPwd, round)`.
   The UI defines closing rank as "the last All-India rank that got a seat… lower is harder", so all stored ranks are All-India ranks and compare directly against the predictor output (D-011).
@@ -308,7 +309,7 @@ Each phase ends **shippable and demo-able**: migrations applied, tests green, `d
 - **Done when:** an editor can import a CSV, review, add sources, publish a college, and the public page endpoint returns it with sources and dates; an unverified college returns 404 publicly.
 
 ### Phase 5 — College Finder, closing ranks, compare
-> **Status 2026-11-26: next tool, paused until the owner provides real college data (history.md D-195 to D-197).** Build in three steps, each on its own go-ahead: **5a** Compare + query parser (no new data needed); **5b** closing-rank table, admin CRUD/CSV import and public closing-ranks route (needs closing-rank files and the real India college list); **5c** Finder engine, reasons, ordering and gating (needs READY colleges; the 287 foreign drafts have no fees or sources yet, so none can pass the ready gate). "Near India" = land borders only: Nepal and Bangladesh (Q-7 answered). The unlock-token verifier is built here; Phase 6 issues the tokens.
+> **Status 2026-12-01: step 5b (closing ranks) is built (D-211..D-217). 5a and 5c are still paused until the owner provides real college data (history.md D-195 to D-197).** Build in three steps, each on its own go-ahead: **5a** Compare + query parser (no new data needed); **5b** closing-rank table, admin CRUD/CSV import and public closing-ranks route (needs closing-rank files and the real India college list); **5c** Finder engine, reasons, ordering and gating (needs READY colleges; the 287 foreign drafts have no fees or sources yet, so none can pass the ready gate). "Near India" = land borders only: Nepal and Bangladesh (Q-7 answered). The unlock-token verifier is built here; Phase 6 issues the tokens.
 - Tables §4.5 (closing ranks first; counselling pages in Phase 7); closing-rank CSV import; finder engine, text parser, gating, reasons, compare; `GET /colleges/{slug}/closing-ranks`.
 - Tests: table-driven query-parser corpus, fit-band boundaries, gating (locked items absent from payload), stable ordering, budget edge cases.
 - **Done when:** the PDF's example ("MBBS under 35 lakh, near India") parses to the expected filters, results are deterministic, and the free/locked split matches the UI.
