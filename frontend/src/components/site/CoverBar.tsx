@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import type { DropMenu as DropMenuData, Navigation } from '../../data/navigation'
 import { Icon } from '../Icon'
+import { Brand } from './Brand'
 import { MenuLink } from './MenuLink'
 import { MobileNav, MobileNavButton } from './MobileNav'
 import { telHref, useRootData } from './config'
@@ -99,7 +100,6 @@ export function CoverBar() {
   }
 
   const phone = siteConfig.contact.phone
-  const brandName = siteConfig.brand.name
 
   return (
     <header
@@ -113,15 +113,7 @@ export function CoverBar() {
       }}
     >
       <div className="wrap">
-        <Link className="brand" to="/" aria-label={brandName ? undefined : 'Home'}>
-          <span className="brand-logo" aria-hidden="true">
-            LOGO
-          </span>
-          <span className="brand-name">
-            {brandName}
-            <small>MBBS admissions, India and abroad</small>
-          </span>
-        </Link>
+        <Brand />
         <ExploreMenu explore={navigation.explore} {...menuProps('explore')} />
         <nav className="nav" aria-label="Main">
           {navigation.dropdowns.map((menu) => (

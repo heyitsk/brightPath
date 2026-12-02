@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client.server'
+import { apiFor } from '../api/client.server'
 import { safeCall } from '../api/errors'
 import { Icon } from '../components/Icon'
 import { isValidScore, num, PATH } from '../components/rank/labels'
@@ -41,8 +41,9 @@ export const meta: Route.MetaFunction = () => [
  * Published NEET years for the hero form's year choice, and the latest three news notices.
  * Both are empty when there are none or when the API fails, so the home page never breaks.
  */
-export async function loader() {
-  const [res, notices] = await Promise.all([safeCall(api.GET('/neet/data-sources')), latestNews()])
+export async function loader({ request }: Route.LoaderArgs) {
+  const api = apiFor(request)
+  const [res, notices] = await Promise.all([safeCall(api.GET('/neet/data-sources')), latestNews(api)])
   const years = 'data' in res && res.data ? res.data.years.map((y) => String(num(y.year))) : []
   return { years, notices }
 }

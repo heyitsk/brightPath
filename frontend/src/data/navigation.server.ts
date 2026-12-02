@@ -1,3 +1,4 @@
+import type { ServerApi } from '../api/client.server'
 import { listColleges } from './colleges'
 import { SAMPLE_COUNTRY_SLUGS } from './countries'
 import { collegeLink, SAMPLE_NAVIGATION, type Navigation } from './navigation'
@@ -15,12 +16,12 @@ const stateSlug = (href: string) => href.replace('/neet-counselling/', '')
  * Never throws: if the colleges API fails, the menus show no counts and no college lists for
  * those countries, and the rest of the site keeps working.
  */
-export async function getNavigation(): Promise<Navigation> {
+export async function getNavigation(api: ServerApi): Promise<Navigation> {
   const { explore } = SAMPLE_NAVIGATION
   try {
     const [{ facets }, ...lists] = await Promise.all([
-      listColleges({ pageSize: 1 }),
-      ...SAMPLE_COUNTRY_SLUGS.map((country) => listColleges({ kind: 'ABROAD', country })),
+      listColleges(api, { pageSize: 1 }),
+      ...SAMPLE_COUNTRY_SLUGS.map((country) => listColleges(api, { kind: 'ABROAD', country })),
     ])
     const countryCount = new Map(facets.countries.map((f) => [f.slug, Number(f.count)]))
     const stateCount = new Map(facets.states.map((f) => [f.slug, Number(f.count)]))

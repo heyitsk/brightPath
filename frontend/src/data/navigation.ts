@@ -419,3 +419,13 @@ export const SAMPLE_NAVIGATION: Navigation = {
     { icon: 'chat', label: 'Talk to us', item: contact, talk: true },
   ],
 }
+
+/** Navigation before launch: no menus, tabs or footer columns, because the pages they list are not open yet. */
+export const CLOSED_NAVIGATION: Navigation = {
+  ...SAMPLE_NAVIGATION,
+  explore: { ...SAMPLE_NAVIGATION.explore, countries: [], nextCountries: [], states: [] },
+  dropdowns: [],
+  tools: [],
+  footer: [],
+  tabs: [],
+}

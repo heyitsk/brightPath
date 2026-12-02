@@ -1,9 +1,18 @@
+import { createContext, useContext } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import type { PublicRootData } from '../../root'
 
-/** Root loader data: site config and navigation. Available on every page. */
+/** The official name, only for the admin, which loads no site config. Public pages use brand.name. */
+export const ADMIN_BRAND_NAME = 'MBBS Path Finder'
+
+/** Site data for the coming soon page, which shows instead of a page that has root loader data. */
+export const SiteDataContext = createContext<PublicRootData | null>(null)
+
+/** Root loader data: site config and navigation. Available on every public page. */
 export function useRootData() {
-  const data = useRouteLoaderData('root') as PublicRootData | { admin: true } | undefined
+  const provided = useContext(SiteDataContext)
+  const loaded = useRouteLoaderData('root') as PublicRootData | { admin: true } | undefined
+  const data = provided ?? loaded
   if (!data || data.admin) throw new Error('Site data is not loaded on admin pages.')
   return data
 }

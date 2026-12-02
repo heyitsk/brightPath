@@ -6,7 +6,9 @@ import { MissingDisclaimer } from './MissingDisclaimer'
 export function SiteFooter() {
   const { siteConfig, navigation, year } = useRootData()
   const { phone, email, officeAddress } = siteConfig.contact
+  const { legalName, registrationDetails } = siteConfig.company
   const brand = siteConfig.brand.name
+  const companyLine = [legalName ? `© ${year} ${legalName}` : `© ${year}`, registrationDetails].filter(Boolean).join(' · ')
   const notGuaranteed = useDisclaimer('NOT_GUARANTEED')
   const foreignColleges = useDisclaimer('FOREIGN_COLLEGES_NMC')
 
@@ -65,14 +67,8 @@ export function SiteFooter() {
         </div>
         <div className="foot-legal">
           {notGuaranteed ? <p>{notGuaranteed}</p> : <MissingDisclaimer name="NOT_GUARANTEED" />}
-          {foreignColleges ? (
-            <p>
-              {foreignColleges} © {year}
-              {brand ? ` ${brand}` : ''}
-            </p>
-          ) : (
-            <MissingDisclaimer name="FOREIGN_COLLEGES_NMC" />
-          )}
+          {foreignColleges ? <p>{foreignColleges}</p> : <MissingDisclaimer name="FOREIGN_COLLEGES_NMC" />}
+          <p>{companyLine}</p>
         </div>
       </div>
     </footer>

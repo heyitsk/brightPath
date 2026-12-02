@@ -11,14 +11,15 @@ export type ApiFailure = {
   fieldErrors: Record<string, string>
 }
 
-type ApiResult = { error?: unknown; response: Response }
+/** Only `ok` and `status` of the response are used, so an unreachable server can have status 0 (a real Response cannot). */
+type ApiResult = { error?: unknown; response: Pick<Response, 'ok' | 'status'> }
 
 /** Runs an API call; a network failure becomes a status-0 result instead of a thrown TypeError. */
 export async function safeCall<T extends ApiResult>(call: Promise<T>): Promise<T | ApiResult> {
   try {
     return await call
   } catch {
-    return { error: undefined, response: new Response(null, { status: 0 }) }
+    return { error: undefined, response: { ok: false, status: 0 } }
   }
 }
 
