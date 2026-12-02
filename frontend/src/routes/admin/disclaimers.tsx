@@ -4,7 +4,8 @@ import type { paths } from '../../api/schema'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { requireAdmin } from '../../components/admin/staff/access'
-import { EmptyState, Flash, PageHead } from '../../components/admin/staff/common'
+import { EmptyState, PageHead } from '../../components/admin/staff/common'
+import { success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/disclaimers'
 
 type Disclaimer =
@@ -26,14 +27,13 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
 export default function Disclaimers({ loaderData }: Route.ComponentProps) {
   const { items, saved, version } = loaderData
+  useResultToast(
+    saved && `${saved}|${version ?? ''}`,
+    saved ? success(`Disclaimer ${saved} published${version ? `: it is now version ${version}` : ''}. It is live on the public site.`) : null,
+  )
   return (
     <>
       <PageHead title="Disclaimers" />
-      {saved && (
-        <Flash>
-          Disclaimer {saved} published{version ? `: it is now version ${version}` : ''}. It is live on the public site.
-        </Flash>
-      )}
       {items.length === 0 ? (
         <EmptyState items="disclaimers" />
       ) : (

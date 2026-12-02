@@ -2,7 +2,7 @@ import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { FieldInput } from '../../components/admin/crud/fields'
 import { buildBody, initialValue } from '../../components/admin/crud/form-data'
 import { SectionError } from '../../components/admin/crud/SectionError'
@@ -32,6 +32,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
 
 export default function NeetNew({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <>
       <p>
@@ -42,7 +43,6 @@ export default function NeetNew({ loaderData, actionData }: Route.ComponentProps
         Fields marked <strong>*</strong> are required. The year starts as a draft.
       </p>
       <Form method="post" className="adm-form">
-        <FormError message={actionData?.formError} />
         {YEAR_FIELDS.map((f) => (
           <FieldInput
             key={f.name}

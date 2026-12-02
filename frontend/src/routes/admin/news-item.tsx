@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Form, Link, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import { FieldInput } from '../../components/admin/crud/fields'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
@@ -20,7 +19,7 @@ import {
   STATUS_LABEL,
 } from '../../components/admin/news/data'
 import type { ItemBody, NewsItem, NewsStatus } from '../../components/admin/news/types'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatDate } from '../../components/shared/format'
 import type { Route } from './+types/news-item'
 
@@ -136,9 +135,10 @@ export default function NewsItemPage({ loaderData, actionData }: Route.Component
   const { item, states } = loaderData
   const done = actionData && 'ok' in actionData ? actionData : null
   const failed = actionData && !('ok' in actionData) ? actionData : null
+  useResultToast(actionData, done ? success(done.message) : failed && errorToast(failureMessage(failed)))
 
-  // After a status change, bring the top of the page content into view so the result message and
-  // the new status badge show. Waits for the notice to reload; once per result.
+  // After a status change, bring the top of the page content into view so the new status badge
+  // shows (the result itself is a toast). Waits for the notice to reload; once per result.
   const idle = useNavigation().state === 'idle'
   const scrolledFor = useRef<Done | null>(null)
   useEffect(() => {
@@ -158,12 +158,6 @@ export default function NewsItemPage({ loaderData, actionData }: Route.Component
       <p style={{ marginTop: 8 }}>
         <NewsStatusBadge status={item.status} />
       </p>
-      {done && <Flash>{done.message}</Flash>}
-      {failed && STATUS_INTENTS.includes(failed.intent) && failed.intent !== 'publish' && (
-        <div style={{ marginTop: 16 }}>
-          <FormError message={failed.formError} />
-        </div>
-      )}
 
       <p style={{ margin: '16px 0' }}>
         <OriginalLink href={item.originalUrl} className="btn btn-secondary">
@@ -266,7 +260,6 @@ function ItemForm(props: { item: NewsItem; states: Opt[]; failure?: Failed }) {
   return (
     <Form method="post" className="adm-form" ref={formRef}>
       <input type="hidden" name="isPinnedShown" value="1" />
-      <FormError message={failure?.formError} />
       {fields.map(({ f, value, options }) => (
         <FieldInput key={f.name} f={f} value={value} error={errors[f.name]} options={options} />
       ))}

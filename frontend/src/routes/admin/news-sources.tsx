@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { RequireSection } from '../../components/admin/crud/RequireSection'
 import { SectionError } from '../../components/admin/crud/SectionError'
@@ -10,7 +9,8 @@ import { HealthBadge, OnOffBadge } from '../../components/admin/news/components'
 import { CATEGORY_LABEL, n, shorten } from '../../components/admin/news/data'
 import { attentionRank, KIND_LABEL, placeOf, SOURCES_HREF } from '../../components/admin/news/sources'
 import type { NewsStats, RelevanceResult, RescoreResult, SourceList } from '../../components/admin/news/types'
-import { Flash, PageHead } from '../../components/admin/staff/common'
+import { PageHead } from '../../components/admin/staff/common'
+import { failure as errorToast, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatDate, formatNumber } from '../../components/shared/format'
 import type { Route } from './+types/news-sources'
 
@@ -82,6 +82,7 @@ export default function NewsSourcesPage(props: Route.ComponentProps) {
 
 function NewsSources({ loaderData }: Route.ComponentProps) {
   const { sources, totals, saved } = loaderData
+  useResultToast(saved, saved && SAVED[saved] ? success(SAVED[saved]) : null)
   const totalRows: [string, number][] = [
     ['Switched on', n(totals.active)],
     ['Off', n(totals.off)],
@@ -100,7 +101,6 @@ function NewsSources({ loaderData }: Route.ComponentProps) {
         The official sites watched for counselling notices. Sources that are switched on but having trouble or not
         working are listed first.
       </p>
-      {saved && SAVED[saved] && <Flash>{SAVED[saved]}</Flash>}
 
       <dl className="adm-actions" style={{ marginTop: 16, gap: 24 }} aria-label="Source totals">
         {totalRows.map(([label, value]) => (
@@ -191,13 +191,14 @@ function CheckTitle() {
   const done = data?.ok ? data : undefined
   const failed = data && !data.ok ? data.failure : undefined
   const titleError = failed?.fieldErrors.title
+  // A problem with the title shows under it; anything else is a toast.
+  useResultToast(failed, failed && !titleError && errorToast(failed.formError))
 
   return (
     <>
       <h3>Check a title</h3>
       <fetcher.Form method="post" action={SOURCES_HREF} className="adm-form">
         <input type="hidden" name="intent" value="check" />
-        {failed && !titleError && <FormError message={failed.formError} />}
         <div className={titleError ? 'field err' : 'field'}>
           <label htmlFor="check-title">Notice title</label>
           <input
@@ -258,8 +259,11 @@ function Rescore() {
   const [cancelled, setCancelled] = useState<typeof data>(undefined)
   const shown = data && data !== cancelled ? data : undefined
   const preview = shown?.ok && shown.result.dryRun ? shown.result : undefined
-  const applied = shown?.ok && !shown.result.dryRun ? shown.result : undefined
-  const failed = shown && !shown.ok ? shown.failure : undefined
+  // Once per answer: "Apply" done, or refused. The dry run stays on the page to decide on.
+  useResultToast(
+    data,
+    data && (data.ok ? (data.result.dryRun ? null : success(`Changed ${notices(n(data.result.changed))}: ${moves(data.result)}.`)) : errorToast(data.failure.formError)),
+  )
 
   const send = (intent: 'rescore-preview' | 'rescore') => {
     setCancelled(undefined)
@@ -274,7 +278,6 @@ function Rescore() {
         filtered and that no one has handled yet. Notices staff have reviewed, published or rejected are never
         touched.
       </p>
-      {failed && <FormError message={failed.formError} />}
       {preview ? (
         <div className="callout" role="status">
           <p style={{ marginTop: 0 }}>
@@ -296,11 +299,6 @@ function Rescore() {
             {busy ? 'Checking…' : 'Re-check waiting notices'}
           </button>
         </div>
-      )}
-      {applied && (
-        <Flash>
-          Changed {notices(n(applied.changed))}: {moves(applied)}.
-        </Flash>
       )}
     </>
   )

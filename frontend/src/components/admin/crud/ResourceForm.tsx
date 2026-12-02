@@ -1,6 +1,6 @@
 import { Form, Link, useNavigation } from 'react-router'
 import type { ApiFailure } from '../../../api/errors'
-import { FormError } from '../AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../toast/toast'
 import { FieldInput } from './fields'
 import { initialValue } from './form-data'
 import type { Opt, ResourceConfig, Row } from './types'
@@ -14,6 +14,8 @@ export function ResourceForm(props: {
 }) {
   const { cfg, row, lookups, failure } = props
   const busy = useNavigation().state !== 'idle'
+  // A refused save: the summary is a toast, the problems show under their fields.
+  useResultToast(failure, failure && errorToast(failureMessage(failure)))
   const base = `/admin/${cfg.key}`
   return (
     <>
@@ -25,7 +27,6 @@ export function ResourceForm(props: {
         Fields marked <strong>*</strong> are required.
       </p>
       <Form method="post" className="adm-form">
-        <FormError message={failure?.formError} />
         {cfg.fields.map((f) => {
           const options = f.lookup ? lookups[f.lookup] : f.options
           return (

@@ -1,7 +1,8 @@
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError, TextField } from '../../components/admin/AdminFormError'
+import { TextField } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { StaffUser } from '../../components/admin/sections'
@@ -47,6 +48,7 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
 export default function ResetPassword({ loaderData, actionData }: Route.ComponentProps) {
   const { user } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <div className="adm-card">
       <h1 style={{ fontSize: '1.5rem', marginTop: 0 }}>Reset password</h1>
@@ -55,7 +57,6 @@ export default function ResetPassword({ loaderData, actionData }: Route.Componen
       </p>
       <p>All their sessions end and any lockout is cleared.</p>
       <Form method="post" noValidate>
-        <FormError message={actionData?.formError} />
         <TextField
           name="password"
           label="New temporary password"

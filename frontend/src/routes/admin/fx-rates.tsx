@@ -24,7 +24,8 @@ import {
   type RowErrors,
 } from '../../components/admin/fx/fx-body'
 import { FxRatesEditor } from '../../components/admin/fx/FxRatesEditor'
-import { Flash, PageHead } from '../../components/admin/staff/common'
+import { PageHead } from '../../components/admin/staff/common'
+import { failure as errorToast, info, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/fx-rates'
 
 export { SectionError as ErrorBoundary }
@@ -78,7 +79,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
     return all ? fail({ formError: 'Nothing was changed.' }) : fail({ formError: 'That row is no longer on the page. Reload and try again.' })
   }
   if (!all && !isChanged(picked[0].draft, picked[0].item)) {
-    return fail({ rowErrors: { [picked[0].key]: { row: 'Nothing was changed in this row.' } } })
+    return fail({ rowErrors: { [picked[0].key]: { row: UNCHANGED_ROW } } })
   }
 
   const listed = new Set(stored.keys())
@@ -165,6 +166,7 @@ export default function FxRates({ loaderData, actionData }: Route.ComponentProps
   const { items, missingCount } = loaderData
   const done = actionData?.ok ? actionData : undefined
   const failed = actionData && !actionData.ok ? actionData : undefined
+  useResultToast(actionData, done ? success(done.message) : failed && failedToast(failed))
   return (
     <>
       <PageHead title="Exchange rates" />
@@ -172,7 +174,6 @@ export default function FxRates({ loaderData, actionData }: Route.ComponentProps
         How many rupees one unit of each currency buys. Changing a rate re-prices every college that charges fees in it. INR is
         always 1 and is not listed.
       </p>
-      {done && <Flash>{done.message}</Flash>}
       {missingCount > 0 && (
         <div className="callout" role="alert">
           <h3>
@@ -185,4 +186,17 @@ export default function FxRates({ loaderData, actionData }: Route.ComponentProps
       <FxRatesEditor items={items} result={failed} />
     </>
   )
+}
+
+const UNCHANGED_ROW = 'Nothing was changed in this row.'
+
+/**
+ * The toast for a refused save: the action's own sentence when it has one (it already says what to
+ * do, e.g. confirm a large change), otherwise how many rows need a look (each row shows its problem).
+ */
+function failedToast(failed: FxFailed) {
+  if (failed.formError) return errorToast(failed.formError)
+  const rows = Object.values(failed.rowErrors)
+  if (rows.length === 1 && rows[0].row === UNCHANGED_ROW && Object.keys(rows[0]).length === 1) return info(UNCHANGED_ROW)
+  return errorToast(`Not saved: ${rows.length === 1 ? '1 row needs' : `${rows.length} rows need`} fixing.`)
 }

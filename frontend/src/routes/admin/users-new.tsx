@@ -1,7 +1,8 @@
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError, TextField } from '../../components/admin/AdminFormError'
+import { TextField } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { requireAdmin } from '../../components/admin/staff/access'
 import { MIN_PASSWORD, PASSWORD_HINT } from '../../components/admin/staff/common'
@@ -43,6 +44,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
 
 export default function NewStaff({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <>
       <p>
@@ -50,7 +52,6 @@ export default function NewStaff({ actionData }: Route.ComponentProps) {
       </p>
       <h1 style={{ marginTop: 0 }}>New staff member</h1>
       <Form method="post" className="adm-form" noValidate>
-        <FormError message={actionData?.formError} />
         <TextField name="name" label="Name" error={actionData?.fieldErrors.name} />
         <TextField name="email" label="Email" type="email" autoComplete="off" error={actionData?.fieldErrors.email} />
         <RoleSelect error={actionData?.fieldErrors.role} blank />

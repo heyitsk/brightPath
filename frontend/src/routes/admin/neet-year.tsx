@@ -1,8 +1,7 @@
-import { Form, Link, redirect, useNavigation } from 'react-router'
+import { Form, Link, redirect, useLocation, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
-import { FormError } from '../../components/admin/AdminFormError'
 import { FieldInput } from '../../components/admin/crud/fields'
 import { buildBody, initialValue } from '../../components/admin/crud/form-data'
 import { SectionError } from '../../components/admin/crud/SectionError'
@@ -10,7 +9,7 @@ import type { ReqBody } from '../../components/admin/crud/types'
 import { showDate } from '../../components/admin/crud/util'
 import { Facts, Messages, SourceLine, StatusBadge, YearNav } from '../../components/admin/neet/common'
 import { loadSourceOptions, loadYear, num, YEAR_FIELDS } from '../../components/admin/neet/data'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/neet-year'
 
 type Update = ReqBody<paths['/admin/neet/years/{year}']['patch']>
@@ -43,11 +42,18 @@ export default function NeetYear({ loaderData, actionData }: Route.ComponentProp
   const { detail, sources, saved } = loaderData
   const y = detail.examYear
   const busy = useNavigation().state !== 'idle'
+  // A save redirects back here with ?saved=updated, so the same text comes back after every save:
+  // the navigation key tells one arrival from the next. A refused save stays on the page (actionData).
+  const { key } = useLocation()
+  const arrived = saved === 'updated' || saved === 'created' ? saved : null
+  useResultToast(
+    arrived && !actionData ? key : null,
+    arrived === 'created' ? success('Year created. It is a draft until you publish it.') : success('Saved.'),
+  )
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <>
       <YearNav year={y.year} current="figures" />
-      {saved === 'updated' && <Flash>Saved.</Flash>}
-      {saved === 'created' && <Flash>Year created. It is a draft until you publish it.</Flash>}
 
       <p>
         <StatusBadge status={y.status} />
@@ -69,7 +75,6 @@ export default function NeetYear({ loaderData, actionData }: Route.ComponentProp
 
       <h2>Edit official figures</h2>
       <Form method="post" className="adm-form">
-        <FormError message={actionData?.formError} />
         {YEAR_FIELDS.map((f) => (
           <FieldInput
             key={f.name}

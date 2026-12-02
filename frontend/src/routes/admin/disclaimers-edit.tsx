@@ -2,7 +2,7 @@ import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { showDate } from '../../components/admin/crud/util'
@@ -53,6 +53,7 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
 export default function EditDisclaimer({ loaderData, actionData }: Route.ComponentProps) {
   const { item } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   const error = actionData?.fieldErrors.text
   return (
     <>
@@ -72,7 +73,6 @@ export default function EditDisclaimer({ loaderData, actionData }: Route.Compone
       </p>
 
       <Form method="post" className="adm-form adm-wide" noValidate>
-        <FormError message={error ? undefined : actionData?.formError} />
         <div className={error ? 'field err' : 'field'}>
           <label htmlFor="text">Text</label>
           <textarea

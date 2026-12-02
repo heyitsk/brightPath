@@ -16,7 +16,8 @@ import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { Opt } from '../../components/admin/crud/types'
 import { formatNumber } from '../../components/shared/format'
-import { EmptyState, Flash, PageHead } from '../../components/admin/staff/common'
+import { EmptyState, PageHead } from '../../components/admin/staff/common'
+import { success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/colleges'
 
 export { SectionError as ErrorBoundary }
@@ -63,6 +64,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
 export default function Colleges({ loaderData }: Route.ComponentProps) {
   const { data, countries, states, query, saved } = loaderData
+  useResultToast(saved, saved === 'deleted' ? success('College deleted.') : null)
   const { search } = useLocation()
   const filtered = Object.keys(query).length > 0
   // The inputs are uncontrolled, so put the URL's values back in after each navigation
@@ -93,7 +95,6 @@ export default function Colleges({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHead title="Colleges" action={{ to: '/admin/colleges/new', label: 'New college' }} />
-      {saved === 'deleted' && <Flash>College deleted.</Flash>}
 
       <Form method="get" className="adm-filters" ref={formRef}>
         <div className="field" style={{ ...FIELD_STYLE, flexBasis: 180 }}>

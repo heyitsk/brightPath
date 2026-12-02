@@ -49,6 +49,8 @@ export default [
     route('news/sources/:id', 'routes/admin/news-source.tsx'),
     route('news/sources/:id/delete', 'routes/admin/news-source-delete.tsx'),
     route('news/:id', 'routes/admin/news-item.tsx'),
+    // A country's edit page also holds its public country page and FAQs. Above ':section/:id'.
+    route('countries/:id', 'routes/admin/country-edit.tsx'),
     // One set of pages for every CRUD section (states, countries, sources, nmc-notices).
     route(':section', 'routes/admin/section-list.tsx'),
     route(':section/new', 'routes/admin/section-new.tsx'),

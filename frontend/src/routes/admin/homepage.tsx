@@ -2,22 +2,30 @@ import { useEffect, useRef } from 'react'
 import { Form, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import {
   diff,
   F,
+  FEATURED_KEY,
+  FEATURED_MAX,
   readForm,
+  readSlugs,
+  sameList,
+  splitFeaturedErrors,
   splitFieldErrors,
   statusOf,
   toLocalInput,
   type Homepage,
   type HomepageDone,
   type HomepageFailed,
+  type HomepageIntent,
 } from '../../components/admin/homepage/body'
+import { loadLiveColleges, loadLiveCountries } from '../../components/admin/homepage/data'
+import { FeaturedPicker } from '../../components/admin/homepage/FeaturedPicker'
 import { requireAdmin } from '../../components/admin/staff/access'
-import { Flash, PageHead } from '../../components/admin/staff/common'
+import { PageHead } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { HERO_DEFAULT } from '../../components/shared/home'
 import type { Route } from './+types/homepage'
 
@@ -30,15 +38,23 @@ export const meta: Route.MetaFunction = () => [
 
 export async function clientLoader() {
   await requireAdmin()
-  return { page: await loadOrThrow<Homepage>(adminApi.GET('/admin/site/homepage')) }
+  const [page, countries] = await Promise.all([loadOrThrow<Homepage>(adminApi.GET('/admin/site/homepage')), loadLiveCountries()])
+  return { page, countryOptions: countries.options, collegeOptions: await loadLiveColleges(countries.ids) }
 }
 
-/** Sends only the fields that differ from a fresh copy of what is stored (empty text clears a field). */
+const INTENTS: HomepageIntent[] = ['hero', 'featured-countries', 'featured-colleges']
+
+/**
+ * Each form names its intent. Every save sends only what differs from a fresh copy of what is stored
+ * (in the hero form, empty text clears a field).
+ */
 export async function clientAction({ request }: Route.ClientActionArgs): Promise<HomepageDone | HomepageFailed> {
   const at = Date.now()
-  const fail = (p: Partial<HomepageFailed>): HomepageFailed => ({ ok: false, fieldErrors: {}, at, ...p })
   await requireAdmin()
   const form = await request.formData()
+  const intent = INTENTS.find((i) => i === form.get('intent')) ?? 'hero'
+  const fail = (p: Partial<HomepageFailed>): HomepageFailed => ({ ok: false, intent, fieldErrors: {}, at, ...p })
+  if (intent !== 'hero') return saveFeatured(intent, form, fail)
 
   const read = readForm(form)
   if ('fieldErrors' in read) return fail({ fieldErrors: read.fieldErrors })
@@ -53,25 +69,68 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
   const result = await safeCall(adminApi.PATCH('/admin/site/homepage', { body: change.body }))
   if (result.response.ok) {
     const what = change.count === 1 ? '1 change' : `${change.count} changes`
-    return { ok: true, message: `Saved ${what}. The public site shows it straight away.`, at }
+    return { ok: true, intent, message: `Saved ${what}. The public site shows it straight away.`, at }
   }
 
   const failure = handleApiError(result)
   const { byField, rest } = splitFieldErrors(failure.fieldErrors)
-  const formError = [Object.keys(byField).length > 0 || rest.length > 0 ? 'Not saved.' : failure.formError, ...rest].join(' ')
-  return fail({ formError, fieldErrors: byField })
+  return fail({ formError: failure.formError, fieldErrors: byField, notes: rest })
+}
+
+/** One featured list: checked here (at most 8, no repeats), then PATCHed alone. Row errors are keyed "0", "1"…. */
+async function saveFeatured(
+  intent: Exclude<HomepageIntent, 'hero'>,
+  form: FormData,
+  fail: (p: Partial<HomepageFailed>) => HomepageFailed,
+): Promise<HomepageDone | HomepageFailed> {
+  const key = FEATURED_KEY[intent]
+  const what = key === 'featuredCountries' ? 'countries' : 'colleges'
+  const slugs = readSlugs(form)
+  if (slugs.length > FEATURED_MAX) return fail({ formError: `Up to ${FEATURED_MAX} ${what}. Remove some and save again.` })
+  if (new Set(slugs).size !== slugs.length) return fail({ formError: 'The same item is in the list twice. Remove one.' })
+
+  const fresh = await safeCall(adminApi.GET('/admin/site/homepage'))
+  const stored = (fresh as { data?: Homepage }).data
+  if (!fresh.response.ok || !stored) return fail({ formError: handleApiError(fresh).formError })
+  if (sameList(slugs, stored[key].map((i) => i.slug))) return fail({ formError: 'Nothing was changed.' })
+
+  const result = await safeCall(adminApi.PATCH('/admin/site/homepage', { body: { [key]: slugs } }))
+  if (result.response.ok) {
+    const message =
+      slugs.length === 0
+        ? `Featured ${what} cleared. The home page leaves the list out.`
+        : `Featured ${what} saved. The home page shows them straight away.`
+    return { ok: true, intent, message, at: Date.now() }
+  }
+  const failure = handleApiError(result)
+  const { byRow, rest } = splitFeaturedErrors(failure.fieldErrors, key)
+  return fail({ formError: failure.formError, fieldErrors: byRow, notes: rest })
 }
 
 export default function HomepageAdmin({ loaderData, actionData }: Route.ComponentProps) {
-  const { hero, announcement: a } = loaderData.page
+  const { page, countryOptions, collegeOptions } = loaderData
+  const { hero, announcement: a } = page
   const busy = useNavigation().state !== 'idle'
-  const done = actionData?.ok ? actionData : undefined
-  const errors = actionData && !actionData.ok ? actionData.fieldErrors : {}
+  const doneFor = (intent: HomepageIntent) => (actionData?.ok && actionData.intent === intent ? actionData : undefined)
+  const failFor = (intent: HomepageIntent) =>
+    actionData && !actionData.ok && actionData.intent === intent ? actionData : undefined
+  const done = doneFor('hero')
+  const heroFailure = failFor('hero')
+  const errors = heroFailure?.fieldErrors ?? {}
   const status = statusOf(a)
+  useResultToast(
+    actionData,
+    actionData &&
+      (actionData.ok
+        ? success(actionData.message)
+        : errorToast(
+            failureMessage(actionData, actionData.notes, actionData.intent === 'hero' ? undefined : ['item', 'items']),
+          )),
+  )
 
-  // After a successful save the loader has re-read the stored values into the inputs' defaults;
-  // reset() shows them (the server's version, not what was typed). A failed save keeps the typing.
-  // No `key` here: remounting the form left stale copies in the DOM before.
+  // After a successful hero save the loader has re-read the stored values into the inputs' defaults;
+  // reset() shows them (the server's version, not what was typed). A failed save, or a save of a
+  // featured list, keeps the typing. No `key` here: remounting the form left stale copies in the DOM before.
   const formRef = useRef<HTMLFormElement>(null)
   const doneAt = done?.at
   useEffect(() => {
@@ -85,10 +144,9 @@ export default function HomepageAdmin({ loaderData, actionData }: Route.Componen
         The hero wording on the home page, and the announcement strip shown above the header on every public page.
         Changes go live as soon as they are saved.
       </p>
-      {done && <Flash>{done.message}</Flash>}
 
-      <Form method="post" className="adm-form adm-wide" noValidate ref={formRef} style={{ marginTop: 24 }}>
-        <FormError message={actionData && !actionData.ok ? actionData.formError : undefined} />
+      <Form method="post" className="adm-form adm-wide" noValidate ref={formRef} preventScrollReset style={{ marginTop: 24 }}>
+        <input type="hidden" name="intent" value="hero" />
 
         <h2>Hero</h2>
         <Field
@@ -181,6 +239,31 @@ export default function HomepageAdmin({ loaderData, actionData }: Route.Componen
           </button>
         </div>
       </Form>
+
+      <h2 style={{ marginTop: 40 }}>Featured countries</h2>
+      <p className="hint">Shown on the home page in this order. Only Live countries can be picked.</p>
+      <FeaturedPicker
+        intent="featured-countries"
+        noun="country"
+        nouns="countries"
+        saved={page.featuredCountries}
+        options={countryOptions}
+        rowErrors={failFor('featured-countries')?.fieldErrors ?? {}}
+      />
+
+      <h2 style={{ marginTop: 40 }}>Featured colleges</h2>
+      <p className="hint">
+        Shown on the home page in this order. Only colleges live on the site can be picked: marked ready, and for a
+        college abroad, in a Live country.
+      </p>
+      <FeaturedPicker
+        intent="featured-colleges"
+        noun="college"
+        nouns="colleges"
+        saved={page.featuredColleges}
+        options={collegeOptions}
+        rowErrors={failFor('featured-colleges')?.fieldErrors ?? {}}
+      />
     </>
   )
 }

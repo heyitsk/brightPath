@@ -1,7 +1,7 @@
 import { Form, Link, useNavigation, useSearchParams } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { showDate } from '../../components/admin/crud/util'
 import { Messages, StatusBadge, YearNav } from '../../components/admin/neet/common'
@@ -47,6 +47,12 @@ export default function NeetPublish({ loaderData, actionData }: Route.ComponentP
   const isPublished = y.status === 'PUBLISHED'
   const confirming = params.get('confirm') === '1' && !done
   const verb = isPublished ? 'Unpublish' : 'Publish'
+  useResultToast(
+    actionData,
+    done
+      ? success(`${done.verb} NEET ${done.year.year}. Status is now ${done.year.status === 'PUBLISHED' ? 'published' : 'draft'}.`)
+      : failure && errorToast(failureMessage(failure)),
+  )
 
   return (
     <>
@@ -55,15 +61,6 @@ export default function NeetPublish({ loaderData, actionData }: Route.ComponentP
         <StatusBadge status={y.status} />
         {y.publishedAt ? ` Published ${showDate(y.publishedAt)}.` : ''}
       </p>
-
-      {done && (
-        <div className="callout" role="status">
-          <h3>
-            {done.verb} NEET {done.year.year}
-          </h3>
-          <p>Status is now {done.year.status === 'PUBLISHED' ? 'published' : 'draft'}.</p>
-        </div>
-      )}
 
       <Messages title="Still blocks publishing" items={y.publishProblems} tone="problem" />
       <Messages title="Warnings" items={y.warnings} />
@@ -74,7 +71,6 @@ export default function NeetPublish({ loaderData, actionData }: Route.ComponentP
             {verb} NEET {y.year}?
           </h2>
           <Form method="post">
-            <FormError message={failure?.formError} />
             <input type="hidden" name="intent" value={isPublished ? 'unpublish' : 'publish'} />
             <div className="adm-actions">
               <button className="btn btn-primary" type="submit" disabled={busy}>
@@ -88,7 +84,6 @@ export default function NeetPublish({ loaderData, actionData }: Route.ComponentP
         </div>
       ) : (
         <>
-          <FormError message={failure?.formError} />
           <div className="adm-actions">
             <Link className="btn btn-primary" to={`/admin/neet/${y.year}/publish?confirm=1`}>
               {verb}…

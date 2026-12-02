@@ -6,7 +6,8 @@ import { showDate } from '../../components/admin/crud/util'
 import { SourceLine, StatusBadge } from '../../components/admin/neet/common'
 import { num } from '../../components/admin/neet/data'
 import type { YearList } from '../../components/admin/neet/types'
-import { EmptyState, Flash, PageHead } from '../../components/admin/staff/common'
+import { EmptyState, PageHead } from '../../components/admin/staff/common'
+import { success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/neet-years'
 
 export { SectionError as ErrorBoundary }
@@ -25,10 +26,10 @@ const SAVED: Record<string, string> = { created: 'Year created.', deleted: 'Year
 
 export default function NeetYears({ loaderData }: Route.ComponentProps) {
   const { items, saved } = loaderData
+  useResultToast(saved, saved && SAVED[saved] ? success(SAVED[saved]) : null)
   return (
     <>
       <PageHead title="NEET data" action={{ to: '/admin/neet/new', label: 'New year' }} />
-      {saved && SAVED[saved] && <Flash>{SAVED[saved]}</Flash>}
       {items.length === 0 ? (
         <EmptyState items="years" />
       ) : (

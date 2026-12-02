@@ -1,7 +1,7 @@
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { StaffUser } from '../../components/admin/sections'
@@ -48,6 +48,7 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
 export default function EditStaff({ loaderData, actionData }: Route.ComponentProps) {
   const { user, isSelf } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <>
       <p>
@@ -55,7 +56,6 @@ export default function EditStaff({ loaderData, actionData }: Route.ComponentPro
       </p>
       <h1 style={{ marginTop: 0 }}>Edit {user.name}</h1>
       <Form method="post" className="adm-form" noValidate>
-        <FormError message={actionData?.formError} />
         <div className="field">
           <label htmlFor="email">Email</label>
           <input className="input" id="email" value={user.email} readOnly />

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Form, useNavigation } from 'react-router'
-import { FormError } from '../AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../toast/toast'
 import { FieldInput } from '../crud/fields'
 import type { FieldDef, Opt } from '../crud/types'
 import {
@@ -31,6 +31,8 @@ export function SourceForm(props: {
   const busy = useNavigation().state !== 'idle'
   const errors = failure?.fieldErrors ?? {}
   const editing = source !== undefined
+  // A refused save: the summary is a toast, the problems show under their fields.
+  useResultToast(failure, failure && errorToast(failureMessage(failure)))
 
   const fields: { f: FieldDef; value: string | boolean; options?: Opt[]; locked?: boolean }[] = [
     {
@@ -116,7 +118,6 @@ export function SourceForm(props: {
     <Form method="post" className="adm-form" ref={formRef}>
       <input type="hidden" name="intent" value="save" />
       <input type="hidden" name="isActiveShown" value="1" />
-      <FormError message={failure?.formError} />
       {fields.map(({ f, value, options, locked }) => (
         <FieldInput key={f.name} f={f} value={value} error={errors[f.name]} options={options} locked={locked} />
       ))}

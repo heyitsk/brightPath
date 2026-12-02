@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { KIND_OPTIONS, loadCountryOptions, loadStateOptions, OWNERSHIP_OPTIONS } from '../../components/admin/colleges/data'
 import type { Create, Kind } from '../../components/admin/colleges/types'
 import { FieldInput } from '../../components/admin/crud/fields'
@@ -48,6 +48,7 @@ export default function CollegeNew({ loaderData, actionData }: Route.ComponentPr
   const [kind, setKind] = useState<Kind>('INDIA')
   const busy = useNavigation().state !== 'idle'
   const err = actionData?.fieldErrors ?? {}
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <>
       <p>
@@ -59,7 +60,6 @@ export default function CollegeNew({ loaderData, actionData }: Route.ComponentPr
         (made from the name) cannot be changed later.
       </p>
       <Form method="post" className="adm-form">
-        <FormError message={actionData?.formError} />
         <fieldset className={err.kind ? 'field err' : 'field'} style={{ border: 0, padding: 0, margin: '0 0 16px' }}>
           <legend className="legend">Kind *</legend>
           {KIND_OPTIONS.map((o) => (

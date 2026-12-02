@@ -5,6 +5,7 @@ import { NEWS_HREF, sectionsFor } from '../../components/admin/sections'
 import { ADMIN_BRAND_NAME } from '../../components/site/config'
 import { formatNumber } from '../../components/shared/format'
 import adminStyles from '../../styles/pages/admin.css?url'
+import { ToastProvider } from '../../components/admin/toast/ToastProvider'
 import type { Route } from './+types/layout'
 
 export const handle = { admin: true }
@@ -44,51 +45,53 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   const { user, newsWaiting } = loaderData
   const sections = user.mustChangePassword ? [] : sectionsFor(user.role)
   return (
-    <div className="adm-shell">
-      <aside className="adm-side">
-        <div className="adm-brand">{ADMIN_BRAND_NAME} admin</div>
-        <p className="adm-who">
-          <strong>{user.name}</strong>
-          {user.role}
-        </p>
-        <nav aria-label="Admin sections">
-          <ul className="adm-nav">
-            {sections.map(({ label, href }) => (
-              <li key={label}>
-                {href ? (
-                  <NavLink to={href}>
-                    {label}
-                    {href === NEWS_HREF && newsWaiting > 0 && (
-                      <>
-                        {' '}
-                        <span className="adm-badge" aria-label={`${formatNumber(newsWaiting)} waiting`}>
-                          {formatNumber(newsWaiting)}
-                        </span>
-                      </>
-                    )}
-                  </NavLink>
-                ) : (
-                  <>
-                    {label} <span className="soon">(coming soon)</span>
-                  </>
-                )}
-              </li>
-            ))}
-            {!user.mustChangePassword && sections.length === 0 && (
-              <li className="soon">No sections for your role yet.</li>
-            )}
-          </ul>
-        </nav>
-        <Form method="post" action="/admin/logout">
-          <button className="btn btn-light btn-block" type="submit">
-            Log out
-          </button>
-        </Form>
-      </aside>
-      <main className="adm-main" id="main">
-        <Outlet />
-      </main>
-    </div>
+    <ToastProvider>
+      <div className="adm-shell">
+        <aside className="adm-side">
+          <div className="adm-brand">{ADMIN_BRAND_NAME} admin</div>
+          <p className="adm-who">
+            <strong>{user.name}</strong>
+            {user.role}
+          </p>
+          <nav aria-label="Admin sections">
+            <ul className="adm-nav">
+              {sections.map(({ label, href }) => (
+                <li key={label}>
+                  {href ? (
+                    <NavLink to={href}>
+                      {label}
+                      {href === NEWS_HREF && newsWaiting > 0 && (
+                        <>
+                          {' '}
+                          <span className="adm-badge" aria-label={`${formatNumber(newsWaiting)} waiting`}>
+                            {formatNumber(newsWaiting)}
+                          </span>
+                        </>
+                      )}
+                    </NavLink>
+                  ) : (
+                    <>
+                      {label} <span className="soon">(coming soon)</span>
+                    </>
+                  )}
+                </li>
+              ))}
+              {!user.mustChangePassword && sections.length === 0 && (
+                <li className="soon">No sections for your role yet.</li>
+              )}
+            </ul>
+          </nav>
+          <Form method="post" action="/admin/logout">
+            <button className="btn btn-light btn-block" type="submit">
+              Log out
+            </button>
+          </Form>
+        </aside>
+        <main className="adm-main" id="main">
+          <Outlet />
+        </main>
+      </div>
+    </ToastProvider>
   )
 }
 

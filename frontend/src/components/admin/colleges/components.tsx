@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Form, useNavigation } from 'react-router'
 import type { ApiFailure } from '../../../api/errors'
-import { FormError } from '../AdminFormError'
 import type { Opt } from '../crud/types'
 import { showDate, today } from '../crud/util'
 import { Messages } from '../neet/common'
@@ -81,7 +80,6 @@ export function SourcesPanel(props: { college: College; sources: Opt[]; failure?
   }, [linkCount])
   return (
     <>
-      <FormError message={failure?.formError} />
       {college.sources.length === 0 ? (
         <p>No sources linked yet. A college needs at least one before it can be marked ready.</p>
       ) : (
@@ -211,7 +209,6 @@ export function FaqEditor(props: { faqs: College['faqs']; failure?: ApiFailure }
     <Form method="post" className="adm-form adm-wide">
       <input type="hidden" name="intent" value="faqs" />
       <input type="hidden" name="faqCount" value={rows.length} />
-      <FormError message={failure?.formError} />
       {rows.length === 0 && <p>No questions yet.</p>}
       {rows.map((r, i) => (
         <div key={r.key} className="adm-card" style={{ maxWidth: 'none', marginBottom: 16 }}>

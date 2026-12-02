@@ -57,3 +57,18 @@
   .adm-fx .fx-code,.adm-fx .fx-note,.adm-fx .fx-full{grid-column:1/-1}
   .adm-fx .input,.adm-fx .adm-btn-sm{min-height:44px}
 }
+/* Save-result toast: bottom right, full width at the bottom on phones. Existing tokens only. */
+.adm-toasts{position:fixed;right:16px;bottom:16px;z-index:1000;width:min(420px,calc(100vw - 32px));pointer-events:none}
+.adm-toast{pointer-events:auto;display:flex;gap:12px;align-items:flex-start;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--green);border-radius:var(--r-lg);box-shadow:var(--shadow-2);padding:12px 12px 12px 16px;font-size:.9375rem;font-weight:600}
+.adm-toast.err{border-left-color:var(--red)}
+.adm-toast.info{border-left-color:var(--muted)}
+.adm-toast p{margin:0;flex:1;padding-top:5px;overflow-wrap:anywhere}
+.adm-toast-close{flex:none;width:32px;height:32px;display:grid;place-items:center;background:transparent;color:var(--ink);border:1.5px solid var(--line);border-radius:var(--r);font:inherit;font-size:1.25rem;line-height:1;cursor:pointer}
+.adm-toast-close:hover{background:var(--paper-2)}
+.adm-toast-close:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+@media (max-width:559px){
+  .adm-toasts{left:0;right:0;bottom:0;width:auto}
+  .adm-toast{border-radius:0;border-width:1px 0 0;border-left:6px solid var(--green);padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .adm-toast.err{border-left-color:var(--red)}
+  .adm-toast.info{border-left-color:var(--muted)}
+}
