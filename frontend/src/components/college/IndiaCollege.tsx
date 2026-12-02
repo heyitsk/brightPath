@@ -1,5 +1,5 @@
 import { isLive } from '../../data/navigation'
-import type { CollegePage, IndiaCollegePage } from '../../data/colleges'
+import type { ClosingRanks as Ranks, ClosingRanksQuery, CollegePage, IndiaCollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { TalkToCounsellor } from '../site/TalkToCounsellor'
@@ -8,6 +8,7 @@ import { HOME } from '../shared/home'
 import { Estimate } from '../shared/Estimate'
 import { FaqList } from '../shared/FaqList'
 import { About } from './AbroadCollege'
+import { ClosingRanks } from './ClosingRanks'
 import { feesChecked, sortedFees } from './college-data'
 import { SourcesList } from './SourcesList'
 import { checkedOn, formatDate, formatInr, formatInrShort, NO_DATE, NOT_RECORDED } from '../shared/format'
@@ -42,7 +43,8 @@ function bondText(bond: IndiaCollegePage['india']['serviceBond']): { short: stri
   return { short: `${years} years`, long: `${years} years of service after MBBS${penalty}` }
 }
 
-export function IndiaCollege({ college }: Props) {
+export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: ClosingRanksQuery | null }) {
+  const { college, ranks, filters } = props
   const place = college.state?.name ?? college.country?.name
   const counselling = counsellingLink(college, place ? `NEET counselling: ${place}` : 'NEET counselling')
   return (
@@ -54,9 +56,14 @@ export function IndiaCollege({ college }: Props) {
       <hr className="perf" />
       <div className="wrap" style={{ paddingTop: 40, paddingBottom: 64 }}>
         <div className="prose" style={{ maxWidth: 880 }}>
-          {/* Closing ranks are not in the API yet (phase 5). */}
-          <h2 style={{ marginTop: 0 }}>Past closing ranks</h2>
-          <p>Closing ranks are not recorded yet for this college.</p>
+          {ranks && filters ? (
+            <ClosingRanks ranks={ranks} filters={filters} />
+          ) : (
+            <>
+              <h2 style={{ marginTop: 0 }}>Past closing ranks</h2>
+              <p>Closing ranks are not recorded yet for this college.</p>
+            </>
+          )}
           <Fees college={college} />
           <HospitalAndTraining college={college} />
           <SeatRoute college={college} />
@@ -122,7 +129,11 @@ function Header({ college }: Props) {
         <p className="k">Fees, whole course</p>
         <p className="big">{totalFee(college)}</p>
         <p className="k" style={{ marginBottom: 16 }}>
-          Closing ranks are not recorded yet for this college
+          {college.closingRanksSummary ? (
+            <a href="#closing-ranks">Closing ranks recorded up to {Number(college.closingRanksSummary.latestYear)}</a>
+          ) : (
+            'Closing ranks are not recorded yet for this college'
+          )}
         </p>
         <dl style={{ marginTop: 0 }}>
           <div>

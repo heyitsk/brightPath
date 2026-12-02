@@ -93,7 +93,7 @@ export default function EditSetting({ loaderData, actionData }: Route.ComponentP
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : 'Save setting'}
           </button>
-          <Link className="btn btn-light" to="/admin/settings">
+          <Link className="btn btn-secondary" to="/admin/settings">
             Cancel
           </Link>
         </div>

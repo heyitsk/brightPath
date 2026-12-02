@@ -68,7 +68,7 @@ export default function ResetPassword({ loaderData, actionData }: Route.Componen
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : 'Set temporary password'}
           </button>
-          <Link className="btn btn-light" to={`/admin/users/${user.id}`}>
+          <Link className="btn btn-secondary" to={`/admin/users/${user.id}`}>
             Cancel
           </Link>
         </div>

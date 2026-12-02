@@ -33,3 +33,14 @@ export async function getCollege(api: ServerApi, slug: string): Promise<CollegeP
 export async function listColleges(api: ServerApi, query: CollegeListQuery = {}): Promise<CollegeList> {
   return unwrap(await api.GET('/colleges/', { params: { query: { pageSize: 50, ...query } } }))
 }
+
+type RanksOperation = paths['/colleges/{slug}/closing-ranks']['get']
+export type ClosingRanks = RanksOperation['responses'][200]['content']['application/json']
+export type ClosingRanksQuery = NonNullable<RanksOperation['parameters']['query']>
+
+/** Past closing ranks of an Indian college. null when the API has none for it (404). */
+export async function getClosingRanks(api: ServerApi, slug: string, query: ClosingRanksQuery): Promise<ClosingRanks | null> {
+  const result = await api.GET('/colleges/{slug}/closing-ranks', { params: { path: { slug }, query } })
+  if (result.response.status === 404) return null
+  return unwrap(result)
+}

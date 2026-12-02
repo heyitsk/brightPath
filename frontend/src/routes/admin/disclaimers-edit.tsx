@@ -91,7 +91,7 @@ export default function EditDisclaimer({ loaderData, actionData }: Route.Compone
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Publishing…' : 'Publish new version'}
           </button>
-          <Link className="btn btn-light" to="/admin/disclaimers">
+          <Link className="btn btn-secondary" to="/admin/disclaimers">
             Cancel
           </Link>
         </div>

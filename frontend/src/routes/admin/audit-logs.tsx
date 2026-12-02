@@ -77,7 +77,7 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
           Filter
         </button>
         {filtered && (
-          <Link className="btn btn-light" to="/admin/audit-logs">
+          <Link className="btn btn-secondary" to="/admin/audit-logs">
             Clear
           </Link>
         )}

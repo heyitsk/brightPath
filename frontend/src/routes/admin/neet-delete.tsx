@@ -47,7 +47,7 @@ export default function NeetDelete({ loaderData, actionData }: Route.ComponentPr
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Deleting…' : 'Delete year'}
           </button>
-          <Link className="btn btn-light" to={`/admin/neet/${year.year}`}>
+          <Link className="btn btn-secondary" to={`/admin/neet/${year.year}`}>
             Cancel
           </Link>
         </div>
