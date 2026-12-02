@@ -28,3 +28,9 @@ logs/
 *.tgz
 *.bun
 package-lock.json
+
+# AI agent skill files installed locally (e.g. `npx skills add`): keep them out of the repo
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
