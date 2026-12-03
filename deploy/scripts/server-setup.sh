@@ -44,7 +44,10 @@ lock_ssh() {
     exit 1
   fi
   log "Locking SSH: keys only, no root login"
-  local conf="/etc/ssh/sshd_config.d/99-brightpath.conf"
+  # sshd uses the FIRST value it reads for each option, and files in sshd_config.d are read in name order.
+  # Hostinger's image ships 50-cloud-init.conf with "PasswordAuthentication yes", so ours must sort first.
+  local conf="/etc/ssh/sshd_config.d/00-brightpath.conf"
+  run rm -f /etc/ssh/sshd_config.d/99-brightpath.conf
   if [[ "$DRY" == "1" ]]; then
     printf '   [dry-run] write %s\n' "$conf"
   else
@@ -57,6 +60,10 @@ EOF
   fi
   run sshd -t
   run systemctl reload ssh
+  if [[ "$DRY" != "1" ]] && sshd -T | grep -qiE '^(passwordauthentication|permitrootlogin) yes'; then
+    echo "!! sshd still allows password or root login: another file in /etc/ssh/sshd_config.d overrides ours." >&2
+    exit 1
+  fi
   log "Done. Keep this session open and test 'ssh $DEPLOY_USER@<server>' from another terminal before closing it."
 }
 

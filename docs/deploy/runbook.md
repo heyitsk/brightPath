@@ -44,9 +44,7 @@ If root had no SSH key, add yours to the deploy user: `ssh-copy-id deploy@<VPS-I
 ### 1.3 Code and settings (as `deploy`)
 ```bash
 ssh deploy@<VPS-IP>
-ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""      # add the .pub as a READ-ONLY deploy key in GitHub → repo → Settings → Deploy keys
-printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n' >> ~/.ssh/config
-git clone git@github.com:heyitsk/brightPath.git /opt/brightpath
+git clone https://github.com/heyitsk/brightPath.git /opt/brightpath   # the repo is public; if it becomes private, use a read-only deploy key
 cd /opt/brightpath/deploy
 cp env.prod.example .env && chmod 600 .env
 nano .env    # SITE_HOST=mbbspathfinder.com, API_HOST=api.mbbspathfinder.com, CORS_ORIGIN=https://mbbspathfinder.com,https://www.mbbspathfinder.com,
@@ -63,6 +61,7 @@ The script builds both images (API and website), runs the migrations, starts eve
 ### 1.5 Starting data
 ```bash
 dc exec api bun run db:seed                       # states, countries, news sources (safe to repeat)
+dc restart worker                                 # first time only: the worker schedules news sources at start
 dc exec -e ADMIN_BOOTSTRAP_EMAIL=owner@example.com -e ADMIN_BOOTSTRAP_PASSWORD='a-long-password' api bun run admin:bootstrap
 ```
 NEET figures and the foreign college list are uploaded from the owner's machine:
@@ -204,7 +203,7 @@ The last rule catches Alloy itself stopping. UptimeRobot catches the whole serve
 | Website down but `/health` fine | `dc ps web`, `dc logs --tail=100 web`. A website that shows errors on every page usually means the API address built into it is wrong: check `API_HOST` and run `deploy.sh` again (it rebuilds the website). |
 | Enquiry emails or Sheet rows not arriving | `dc logs --tail=100 worker \| grep -i enquiry`. "Not set up yet" names the missing setting; a 4xx from Resend or Google means a wrong key, an unverified sender or a Sheet not shared with the service account (section 7). |
 | Disk alert | `df -h`, `docker system df`, `du -sh /var/backups/brightpath`, then free space as in section 4 |
-| Can't SSH in | Hostinger panel → VPS → Browser terminal (console). Log in there, fix `/etc/ssh/sshd_config.d/99-brightpath.conf` or `~deploy/.ssh/authorized_keys`. |
+| Can't SSH in | Hostinger panel → VPS → Browser terminal (console). Log in there, fix `/etc/ssh/sshd_config.d/00-brightpath.conf` or `~deploy/.ssh/authorized_keys`. |
 
 ## 6. Rotating secrets
 
