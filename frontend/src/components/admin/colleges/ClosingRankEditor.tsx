@@ -3,13 +3,11 @@ import { Form, useNavigation } from 'react-router'
 import type { ApiFailure } from '../../../api/errors'
 import { quotaText, ROUND_LABEL } from '../../college/closing-rank-labels'
 import { formatNumber } from '../../shared/format'
-import { FormError } from '../AdminFormError'
 import { FieldInput } from '../crud/fields'
 import { initialValue } from '../crud/form-data'
 import type { Opt } from '../crud/types'
 import { showDate } from '../crud/util'
 import { Messages } from '../neet/common'
-import { Flash } from '../staff/common'
 import { asRow, CHECKED_FIELD, RANK_FIELDS, type ClosingRank, type RankList, type SourceMode } from './closing-ranks'
 
 /** What the last closing-rank action left behind; `rankId` says which row it was about. */
@@ -58,18 +56,15 @@ export function ClosingRankEditor(props: {
   const shownYear = year === ALL || years.includes(year) ? year : (years[0] ?? ALL)
   const rows = shownYear === ALL ? ranks.items : ranks.items.filter((r) => String(Number(r.year)) === shownYear)
   const editing = ranks.items.find((r) => r.id === editingId)
-  const deleteFailed = failure?.intent === 'rank-delete' ? failure : undefined
 
   return (
     <>
       {readOnly && <p className="hint">Your role can see closing ranks but not change them.</p>}
-      {/* The result sits here, above the table: the forms keep the page where it is (preventScrollReset). */}
-      {done && (
-        <div style={{ display: 'grid', gap: 16, marginBottom: 16 }}>
-          <Flash>{done.message}</Flash>
-          {done.warnings && done.warnings.length > 0 && (
-            <Messages title="Saved, but worth a second look" items={done.warnings} />
-          )}
+      {/* The result is a toast; warnings stay here, above the table, to look at again. The forms keep
+          the page where it is (preventScrollReset). */}
+      {done?.warnings && done.warnings.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <Messages title="Saved, but worth a second look" items={done.warnings} />
         </div>
       )}
 
@@ -122,7 +117,6 @@ export function ClosingRankEditor(props: {
                     editing={r.id === editingId}
                     confirming={r.id === confirmFor}
                     duplicate={r.id === duplicate?.id}
-                    deleteError={deleteFailed?.rankId === r.id ? deleteFailed.formError : undefined}
                     onEdit={() => {
                       setConfirmFor(null)
                       setEditingId(r.id)
@@ -183,12 +177,11 @@ function RankRow(props: {
   confirming: boolean
   /** The row a duplicate (409) clashed with. */
   duplicate: boolean
-  deleteError?: string
   onEdit: () => void
   onDelete: () => void
   onCancelDelete: () => void
 }) {
-  const { row: r, readOnly, busy, editing, confirming, duplicate, deleteError, onEdit, onDelete, onCancelDelete } = props
+  const { row: r, readOnly, busy, editing, confirming, duplicate, onEdit, onDelete, onCancelDelete } = props
   return (
     <tr style={duplicate ? { outline: '2px solid var(--red)', outlineOffset: -2 } : undefined}>
       <td>
@@ -225,7 +218,6 @@ function RankRow(props: {
           {confirming ? (
             <Form method="post" preventScrollReset>
               <input type="hidden" name="rankId" value={r.id} />
-              <FormError message={deleteError} />
               <p style={{ margin: '0 0 8px' }}>
                 <strong>Delete this row?</strong> This cannot be undone.
               </p>
@@ -293,7 +285,6 @@ function RankForm(props: {
     <Form method="post" className="adm-form" ref={formRef} preventScrollReset>
       <input type="hidden" name="intent" value={intent} />
       {row && <input type="hidden" name="rankId" value={row.id} />}
-      <FormError message={failure?.formError} />
       {failure?.duplicateId && duplicateShown && <p className="hint">That row is highlighted in the table above.</p>}
       <p className="hint">
         Fields marked <strong>*</strong> are required.{row ? ' Only what you change is saved.' : ''}

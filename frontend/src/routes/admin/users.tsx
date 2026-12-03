@@ -5,7 +5,8 @@ import { SectionError } from '../../components/admin/crud/SectionError'
 import { showDate } from '../../components/admin/crud/util'
 import type { StaffUser } from '../../components/admin/sections'
 import { requireAdmin } from '../../components/admin/staff/access'
-import { EmptyState, Flash, PageHead } from '../../components/admin/staff/common'
+import { EmptyState, PageHead } from '../../components/admin/staff/common'
+import { success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/users'
 
 export { SectionError as ErrorBoundary }
@@ -31,10 +32,10 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
 export default function Staff({ loaderData }: Route.ComponentProps) {
   const { me, items, saved } = loaderData
+  useResultToast(saved, saved && SAVED[saved] ? success(SAVED[saved]) : null)
   return (
     <>
       <PageHead title="Staff" action={{ to: '/admin/users/new', label: 'New staff member' }} />
-      {saved && SAVED[saved] && <Flash>{SAVED[saved]}</Flash>}
       {items.length === 0 ? (
         <EmptyState items="staff" />
       ) : (

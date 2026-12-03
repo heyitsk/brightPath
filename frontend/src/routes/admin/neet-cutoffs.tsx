@@ -2,12 +2,11 @@ import { Form, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
-import { FormError } from '../../components/admin/AdminFormError'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { ReqBody } from '../../components/admin/crud/types'
 import { SourceLine, YearNav } from '../../components/admin/neet/common'
 import { loadYear } from '../../components/admin/neet/data'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/neet-cutoffs'
 
 type Body = ReqBody<paths['/admin/neet/years/{year}/cutoffs']['put']>
@@ -61,10 +60,15 @@ export default function NeetCutoffs({ loaderData, actionData }: Route.ComponentP
   const saved = actionData && 'saved' in actionData
   const byGroup = new Map(y.cutoffs.map((c) => [c.group, c]))
   const unmatched = failure ? Object.entries(failure.rowErrors).filter(([k]) => !GROUPS.includes(k as Group)) : []
+  useResultToast(
+    actionData,
+    saved
+      ? success('Cut-offs saved.')
+      : failure && errorToast(failureMessage({ formError: failure.formError, fieldErrors: failure.rowErrors }, [], ['row', 'rows'])),
+  )
   return (
     <>
       <YearNav year={y.year} current="cutoffs" />
-      {saved && <Flash>Cut-offs saved.</Flash>}
       <p className="hint">
         One row per group. Leave both boxes empty to leave a group out. Saving replaces all cut-offs for this year.
       </p>
@@ -75,7 +79,6 @@ export default function NeetCutoffs({ loaderData, actionData }: Route.ComponentP
         <p className="callout">Only a draft year can be changed. Unpublish it first.</p>
       ) : (
         <Form method="post" className="adm-form">
-          <FormError message={failure?.formError} />
           {unmatched.length > 0 && (
             <ul className="err-msg">
               {unmatched.map(([path, message]) => (

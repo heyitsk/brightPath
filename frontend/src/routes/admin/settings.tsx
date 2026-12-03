@@ -3,7 +3,8 @@ import { adminApi } from '../../api/client.browser'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { requireAdmin } from '../../components/admin/staff/access'
-import { EmptyState, Flash, PageHead } from '../../components/admin/staff/common'
+import { EmptyState, PageHead } from '../../components/admin/staff/common'
+import { success, useResultToast } from '../../components/admin/toast/toast'
 import { showValue } from '../../components/admin/staff/setting-value'
 import type { paths } from '../../api/schema'
 import type { Route } from './+types/settings'
@@ -25,10 +26,10 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
 export default function Settings({ loaderData }: Route.ComponentProps) {
   const { items, saved } = loaderData
+  useResultToast(saved, saved === 'updated' ? success('Setting saved.') : null)
   return (
     <>
       <PageHead title="Settings" />
-      {saved === 'updated' && <Flash>Setting saved.</Flash>}
       {items.length === 0 ? (
         <EmptyState items="settings" />
       ) : (

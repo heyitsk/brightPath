@@ -1,7 +1,7 @@
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { StaffUser } from '../../components/admin/sections'
@@ -39,6 +39,7 @@ export async function clientAction({ params }: Route.ClientActionArgs): Promise<
 export default function UserStatus({ loaderData, actionData }: Route.ComponentProps) {
   const { user } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   const verb = user.isActive ? 'Deactivate' : 'Reactivate'
   return (
     <div className="adm-card">
@@ -52,7 +53,6 @@ export default function UserStatus({ loaderData, actionData }: Route.ComponentPr
           : 'They will be able to log in again.'}
       </p>
       <Form method="post">
-        <FormError message={actionData?.formError} />
         <div className="adm-actions">
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : verb}

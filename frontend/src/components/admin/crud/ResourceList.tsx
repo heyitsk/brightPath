@@ -1,9 +1,10 @@
 import { Form, Link } from 'react-router'
+import { success, useResultToast } from '../toast/toast'
 import type { Opt, ResourceConfig, Row } from './types'
 
 const SAVED: Record<string, string> = { created: 'created', updated: 'saved', deleted: 'deleted' }
 
-/** List page: heading, success message, filters, table, paging. */
+/** List page: heading, filters, table, paging. A save that redirected here (?saved=) shows as a toast. */
 export function ResourceList(props: {
   cfg: ResourceConfig
   items: Row[]
@@ -15,6 +16,7 @@ export function ResourceList(props: {
 }) {
   const { cfg, items, nextCursor, saved, query, canWrite } = props
   const base = `/admin/${cfg.key}`
+  useResultToast(saved, saved && SAVED[saved] ? success(`${cfg.singular[0].toUpperCase() + cfg.singular.slice(1)} ${SAVED[saved]}.`) : null)
   const keep = new URLSearchParams()
   for (const f of cfg.filters) if (query[f.name]) keep.set(f.name, query[f.name])
   const link = (cursor?: string) => {
@@ -34,12 +36,6 @@ export function ResourceList(props: {
           </Link>
         )}
       </div>
-
-      {saved && SAVED[saved] && (
-        <p className="callout" role="status" style={{ margin: '16px 0 0' }}>
-          {cfg.singular[0].toUpperCase() + cfg.singular.slice(1)} {SAVED[saved]}.
-        </p>
-      )}
 
       {cfg.filters.length > 0 && (
         <Form method="get" className="adm-filters">

@@ -1,6 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { Form, useNavigation } from 'react-router'
-import { FormError } from '../AdminFormError'
 import { today } from '../crud/util'
 import {
   draftFrom,
@@ -95,7 +94,6 @@ export function FxRatesEditor({ items, result }: { items: FxItem[]; result?: FxF
     <Form method="post" className="adm-form adm-fx">
       <input type="hidden" name="count" value={items.length} />
       <input type="hidden" name="confirmFor" value={confirmFor} />
-      <FormError message={result?.formError} />
       {/* The first submit button in the form, so Enter in any field means "Save all". */}
       {saveAll}
 

@@ -10,13 +10,13 @@ import {
 } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { ImportStatusBadge } from '../../components/admin/imports/components'
 import { countsLine, downloadTemplate, isKind, KIND_LABEL, KINDS, when, whoLabel } from '../../components/admin/imports/data'
 import type { Batch, BatchList, Detail } from '../../components/admin/imports/types'
-import { Flash, PageHead } from '../../components/admin/staff/common'
+import { PageHead } from '../../components/admin/staff/common'
+import { failure as errorToast, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/imports'
 import type { clientLoader as layoutLoader } from './layout'
 
@@ -85,6 +85,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
 
 export default function Imports({ loaderData, actionData }: Route.ComponentProps) {
   const { list, discarded } = loaderData
+  useResultToast(discarded, discarded ? success('The upload was discarded. Nothing was changed.') : null)
   return (
     <>
       <PageHead title="Bulk upload" />
@@ -92,7 +93,6 @@ export default function Imports({ loaderData, actionData }: Route.ComponentProps
         Add or update many colleges, fees or closing ranks from one Excel (.xlsx) or CSV file. Uploading only shows a preview: nothing
         changes on the site until you press Save on the next page. Up to 1 MB and 5,000 rows.
       </p>
-      {discarded && <Flash>The upload was discarded. Nothing was changed.</Flash>}
 
       <Templates />
       <UploadForm failure={actionData?.intent === 'upload' ? actionData.failure : undefined} />
@@ -111,11 +111,11 @@ function Templates() {
   const fetcher = useFetcher<typeof clientAction>()
   const busy = fetcher.state !== 'idle'
   const shownFailure = fetcher.data?.failure
+  useResultToast(fetcher.data, shownFailure && errorToast(shownFailure.formError))
   return (
     <section style={{ marginTop: 24 }}>
       <h2 style={{ marginTop: 0 }}>Templates</h2>
       <p className="hint">The expected column headings with two example rows. Delete the examples before uploading.</p>
-      <FormError message={shownFailure?.formError} />
       <fetcher.Form method="post" className="adm-actions">
         <input type="hidden" name="intent" value="template" />
         {KINDS.map((k) => (
@@ -133,12 +133,20 @@ function UploadForm({ failure }: { failure?: ApiFailure }) {
   const busy = navigation.state !== 'idle' && navigation.formData?.get('intent') === 'upload'
   const fileError = failure?.fieldErrors.file
   const kindError = failure?.fieldErrors.kind
+  // The summary is a toast; the problems show under the file and kind inputs.
+  const problems = failure ? Object.keys(failure.fieldErrors).length : 0
+  useResultToast(
+    failure,
+    failure &&
+      errorToast(
+        problems > 0 ? `Not uploaded: ${problems === 1 ? '1 thing needs' : `${problems} things need`} fixing.` : failure.formError,
+      ),
+  )
   return (
     <section style={{ marginTop: 24 }}>
       <h2 style={{ marginTop: 0 }}>Upload a file</h2>
       <Form method="post" encType="multipart/form-data" className="adm-form">
         <input type="hidden" name="intent" value="upload" />
-        <FormError message={failure?.formError} />
         <fieldset
           className={kindError ? 'field err' : 'field'}
           style={{ border: 0, padding: 0, margin: '0 0 16px' }}

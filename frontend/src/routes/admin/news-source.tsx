@@ -20,7 +20,7 @@ import {
   withConfigErrors,
 } from '../../components/admin/news/sources'
 import type { NewsSource, SourceRun, SourceRuns, TestItem, TestResult } from '../../components/admin/news/types'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatDate, formatNumber } from '../../components/shared/format'
 import type { Route } from './+types/news-source'
 
@@ -104,6 +104,9 @@ const when = (iso: string | null) => (iso ? formatDateTime(iso) : 'Never')
 export default function NewsSourcePage({ loaderData, actionData }: Route.ComponentProps) {
   const { source, states, runs, saved } = loaderData
   const save = actionData?.intent === 'save' ? actionData : undefined
+  // A refused save is a toast from the form itself (it also serves "Add source").
+  useResultToast(save, save?.ok ? success('Changes saved.') : null)
+  useResultToast(saved, saved === 'created' ? success('Source added. Test it to see what it would find, then switch it on.') : null)
   const stored = n(source.itemCount)
   const waiting = n(source.pendingCount)
 
@@ -157,8 +160,6 @@ export default function NewsSourcePage({ loaderData, actionData }: Route.Compone
         <HealthBadge status={source.status} />
         <OnOffBadge on={source.isActive} />
       </p>
-      {saved === 'created' && !save && <Flash>Source added. Test it to see what it would find, then switch it on.</Flash>}
-      {save?.ok && <Flash>Changes saved.</Flash>}
 
       <div style={{ marginTop: 16 }}>
         <Facts rows={facts} />
@@ -195,6 +196,7 @@ function TestSource({ source }: { source: NewsSource }) {
   const data = !busy && fetcher.data?.intent === 'test' ? fetcher.data : undefined
   const result = data?.ok ? data.result : undefined
   const failed = data && !data.ok ? data.failure : undefined
+  useResultToast(failed, failed && errorToast(`The test could not run: ${failed.formError}`))
 
   return (
     <>
@@ -207,11 +209,6 @@ function TestSource({ source }: { source: NewsSource }) {
           Reads the site now as a real fetch would. Nothing is saved.
         </span>
       </fetcher.Form>
-      {failed && (
-        <p className="callout" role="status">
-          The test could not run: {failed.formError}
-        </p>
-      )}
       {result && <TestReport result={result} />}
     </>
   )
@@ -302,6 +299,7 @@ function FetchNow({ source, topRunId }: { source: NewsSource; topRunId: string |
   const data = fetcher.state === 'idle' && fetcher.data?.intent === 'run' ? fetcher.data : undefined
   const queued = data?.ok ? data : undefined
   const failed = data && !data.ok ? data.failure : undefined
+  useResultToast(failed, failed && errorToast(`The fetch could not be started: ${failed.formError}`))
   const [watch, setWatch] = useState<Watch | null>(null)
 
   useEffect(() => {
@@ -360,11 +358,6 @@ function FetchNow({ source, topRunId }: { source: NewsSource; topRunId: string |
             : 'Fetches the official site now and stores new notices, even if the source is off.'}
         </span>
       </fetcher.Form>
-      {failed && (
-        <p className="callout" role="status">
-          The fetch could not be started: {failed.formError}
-        </p>
-      )}
       {current?.timedOut && (
         <p className="callout" role="status">
           Still waiting. The fetch runs in the background worker; Recent runs will show it when it finishes.

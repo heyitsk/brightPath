@@ -1,7 +1,7 @@
 import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadCollege } from '../../components/admin/colleges/data'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { Route } from './+types/college-delete'
@@ -30,6 +30,7 @@ export async function clientAction({ params }: Route.ClientActionArgs): Promise<
 export default function CollegeDelete({ loaderData, actionData }: Route.ComponentProps) {
   const { college } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   return (
     <div className="adm-card">
       <h1 style={{ fontSize: '1.5rem', marginTop: 0 }}>Delete college?</h1>
@@ -38,7 +39,6 @@ export default function CollegeDelete({ loaderData, actionData }: Route.Componen
         cannot be undone.
       </p>
       <Form method="post">
-        <FormError message={actionData?.formError} />
         <div className="adm-actions">
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Deleting…' : 'Delete college'}

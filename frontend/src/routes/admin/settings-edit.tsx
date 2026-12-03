@@ -2,7 +2,7 @@ import { Form, Link, redirect, useNavigation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
-import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, failureMessage, useResultToast } from '../../components/admin/toast/toast'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { requireAdmin } from '../../components/admin/staff/access'
@@ -45,6 +45,7 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
 export default function EditSetting({ loaderData, actionData }: Route.ComponentProps) {
   const { setting } = loaderData
   const busy = useNavigation().state !== 'idle'
+  useResultToast(actionData, actionData && errorToast(failureMessage(actionData)))
   const kind = kindOf(setting.value, setting.default)
   const error = actionData?.fieldErrors.value
   const current = setting.value
@@ -62,7 +63,6 @@ export default function EditSetting({ loaderData, actionData }: Route.ComponentP
         {setting.isDefault && ' (currently using the default)'}
       </p>
       <Form method="post" className="adm-form" noValidate>
-        <FormError message={error ? undefined : actionData?.formError} />
         <div className={error ? 'field err' : 'field'}>
           <label htmlFor="value">Value</label>
           {kind === 'number' && (

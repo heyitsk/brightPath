@@ -4,6 +4,7 @@ import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import type { paths } from '../../api/schema'
 import { FormError } from '../../components/admin/AdminFormError'
+import { failure as errorToast, success, useResultToast } from '../../components/admin/toast/toast'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { showDate } from '../../components/admin/crud/util'
 import { Messages, SourceLine, YearNav } from '../../components/admin/neet/common'
@@ -90,6 +91,11 @@ export default function NeetDistribution({ loaderData, actionData }: Route.Compo
   const [readError, setReadError] = useState('')
   const failure = actionData && 'formError' in actionData ? actionData : null
   const report = actionData && 'report' in actionData ? actionData.report : null
+  // The summary is a toast; the report and the problem lines stay on the page.
+  useResultToast(
+    actionData,
+    failure ? errorToast(failure.formError) : report && !report.dryRun && success('Score counts saved.'),
+  )
 
   async function onFile(file: File | undefined) {
     setReadError('')
@@ -122,7 +128,7 @@ export default function NeetDistribution({ loaderData, actionData }: Route.Compo
         <p className="callout">Only a draft year can be changed. Unpublish it first.</p>
       ) : (
         <Form method="post" className="adm-form">
-          <FormError message={failure?.formError ?? (readError || undefined)} />
+          <FormError message={readError || undefined} />
           {failure && Object.keys(failure.fieldErrors).length > 0 && (
             <ul className="err-msg" style={{ marginBottom: 16 }}>
               {Object.entries(failure.fieldErrors).map(([path, message]) => (

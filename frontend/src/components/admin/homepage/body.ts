@@ -4,8 +4,53 @@ export type Homepage = paths['/admin/site/homepage']['get']['responses'][200]['c
 export type PatchBody = paths['/admin/site/homepage']['patch']['requestBody']['content']['application/json']
 export type StripStatus = Homepage['announcement']['status']
 
-export type HomepageDone = { ok: true; message: string; at: number }
-export type HomepageFailed = { ok: false; formError?: string; fieldErrors: Record<string, string>; at: number }
+/** Each form on the page names its intent, so a result shows next to the form it came from. */
+export type HomepageIntent = 'hero' | 'featured-countries' | 'featured-colleges'
+export type HomepageDone = { ok: true; intent: HomepageIntent; message: string; at: number }
+export type HomepageFailed = {
+  ok: false
+  intent: HomepageIntent
+  formError?: string
+  fieldErrors: Record<string, string>
+  /** Problems that belong to no input on the form; the toast adds them after its summary. */
+  notes?: string[]
+  at: number
+}
+
+export type FeaturedKey = 'featuredCountries' | 'featuredColleges'
+export type FeaturedItem = Homepage['featuredCountries'][number]
+/** The API takes at most 8 of each. */
+export const FEATURED_MAX = 8
+export const FEATURED_KEY: Record<Exclude<HomepageIntent, 'hero'>, FeaturedKey> = {
+  'featured-countries': 'featuredCountries',
+  'featured-colleges': 'featuredColleges',
+}
+
+/** The picked slugs in order (one hidden `slug` input per row). */
+export function readSlugs(form: FormData): string[] {
+  return form
+    .getAll('slug')
+    .map((v) => String(v).trim())
+    .filter(Boolean)
+}
+
+export const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((s, i) => s === b[i])
+
+/**
+ * Splits API errors on a featured list: `featuredColleges.2` (or `/featuredColleges/2`) goes next to
+ * row 2 (key "2"); anything else (the list as a whole, another field) goes to the section message.
+ */
+export function splitFeaturedErrors(fieldErrors: Record<string, string>, key: FeaturedKey) {
+  const byRow: Record<string, string> = {}
+  const rest: string[] = []
+  for (const [path, message] of Object.entries(fieldErrors)) {
+    const parts = path.replace(/^\//, '').split(/[./]/)
+    if (parts[0] === key && parts.length === 2 && /^\d+$/.test(parts[1])) {
+      byRow[parts[1]] = byRow[parts[1]] ? `${byRow[parts[1]]} ${message}` : message
+    } else rest.push(message)
+  }
+  return { byRow, rest }
+}
 
 /** Form field names are the API's dotted paths, so 422 field errors line up with inputs. */
 export const F = {

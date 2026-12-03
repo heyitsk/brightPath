@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { Form, Link, useNavigation, useRouteLoaderData } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import {
   CollegeStatusBadge,
   FaqEditor,
@@ -48,7 +47,7 @@ import type { ApiCall, FieldDef, Opt, Row } from '../../components/admin/crud/ty
 import { showDate } from '../../components/admin/crud/util'
 import { Facts } from '../../components/admin/neet/common'
 import { canWrite } from '../../components/admin/sections'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/college-edit'
 import type { clientLoader as layoutLoader } from './layout'
 
@@ -98,8 +97,17 @@ const INTENTS = Object.keys(DONE) as Intent[]
 const STATUS_INTENTS: Intent[] = ['ready', 'draft', 'archive']
 const RANK_INTENTS: Intent[] = ['rank-add', 'rank-update', 'rank-delete']
 const isRankIntent = (i: Intent): i is RankIntent => RANK_INTENTS.includes(i)
-/** Sections that show their own result next to the table, so the page can stay where it is. */
-const IN_SECTION_INTENTS: Intent[] = ['fees', ...RANK_INTENTS]
+
+/**
+ * The toast for a result. Fees: the fee editor's own summary (rows are marked in the table).
+ * Mark ready: the API's sentence (what is missing is listed under the button).
+ */
+function toastOf(result: Done | Failed) {
+  if ('ok' in result) return success(result.message)
+  if (result.intent === 'fees') return errorToast(result.fees?.formError || failureMessage(result))
+  if (result.intent === 'ready') return errorToast(result.formError)
+  return errorToast(failureMessage(result))
+}
 
 /** The API's duplicate message names the existing row as "(row <id>)": keep the id, drop it from the words. */
 const ROW_REF = /\s*\(row ([0-9a-f-]{36})\)/i
@@ -281,9 +289,12 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
   const done = actionData && 'ok' in actionData ? actionData : null
   const failed = actionData && !('ok' in actionData) ? actionData : null
   const failFor = (...intents: Intent[]) => (failed && intents.includes(failed.intent) ? failed : undefined)
+  useResultToast(actionData, actionData && toastOf(actionData))
+  // Arriving from "New college" (?saved=created): once per visit.
+  useResultToast(saved, saved && SAVED[saved] ? success(SAVED[saved]) : null)
 
   // After Mark ready / Move back to draft / Archive, bring the top of the page content into view so
-  // the result message and the new status badge show. The content, not the window: on phones the
+  // the new status badge shows (the result itself is a toast). The content, not the window: on phones the
   // admin menu sits above it. Waits for the college to reload so the badge is already up to date;
   // once per result.
   const idle = useNavigation().state === 'idle'
@@ -301,8 +312,6 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
         <Link to="/admin/colleges">← Colleges</Link>
       </p>
       <h1 style={{ marginTop: 0 }}>{college.name}</h1>
-      {saved && SAVED[saved] && !actionData && <Flash>{SAVED[saved]}</Flash>}
-      {done && !IN_SECTION_INTENTS.includes(done.intent) && <Flash>{done.message}</Flash>}
 
       <Facts
         rows={[
@@ -329,7 +338,6 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
         college={college}
         sources={sources}
         result={failFor('fees')?.fees}
-        message={done?.intent === 'fees' ? done.message : undefined}
       />
 
       {ranks && (
@@ -360,7 +368,6 @@ function StatusActions({ college, failure }: { college: College; failure?: Faile
   const { status } = college
   return (
     <Form method="post">
-      <FormError message={failure?.formError} />
       {failure?.reasons && failure.reasons.length > 0 && (
         <ul className="err-msg" style={{ margin: '0 0 16px', paddingLeft: 20 }}>
           {failure.reasons.map((r) => (
@@ -422,7 +429,6 @@ function DetailsForm(props: { college: College; places: Opt[]; failure?: Failed 
   return (
     <Form method="post" className="adm-form" ref={formRef}>
       <input type="hidden" name="intent" value="save" />
-      {failure?.intent === 'save' && <FormError message={failure.formError} />}
       <p className="hint">
         Fields marked <strong>*</strong> are required. Only what you change is saved.
       </p>

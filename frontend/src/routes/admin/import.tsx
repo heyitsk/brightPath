@@ -17,7 +17,7 @@ import {
 } from '../../components/admin/imports/data'
 import type { Batch, Committed, Detail, Preview, PreviewItem, SkippedRow } from '../../components/admin/imports/types'
 import { Facts, Messages } from '../../components/admin/neet/common'
-import { Flash } from '../../components/admin/staff/common'
+import { failure as errorToast, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatNumber } from '../../components/shared/format'
 import type { Route } from './+types/import'
 import type { clientLoader as layoutLoader } from './layout'
@@ -112,6 +112,14 @@ export default function ImportPage({ loaderData, actionData }: Route.ComponentPr
   ]
   if (batch.committedAt) facts.push(['Saved', when(batch.committedAt)])
   if (preview) facts.push(['Sheet', `${preview.sheet}, ${formatNumber(n(preview.totalRows))} rows`])
+  // Every outcome is a toast; a blocked save also lists its rows in the preview below.
+  useResultToast(
+    actionData,
+    actionData &&
+      (actionData.kind === 'saved'
+        ? success(`Saved. ${resultLine(batch.kind, actionData.result)}`)
+        : errorToast(actionData.kind === 'conflict' ? `Not saved. ${actionData.message}` : actionData.message)),
+  )
 
   return (
     <>
@@ -119,18 +127,6 @@ export default function ImportPage({ loaderData, actionData }: Route.ComponentPr
         <Link to="/admin/imports">← Bulk upload</Link>
       </p>
       <h1 style={{ marginTop: 0, overflowWrap: 'anywhere' }}>{batch.filename}</h1>
-      {actionData?.kind === 'saved' && <Flash>Saved. {resultLine(batch.kind, actionData.result)}</Flash>}
-      {actionData?.kind === 'conflict' && (
-        <div className="callout" role="alert">
-          <h3>Not saved</h3>
-          <p>{actionData.message}</p>
-        </div>
-      )}
-      {actionData?.kind === 'error' && (
-        <p className="err-msg" role="alert" style={{ margin: '16px 0' }}>
-          {actionData.message}
-        </p>
-      )}
       <Facts rows={facts} />
       {preview ? (
         <Waiting data={loaderData} preview={preview} outcome={actionData} />
@@ -290,17 +286,12 @@ function Actions({ id, preview, outcome }: { id: string; preview: Preview; outco
 
   return (
     <section className="adm-card" style={{ maxWidth: 'none', margin: '16px 0' }}>
-      {blocked && (
-        <div role="alert" style={{ marginBottom: 16 }}>
-          <p className="err-msg">{outcome.message}</p>
-          {outcome.rows.length > 0 && (
-            <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
-              {outcome.rows.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+      {blocked && outcome.rows.length > 0 && (
+        <ul style={{ margin: '0 0 16px', paddingLeft: 20 }}>
+          {outcome.rows.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
       )}
       {nothing && (
         <p className="hint" style={{ marginTop: 0 }}>

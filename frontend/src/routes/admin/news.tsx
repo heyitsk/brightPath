@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Form, Link, useFetcher, useLocation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
-import { FormError } from '../../components/admin/AdminFormError'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import type { Opt } from '../../components/admin/crud/types'
@@ -23,7 +22,8 @@ import {
   STATUSES,
 } from '../../components/admin/news/data'
 import type { BulkAction, BulkResult, NewsList, NewsListItem, NewsStatus } from '../../components/admin/news/types'
-import { Flash, PageHead } from '../../components/admin/staff/common'
+import { PageHead } from '../../components/admin/staff/common'
+import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatNumber } from '../../components/shared/format'
 import type { Route } from './+types/news'
 
@@ -209,6 +209,7 @@ function Results(props: { first: NewsListItem[]; firstCursor: string | null; que
   const [seenResult, setSeenResult] = useState<typeof bulk.data>(undefined)
 
   const result = bulk.state === 'idle' ? bulk.data : undefined
+  useResultToast(result, result && (result.ok ? success(bulkMessage(result)) : errorToast(failureMessage(result.failure))))
   if (result !== seenResult) {
     setSeenResult(result)
     if (result?.ok) {
@@ -259,22 +260,15 @@ function Results(props: { first: NewsListItem[]; firstCursor: string | null; que
 
   return (
     <>
-      {result?.ok && (
-        <Flash>{bulkMessage(result)}</Flash>
-      )}
+      {/* The result is a toast; notices that were skipped are listed here, with the reason. */}
       {result?.ok && result.result.skipped.length > 0 && (
-        <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+        <ul style={{ margin: '16px 0 0', paddingLeft: 20 }}>
           {result.result.skipped.map((s) => (
             <li key={s.id}>
               {titleOf(s.id)}: {s.reason}
             </li>
           ))}
         </ul>
-      )}
-      {result && !result.ok && (
-        <div style={{ marginTop: 16 }}>
-          <FormError message={result.failure.formError} />
-        </div>
       )}
 
       {(canReject || canRestore) && (
