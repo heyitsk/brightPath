@@ -21,7 +21,14 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
     label: 'Fees',
     hint: 'One row per college per course year. A fee row replaces the stored fee for that year.',
   },
+  {
+    value: 'CLOSING_RANKS',
+    label: 'Closing ranks',
+    hint: 'Indian colleges only. One row per college, year, counselling body, quota, category, PwD and round. A row replaces the stored rank for the same combination.',
+  },
 ]
+
+export const isKind = (v: unknown): v is UploadKind => KINDS.some((k) => k.value === v)
 
 export const KIND_LABEL: Record<Batch['kind'], string> = {
   COLLEGES: 'Colleges',
@@ -45,13 +52,17 @@ export const ACTION_LABEL: Record<Action, string> = {
   ERROR: 'Error',
 }
 
-/** What saving wrote, by the keys the API uses. */
-export const RESULT_LABEL: Record<string, string> = {
+/** What saving wrote, by the keys the API uses. `colleges` means something different per kind. */
+const RESULT_LABEL: Record<string, string> = {
   created: 'New',
   updated: 'Updated',
   colleges: 'Colleges re-priced',
   sourcesCreated: 'Sources added',
 }
+const RESULT_LABEL_BY_KIND: Partial<Record<Batch['kind'], Record<string, string>>> = {
+  CLOSING_RANKS: { colleges: 'Colleges with changed ranks' },
+}
+export const resultLabel = (kind: Batch['kind'], key: string) => RESULT_LABEL_BY_KIND[kind]?.[key] ?? RESULT_LABEL[key] ?? key
 
 export type Show = 'all' | 'errors' | 'warnings' | 'changes'
 export const SHOWS: { key: Show; label: string; action?: Action }[] = [
@@ -94,7 +105,7 @@ export async function downloadTemplate(kind: UploadKind): Promise<ApiFailure | n
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${kind.toLowerCase()}-template.csv`
+  a.download = `${kind.toLowerCase().replace(/_/g, '-')}-template.csv`
   document.body.append(a)
   a.click()
   a.remove()

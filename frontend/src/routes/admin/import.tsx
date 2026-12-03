@@ -9,13 +9,13 @@ import {
   n,
   PAGE,
   parseShow,
-  RESULT_LABEL,
+  resultLabel,
   SHOWS,
   type Show,
   when,
   whoLabel,
 } from '../../components/admin/imports/data'
-import type { Committed, Detail, Preview, PreviewItem, SkippedRow } from '../../components/admin/imports/types'
+import type { Batch, Committed, Detail, Preview, PreviewItem, SkippedRow } from '../../components/admin/imports/types'
 import { Facts, Messages } from '../../components/admin/neet/common'
 import { Flash } from '../../components/admin/staff/common'
 import { formatNumber } from '../../components/shared/format'
@@ -119,7 +119,7 @@ export default function ImportPage({ loaderData, actionData }: Route.ComponentPr
         <Link to="/admin/imports">← Bulk upload</Link>
       </p>
       <h1 style={{ marginTop: 0, overflowWrap: 'anywhere' }}>{batch.filename}</h1>
-      {actionData?.kind === 'saved' && <Flash>Saved. {resultLine(actionData.result)}</Flash>}
+      {actionData?.kind === 'saved' && <Flash>Saved. {resultLine(batch.kind, actionData.result)}</Flash>}
       {actionData?.kind === 'conflict' && (
         <div className="callout" role="alert">
           <h3>Not saved</h3>
@@ -143,10 +143,10 @@ export default function ImportPage({ loaderData, actionData }: Route.ComponentPr
   )
 }
 
-function resultLine(result: Record<string, string | number> | null): string {
+function resultLine(kind: Batch['kind'], result: Record<string, string | number> | null): string {
   if (!result) return ''
   return Object.entries(result)
-    .map(([k, v]) => `${RESULT_LABEL[k] ?? k}: ${formatNumber(n(v))}`)
+    .map(([k, v]) => `${resultLabel(kind, k)}: ${formatNumber(n(v))}`)
     .join(' · ')
 }
 
@@ -160,7 +160,7 @@ function Saved({ data }: { data: Data }) {
       {result.length > 0 && (
         <>
           <h2>What was saved</h2>
-          <Facts rows={result.map(([k, v]) => [RESULT_LABEL[k] ?? k, formatNumber(n(v))])} />
+          <Facts rows={result.map(([k, v]) => [resultLabel(batch.kind, k), formatNumber(n(v))])} />
         </>
       )}
       {errors.length > 0 && <SkippedRows rows={errors} />}
@@ -318,7 +318,7 @@ function Actions({ id, preview, outcome }: { id: string; preview: Preview; outco
             <button className="btn btn-primary" type="submit" name="intent" value="discard" disabled={busy}>
               {sending === 'discard' ? 'Discarding…' : 'Yes, discard it'}
             </button>
-            <button className="btn btn-light" type="button" onClick={() => setConfirmFor(null)} disabled={busy}>
+            <button className="btn btn-secondary" type="button" onClick={() => setConfirmFor(null)} disabled={busy}>
               Cancel
             </button>
           </div>

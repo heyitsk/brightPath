@@ -78,7 +78,7 @@ export default function EditStaff({ loaderData, actionData }: Route.ComponentPro
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : 'Save changes'}
           </button>
-          <Link className="btn btn-light" to="/admin/users">
+          <Link className="btn btn-secondary" to="/admin/users">
             Cancel
           </Link>
         </div>

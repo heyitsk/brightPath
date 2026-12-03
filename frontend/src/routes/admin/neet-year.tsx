@@ -85,7 +85,7 @@ export default function NeetYear({ loaderData, actionData }: Route.ComponentProp
             {busy ? 'Saving…' : 'Save changes'}
           </button>
           {y.status === 'DRAFT' && (
-            <Link className="btn btn-light" to={`/admin/neet/${y.year}/delete`}>
+            <Link className="btn btn-secondary" to={`/admin/neet/${y.year}/delete`}>
               Delete year
             </Link>
           )}

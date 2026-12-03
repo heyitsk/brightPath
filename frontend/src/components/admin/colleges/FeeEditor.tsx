@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Form, useNavigation } from 'react-router'
 import { FormError } from '../AdminFormError'
 import type { Opt } from '../crud/types'
+import { Flash } from '../staff/common'
 import { today } from '../crud/util'
 import { feeYears, inr, num } from './data'
 import {
@@ -50,8 +51,8 @@ function nextYear(rows: Row[]): string {
  * The fee table, edited in the browser and saved with one button. Unchanged rows show the API's
  * rupee figure; a changed or new row has none until it is saved (the browser never works it out).
  */
-export function FeeEditor(props: { college: College; sources: Opt[]; result?: FeeResult }) {
-  const { college, sources, result } = props
+export function FeeEditor(props: { college: College; sources: Opt[]; result?: FeeResult; message?: string }) {
+  const { college, sources, result, message } = props
   const busy = useNavigation().state !== 'idle'
   const [rows, setRows] = useState<Row[]>(() => startRows(college, result))
   // Start again from the server when its fees change (a save got through) or a new save result
@@ -83,11 +84,13 @@ export function FeeEditor(props: { college: College; sources: Opt[]; result?: Fe
   const pending = rows.filter((r) => isChanged(r, r.saved ? serverFee(college.fees, r.year) : undefined)).length
 
   return (
-    <Form method="post" className="adm-form adm-wide">
+    // preventScrollReset: after saving, the page stays at the fee table, where the result shows.
+    <Form method="post" className="adm-form adm-wide" preventScrollReset>
       <input type="hidden" name="intent" value="fees" />
       <input type="hidden" name="feeCount" value={rows.length} />
       <FormError message={result?.formError} />
       {result && result.refusals.length > 0 && <Refusals refusals={result.refusals} />}
+      {message && <Flash>{message}</Flash>}
       {live && (
         <p className="hint">
           This college is live. A change that would leave it incomplete is refused. To make such a change, use “Move back to draft”

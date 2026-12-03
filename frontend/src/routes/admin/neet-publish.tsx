@@ -80,7 +80,7 @@ export default function NeetPublish({ loaderData, actionData }: Route.ComponentP
               <button className="btn btn-primary" type="submit" disabled={busy}>
                 {busy ? 'Working…' : `Yes, ${verb.toLowerCase()}`}
               </button>
-              <Link className="btn btn-light" to={`/admin/neet/${y.year}/publish`}>
+              <Link className="btn btn-secondary" to={`/admin/neet/${y.year}/publish`}>
                 Cancel
               </Link>
             </div>

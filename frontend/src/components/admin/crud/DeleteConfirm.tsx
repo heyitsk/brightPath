@@ -19,7 +19,7 @@ export function DeleteConfirm(props: { cfg: ResourceConfig; row: Row; failure?: 
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Deleting…' : `Delete ${cfg.singular}`}
           </button>
-          <Link className="btn btn-light" to={`/admin/${cfg.key}/${row.id}`}>
+          <Link className="btn btn-secondary" to={`/admin/${cfg.key}/${row.id}`}>
             Cancel
           </Link>
         </div>

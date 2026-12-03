@@ -57,7 +57,7 @@ export default function UserStatus({ loaderData, actionData }: Route.ComponentPr
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : verb}
           </button>
-          <Link className="btn btn-light" to={`/admin/users/${user.id}`}>
+          <Link className="btn btn-secondary" to={`/admin/users/${user.id}`}>
             Cancel
           </Link>
         </div>

@@ -56,7 +56,7 @@ export default function NeetNew({ loaderData, actionData }: Route.ComponentProps
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : 'Create year'}
           </button>
-          <Link className="btn btn-light" to="/admin/neet">
+          <Link className="btn btn-secondary" to="/admin/neet">
             Cancel
           </Link>
         </div>

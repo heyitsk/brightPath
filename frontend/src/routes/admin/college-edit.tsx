@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Form, Link, useNavigation } from 'react-router'
+import { Form, Link, useNavigation, useRouteLoaderData } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import { FormError } from '../../components/admin/AdminFormError'
@@ -29,16 +29,28 @@ import {
   type FailedFee,
   type FeeRefusal,
 } from '../../components/admin/colleges/fee-body'
+import { ClosingRankEditor } from '../../components/admin/colleges/ClosingRankEditor'
+import {
+  checkDraft,
+  createBody,
+  loadBodyOptions,
+  loadClosingRanks,
+  patchBody,
+  rankFieldErrors,
+  readRankForm,
+} from '../../components/admin/colleges/closing-ranks'
 import { buildCollegeBody, readFaqs } from '../../components/admin/colleges/form-body'
 import type { College, Purpose } from '../../components/admin/colleges/types'
 import { FieldInput } from '../../components/admin/crud/fields'
 import { initialValue } from '../../components/admin/crud/form-data'
 import { SectionError } from '../../components/admin/crud/SectionError'
-import type { FieldDef, Opt, Row } from '../../components/admin/crud/types'
+import type { ApiCall, FieldDef, Opt, Row } from '../../components/admin/crud/types'
 import { showDate } from '../../components/admin/crud/util'
 import { Facts } from '../../components/admin/neet/common'
+import { canWrite } from '../../components/admin/sections'
 import { Flash } from '../../components/admin/staff/common'
 import type { Route } from './+types/college-edit'
+import type { clientLoader as layoutLoader } from './layout'
 
 export { SectionError as ErrorBoundary }
 export const handle = { admin: true }
@@ -49,16 +61,23 @@ export const meta: Route.MetaFunction = () => [
 
 export async function clientLoader({ params, request }: Route.ClientLoaderArgs) {
   const college = await loadCollege(params.id)
-  const [places, sources] = await Promise.all([
-    college.kind === 'INDIA' ? loadStateOptions() : loadCountryOptions(),
+  const india = college.kind === 'INDIA'
+  // Closing ranks are for Indian colleges only (the API refuses a foreign one).
+  const [places, sources, ranks, bodies] = await Promise.all([
+    india ? loadStateOptions() : loadCountryOptions(),
     loadSourceOptions(),
+    india ? loadClosingRanks(college.id) : null,
+    india ? loadBodyOptions() : [],
   ])
-  return { college, places, sources, saved: new URL(request.url).searchParams.get('saved') }
+  return { college, places, sources, ranks, bodies, saved: new URL(request.url).searchParams.get('saved') }
 }
 
-type Intent = 'save' | 'ready' | 'draft' | 'archive' | 'source-add' | 'source-update' | 'source-remove' | 'faqs' | 'fees'
-type Done = { ok: true; intent: Intent; message: string }
-type Failed = ApiFailure & { intent: Intent; reasons?: string[]; fees?: FeeResult }
+type RankIntent = 'rank-add' | 'rank-update' | 'rank-delete'
+type Intent = 'save' | 'ready' | 'draft' | 'archive' | 'source-add' | 'source-update' | 'source-remove' | 'faqs' | 'fees' | RankIntent
+/** `warnings` and `rankId`: closing ranks only (what to look at again, and which row it was). */
+type Done = { ok: true; intent: Intent; message: string; warnings?: string[]; rankId?: string }
+/** `duplicateId`: the existing closing-rank row a 409 points at (the editor highlights it). */
+type Failed = ApiFailure & { intent: Intent; reasons?: string[]; fees?: FeeResult; rankId?: string; duplicateId?: string }
 
 const DONE: Record<Intent, string> = {
   save: 'Changes saved.',
@@ -70,10 +89,24 @@ const DONE: Record<Intent, string> = {
   'source-remove': 'Source unlinked.',
   faqs: 'FAQs saved.',
   fees: 'Fees saved.',
+  'rank-add': 'Closing rank added.',
+  'rank-update': 'Closing rank saved.',
+  'rank-delete': 'Closing rank deleted.',
 }
 
 const INTENTS = Object.keys(DONE) as Intent[]
 const STATUS_INTENTS: Intent[] = ['ready', 'draft', 'archive']
+const RANK_INTENTS: Intent[] = ['rank-add', 'rank-update', 'rank-delete']
+const isRankIntent = (i: Intent): i is RankIntent => RANK_INTENTS.includes(i)
+/** Sections that show their own result next to the table, so the page can stay where it is. */
+const IN_SECTION_INTENTS: Intent[] = ['fees', ...RANK_INTENTS]
+
+/** The API's duplicate message names the existing row as "(row <id>)": keep the id, drop it from the words. */
+const ROW_REF = /\s*\(row ([0-9a-f-]{36})\)/i
+function splitDuplicate(message: string): { message: string; duplicateId?: string } {
+  const match = ROW_REF.exec(message)
+  return match ? { message: message.replace(ROW_REF, ''), duplicateId: match[1] } : { message }
+}
 
 /** Every button on the page names its intent, so a stale page never does the wrong thing. */
 export async function clientAction({ params, request }: Route.ClientActionArgs): Promise<Done | Failed> {
@@ -86,6 +119,7 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
   const linkPath = { id, linkId: String(form.get('linkId') ?? '') }
 
   if (intent === 'fees') return saveFees(id, form)
+  if (isRankIntent(intent)) return saveRank(id, intent, form)
 
   let call
   switch (intent) {
@@ -200,10 +234,50 @@ async function saveFees(id: string | undefined, form: FormData): Promise<Done | 
   return fail(formError, { failed, refusals })
 }
 
+/**
+ * One closing-rank action. Add and edit are checked in the browser first; edit compares with a fresh
+ * copy of the rows (not the page) and sends only what changed. 409 (a duplicate) shows the API's words.
+ */
+async function saveRank(collegeId: string | undefined, intent: RankIntent, form: FormData): Promise<Done | Failed> {
+  if (!collegeId) throw new Response('Not found.', { status: 404 })
+  const rankId = String(form.get('rankId') ?? '') || undefined
+  const fail = (formError: string, fieldErrors: Record<string, string> = {}, status = 0): Failed => ({ intent, rankId, status, formError, fieldErrors })
+
+  let call: ApiCall
+  if (intent === 'rank-delete') {
+    if (!rankId) return fail('Unknown row.')
+    call = adminApi.DELETE('/admin/closing-ranks/{id}', { params: { path: { id: rankId } } })
+  } else {
+    const draft = readRankForm(form)
+    const errors = checkDraft(draft)
+    if (Object.keys(errors).length > 0) return fail('Please fix the highlighted fields. Nothing was saved.', errors)
+    if (intent === 'rank-add') {
+      call = adminApi.POST('/admin/colleges/{id}/closing-ranks', { params: { path: { id: collegeId } }, body: createBody(draft) })
+    } else {
+      const row = rankId ? (await loadClosingRanks(collegeId)).items.find((r) => r.id === rankId) : undefined
+      if (!row) return fail('This row was deleted by someone else. It is no longer in the table.')
+      const body = patchBody(draft, row)
+      if (Object.keys(body).length === 0) return fail('Nothing was changed.')
+      call = adminApi.PATCH('/admin/closing-ranks/{id}', { params: { path: { id: row.id } }, body })
+    }
+  }
+
+  const result = await safeCall(call)
+  // Deleting a row someone else already deleted: the goal is met.
+  if (result.response.ok || (intent === 'rank-delete' && result.response.status === 404)) {
+    const data = (result as { data?: { closingRank?: { id: string }; warnings?: string[] } }).data
+    return { ok: true, intent, message: DONE[intent], warnings: data?.warnings, rankId: data?.closingRank?.id ?? rankId }
+  }
+  const failure = handleApiError(result)
+  const { message, duplicateId } = failure.status === 409 ? splitDuplicate(failure.formError) : { message: failure.formError }
+  return { ...failure, formError: message, intent, rankId, duplicateId, fieldErrors: rankFieldErrors(failure.fieldErrors) }
+}
+
 const SAVED: Record<string, string> = { created: 'College created as a draft. Fill in the details below.' }
 
 export default function CollegeEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { college, places, sources, saved } = loaderData
+  const { college, places, sources, ranks, bodies, saved } = loaderData
+  const role = useRouteLoaderData<typeof layoutLoader>('routes/admin/layout')?.user.role
   const done = actionData && 'ok' in actionData ? actionData : null
   const failed = actionData && !('ok' in actionData) ? actionData : null
   const failFor = (...intents: Intent[]) => (failed && intents.includes(failed.intent) ? failed : undefined)
@@ -228,7 +302,7 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
       </p>
       <h1 style={{ marginTop: 0 }}>{college.name}</h1>
       {saved && SAVED[saved] && !actionData && <Flash>{SAVED[saved]}</Flash>}
-      {done && <Flash>{done.message}</Flash>}
+      {done && !IN_SECTION_INTENTS.includes(done.intent) && <Flash>{done.message}</Flash>}
 
       <Facts
         rows={[
@@ -251,7 +325,26 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
       <DetailsForm college={college} places={places} failure={failFor('save', 'ready')} />
 
       <h2>Fees, year by year</h2>
-      <FeeEditor college={college} sources={sources} result={failFor('fees')?.fees} />
+      <FeeEditor
+        college={college}
+        sources={sources}
+        result={failFor('fees')?.fees}
+        message={done?.intent === 'fees' ? done.message : undefined}
+      />
+
+      {ranks && (
+        <>
+          <h2 style={{ marginTop: 32 }}>Closing ranks</h2>
+          <ClosingRankEditor
+            ranks={ranks}
+            bodies={bodies}
+            sources={sources}
+            done={done && isRankIntent(done.intent) ? { ...done, intent: done.intent } : undefined}
+            failure={failed && isRankIntent(failed.intent) ? { ...failed, intent: failed.intent } : undefined}
+            readOnly={!role || !canWrite(role, '/admin/colleges')}
+          />
+        </>
+      )}
 
       <h2>Sources</h2>
       <SourcesPanel college={college} sources={sources} failure={failFor('source-add', 'source-update', 'source-remove')} />

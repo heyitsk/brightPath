@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { FieldDef, Opt } from './types'
 import { showDate, today } from './util'
 
-function Label({ f }: { f: FieldDef }) {
+function Label({ f, id }: { f: FieldDef; id: string }) {
   return (
-    <label htmlFor={f.name}>
+    <label htmlFor={id}>
       {f.label}
       {f.required && (
         <abbr title="required" style={{ textDecoration: 'none' }}>
@@ -15,13 +15,13 @@ function Label({ f }: { f: FieldDef }) {
   )
 }
 
-function Notes({ f, error, extra }: { f: FieldDef; error?: string; extra?: string }) {
+function Notes({ id, f, error, extra }: { id: string; f: FieldDef; error?: string; extra?: string }) {
   const hint = [f.hint, extra].filter(Boolean).join(' ')
   return (
     <>
       {hint && <p className="hint">{hint}</p>}
       {error && (
-        <p className="err-msg" id={`${f.name}-err`}>
+        <p className="err-msg" id={`${id}-err`}>
           {error}
         </p>
       )}
@@ -36,12 +36,15 @@ export function FieldInput(props: {
   error?: string
   options?: Opt[]
   locked?: boolean
+  /** DOM id when one page shows the same field twice (default: the field name). */
+  id?: string
 }) {
   const { f, value, error, options, locked } = props
+  const id = props.id ?? f.name
   const common = {
-    id: f.name,
+    id,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? `${f.name}-err` : undefined,
+    'aria-describedby': error ? `${id}-err` : undefined,
   }
   const cls = error ? 'field err' : 'field'
 
@@ -50,8 +53,8 @@ export function FieldInput(props: {
       f.kind === 'select' ? (options?.find((o) => o.value === value)?.label ?? String(value)) : String(value)
     return (
       <div className="field">
-        <label htmlFor={f.name}>{f.label}</label>
-        <input className="input" id={f.name} value={shown} readOnly />
+        <label htmlFor={id}>{f.label}</label>
+        <input className="input" id={id} value={shown} readOnly />
         <p className="hint">Fixed after creation.</p>
       </div>
     )
@@ -59,18 +62,18 @@ export function FieldInput(props: {
   if (f.kind === 'checkbox') {
     return (
       <div className={cls}>
-        <label className="check" htmlFor={f.name}>
+        <label className="check" htmlFor={id}>
           <input type="checkbox" name={f.name} defaultChecked={value === true} {...common} />
           <span>{f.label}</span>
         </label>
-        <Notes f={f} error={error} />
+        <Notes id={id} f={f} error={error} />
       </div>
     )
   }
   if (f.kind === 'select') {
     return (
       <div className={cls}>
-        <Label f={f} />
+        <Label f={f} id={id} />
         <select className="select" name={f.name} defaultValue={String(value)} required={f.required} {...common}>
           {(!f.required || value === '') && <option value="">{f.emptyLabel ?? (f.required ? 'Choose…' : 'None')}</option>}
           {(options ?? []).map((o) => (
@@ -80,14 +83,14 @@ export function FieldInput(props: {
             </option>
           ))}
         </select>
-        <Notes f={f} error={error} />
+        <Notes id={id} f={f} error={error} />
       </div>
     )
   }
   if (f.kind === 'textarea') {
     return (
       <div className={cls}>
-        <Label f={f} />
+        <Label f={f} id={id} />
         <textarea
           className="input"
           name={f.name}
@@ -97,14 +100,14 @@ export function FieldInput(props: {
           maxLength={f.maxLength}
           {...common}
         />
-        <Notes f={f} error={error} />
+        <Notes id={id} f={f} error={error} />
       </div>
     )
   }
-  if (f.kind === 'date') return <DateField f={f} value={String(value)} error={error} />
+  if (f.kind === 'date') return <DateField id={id} f={f} value={String(value)} error={error} />
   return (
     <div className={cls}>
-      <Label f={f} />
+      <Label f={f} id={id} />
       <input
         className="input"
         name={f.name}
@@ -117,13 +120,13 @@ export function FieldInput(props: {
         max={f.max}
         {...common}
       />
-      <Notes f={f} error={error} />
+      <Notes id={id} f={f} error={error} />
     </div>
   )
 }
 
 /** Date input; the chosen date is also spelled out as "12 Oct 2026" under it. */
-function DateField({ f, value, error }: { f: FieldDef; value: string; error?: string }) {
+function DateField({ id, f, value, error }: { id: string; f: FieldDef; value: string; error?: string }) {
   const [picked, setPicked] = useState(value)
   // Follow a new saved value (the form is not remounted after a save).
   const [seen, setSeen] = useState(value)
@@ -133,10 +136,10 @@ function DateField({ f, value, error }: { f: FieldDef; value: string; error?: st
   }
   return (
     <div className={error ? 'field err' : 'field'}>
-      <Label f={f} />
+      <Label f={f} id={id} />
       <input
         className="input"
-        id={f.name}
+        id={id}
         name={f.name}
         type="date"
         value={picked}
@@ -144,9 +147,9 @@ function DateField({ f, value, error }: { f: FieldDef; value: string; error?: st
         required={f.required}
         max={f.noFuture ? today() : undefined}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${f.name}-err` : undefined}
+        aria-describedby={error ? `${id}-err` : undefined}
       />
-      <Notes f={f} error={error} extra={picked ? `${showDate(picked)}.` : undefined} />
+      <Notes id={id} f={f} error={error} extra={picked ? `${showDate(picked)}.` : undefined} />
     </div>
   )
 }

@@ -43,7 +43,7 @@ export function ResourceForm(props: {
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Saving…' : row ? 'Save changes' : `Create ${cfg.singular}`}
           </button>
-          <Link className="btn btn-light" to={base}>
+          <Link className="btn btn-secondary" to={base}>
             Cancel
           </Link>
           {row && cfg.api.remove && (

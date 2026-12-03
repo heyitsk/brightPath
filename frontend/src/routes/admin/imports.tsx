@@ -14,8 +14,8 @@ import { FormError } from '../../components/admin/AdminFormError'
 import { loadOrThrow } from '../../components/admin/crud/runtime'
 import { SectionError } from '../../components/admin/crud/SectionError'
 import { ImportStatusBadge } from '../../components/admin/imports/components'
-import { countsLine, downloadTemplate, KIND_LABEL, KINDS, when, whoLabel } from '../../components/admin/imports/data'
-import type { Batch, BatchList, Detail, UploadKind } from '../../components/admin/imports/types'
+import { countsLine, downloadTemplate, isKind, KIND_LABEL, KINDS, when, whoLabel } from '../../components/admin/imports/data'
+import type { Batch, BatchList, Detail } from '../../components/admin/imports/types'
 import { Flash, PageHead } from '../../components/admin/staff/common'
 import type { Route } from './+types/imports'
 import type { clientLoader as layoutLoader } from './layout'
@@ -28,7 +28,6 @@ export const meta: Route.MetaFunction = () => [
 ]
 
 const LIST_PAGE = 50
-const isKind = (v: unknown): v is UploadKind => v === 'COLLEGES' || v === 'FEES'
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const sp = new URL(request.url).searchParams
@@ -90,7 +89,7 @@ export default function Imports({ loaderData, actionData }: Route.ComponentProps
     <>
       <PageHead title="Bulk upload" />
       <p className="hint" style={{ marginTop: 8 }}>
-        Add or update many colleges or fees from one Excel (.xlsx) or CSV file. Uploading only shows a preview: nothing
+        Add or update many colleges, fees or closing ranks from one Excel (.xlsx) or CSV file. Uploading only shows a preview: nothing
         changes on the site until you press Save on the next page. Up to 1 MB and 5,000 rows.
       </p>
       {discarded && <Flash>The upload was discarded. Nothing was changed.</Flash>}

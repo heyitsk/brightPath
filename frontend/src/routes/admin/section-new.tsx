@@ -1,3 +1,4 @@
+import { RequireSection } from '../../components/admin/crud/RequireSection'
 import { ResourceForm } from '../../components/admin/crud/ResourceForm'
 import { buildBody } from '../../components/admin/crud/form-data'
 import { finish, getResource, loadLookups } from '../../components/admin/crud/runtime'
@@ -21,5 +22,10 @@ export async function clientAction({ params, request }: Route.ClientActionArgs) 
 }
 
 export default function SectionNew({ params, loaderData, actionData }: Route.ComponentProps) {
-  return <ResourceForm cfg={getResource(params.section)} lookups={loaderData.lookups} failure={actionData} />
+  const cfg = getResource(params.section)
+  return (
+    <RequireSection href={`/admin/${cfg.key}`} write>
+      <ResourceForm cfg={cfg} lookups={loaderData.lookups} failure={actionData} />
+    </RequireSection>
+  )
 }

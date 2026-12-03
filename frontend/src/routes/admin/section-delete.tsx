@@ -1,3 +1,4 @@
+import { RequireSection } from '../../components/admin/crud/RequireSection'
 import { DeleteConfirm } from '../../components/admin/crud/DeleteConfirm'
 import { finish, getResource, loadRecord } from '../../components/admin/crud/runtime'
 import type { Route } from './+types/section-delete'
@@ -29,5 +30,10 @@ export async function clientAction({ params }: Route.ClientActionArgs) {
 }
 
 export default function SectionDelete({ params, loaderData, actionData }: Route.ComponentProps) {
-  return <DeleteConfirm cfg={getResource(params.section)} row={loaderData.row} failure={actionData} />
+  const cfg = getResource(params.section)
+  return (
+    <RequireSection href={`/admin/${cfg.key}`} write>
+      <DeleteConfirm cfg={cfg} row={loaderData.row} failure={actionData} />
+    </RequireSection>
+  )
 }

@@ -66,7 +66,7 @@ export default function NewStaff({ actionData }: Route.ComponentProps) {
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? 'Creating…' : 'Create staff member'}
           </button>
-          <Link className="btn btn-light" to="/admin/users">
+          <Link className="btn btn-secondary" to="/admin/users">
             Cancel
           </Link>
         </div>
