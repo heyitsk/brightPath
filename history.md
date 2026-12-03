@@ -413,6 +413,15 @@ Phase 6 is delivered in 4 steps with 4 PRs (plan approved by the owner 2026-12-0
 - **D-263 — One Resend sender for the whole backend:** `sendViaResend()` in `delivery/resend.ts` is now used by both the enquiry alert and the news alerts (same idempotency handling, same error rules). The 2-second queue helper moved to `src/lib/queue-within.ts`. *Done.*
 - Result: API 0.24.1 (no route change); no migration; 642 tests pass (10 new: alert on BROKEN and on recovery only, no alert for DEGRADED, queue outage never fails the fetch, email content and link, skipped while off, permanent vs temporary errors, summary counts, nothing-to-say day, schedule, HTML escaping). **Phase 6 is complete.**
 
+### Deployment D2 and D3 run on the VPS (2026-12-03)
+- Server: Hostinger KVM, `189.72.190.136`, **Ubuntu 26.04.1 LTS** (not 24.04 as planned; Docker publishes a 26.04 `resolute` repository, so `server-setup.sh` ran unchanged), 2 vCPU, 7.7 GB RAM, 96 GB disk. DNS A records `@`, `www`, `api` → the VPS. Code cloned over https (the repo is public, so no deploy key). `.env` secrets generated on the server with `openssl rand -hex 32`; Resend and Google left empty.
+- First deploy healthy at commit `5f6978f`: valid Let's Encrypt certificates, `www` → 301 to the bare domain, CORS answers only `https://mbbspathfinder.com` (a foreign origin gets no allow-origin header), ports 5432/6379/4000/3000 closed from outside, `publicLaunched=false`.
+- Starting data: seed (36 states, 21 countries, 32 news sources, 9 counselling bodies), first ADMIN, NEET 2024/2025/2026 as drafts (2024 EXACT_TIES, 2026 BAND_INTERPOLATION, 901 rows each), 287 foreign colleges as DRAFT (import `01a23aea-…`).
+- **D-264 — The SSH lock file is `00-brightpath.conf`, not `99-`.** sshd takes the first value it reads and reads `sshd_config.d` in name order; Hostinger's `50-cloud-init.conf` sets `PasswordAuthentication yes`, so the `99-` file left passwords on. Found by checking `sshd -T` after `--lock-ssh`; fixed on the server and in the script, which now also fails loudly if `sshd -T` still shows password or root login. *Done.*
+- **D-265 — Restart the worker after the first seed.** It schedules news sources at start, and on a fresh server it started before the seed (0 scheduled). Added to the runbook. *Done.*
+- Also: Postgres and Redis passwords rotated the same day (ALTER ROLE + new .env + redeploy; no auth errors, data intact) because the first `.env` was printed in a chat.
+- Not done yet: D4 backups (on hold until the owner activates Cloudflare R2; steps in backendPlan.md §8 Phase 8), D5 monitoring, D6 checklist.
+
 ## Discussions and findings
 ### 2026-11-06 — Planning session
 - Read `MBBS-Website-What-We-Build-First.pdf` (4 pages, text) and `MBBS-Previews-v3-Passport.pdf` (18 pages, images only). For the UI PDF I viewed the screens for the menus, rank predictor, college finder, compare, abroad and India college pages, state counselling and enquiry form to extract the data fields. I only skimmed the home, country, guide, about and contact sheets, so their data needs are inferred and should be checked.
