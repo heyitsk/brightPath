@@ -32,6 +32,15 @@ const totalFee = (college: IndiaCollegePage) =>
 const stipend = (p: IndiaCollegePage['india']) =>
   p.stipendInr != null ? `${formatInr(Number(p.stipendInr))} a month` : NOT_RECORDED
 
+const PARAGRAPH_BREAK = /\n\s*\n/
+/** First paragraph of the description, shown in the header (cut to 3 lines). */
+const firstParagraph = (d: string) => d.trim().split(PARAGRAPH_BREAK)[0]
+/**
+ * True when the header shows the whole description: one paragraph short enough to fit 3 lines at
+ * 360 px. The About section is then a duplicate and is left out.
+ */
+const fitsHeader = (d: string) => !PARAGRAPH_BREAK.test(d.trim()) && d.trim().length <= 120
+
 /**
  * Service bond in short (card) and long (section) wording. null means not recorded; only
  * years === 0 means the college has no bond.
@@ -41,7 +50,8 @@ function bondText(bond: IndiaCollegePage['india']['serviceBond']): { short: stri
   const years = Number(bond.years)
   if (years === 0) return { short: 'None', long: 'No service bond' }
   const penalty = bond.penaltyInr != null ? `, or a ${formatInr(Number(bond.penaltyInr))} penalty` : ' (penalty not recorded)'
-  return { short: `${years} years`, long: `${years} years of service after MBBS${penalty}` }
+  const span = `${years} ${years === 1 ? 'year' : 'years'}`
+  return { short: span, long: `${span} of service after MBBS${penalty}` }
 }
 
 export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: ClosingRanksQuery | null }) {
@@ -68,7 +78,7 @@ export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: Clos
           <Fees college={college} />
           <HospitalAndTraining college={college} />
           <SeatRoute college={college} />
-          {college.description && <About text={college.description} />}
+          {college.description && !fitsHeader(college.description) && <About text={college.description} />}
           <FaqList faqs={college.faqs} />
           <SourcesList sources={college.sources} />
         </div>
@@ -125,6 +135,22 @@ function Header({ college }: Props) {
             </span>
           )}
         </div>
+        {college.description && (
+          <p
+            style={{
+              margin: '12px 0 0',
+              maxWidth: '60ch',
+              color: 'var(--ink-2)',
+              display: '-webkit-box',
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {firstParagraph(college.description)}
+          </p>
+        )}
+        {p.hospital.name && <p className="small muted">Teaching hospital: {p.hospital.name}</p>}
       </div>
       <div className="datapage datacard">
         <p className="k">Fees, whole course</p>
@@ -141,18 +167,25 @@ function Header({ college }: Props) {
             <dt>MBBS seats</dt>
             <dd>{seats(p)}</dd>
           </div>
-          <div>
-            <dt>Service bond</dt>
-            <dd>{bond}</dd>
-          </div>
-          <div>
-            <dt>Hospital beds</dt>
-            <dd>{p.hospital.beds != null ? Number(p.hospital.beds) : NOT_RECORDED}</dd>
-          </div>
-          <div>
-            <dt>Stipend (intern)</dt>
-            <dd>{stipend(p)}</dd>
-          </div>
+          {/* Bond, beds and stipend are left out of the card when not recorded; the Hospital and training section lists them. */}
+          {p.serviceBond != null && (
+            <div>
+              <dt>Service bond</dt>
+              <dd>{bond}</dd>
+            </div>
+          )}
+          {p.hospital.beds != null && (
+            <div>
+              <dt>Hospital beds</dt>
+              <dd>{Number(p.hospital.beds)}</dd>
+            </div>
+          )}
+          {p.stipendInr != null && (
+            <div>
+              <dt>Stipend (intern)</dt>
+              <dd>{stipend(p)}</dd>
+            </div>
+          )}
         </dl>
         <div style={{ display: 'grid', gap: 10 }}>
           <a className="btn btn-primary btn-block" href="#talk">
@@ -187,11 +220,14 @@ function Fees({ college }: Props) {
   // Full years are identical; the last line may be a part year, so it is left out of the comparison.
   const sameEveryYear = lines.slice(0, -1).every((l) => l.tuition === first.tuition && l.hostel === first.hostel && l.other === first.other)
   const sum = (key: 'tuition' | 'hostel' | 'other') => lines.reduce((s, l) => s + l[key], 0)
-  const rows = [
-    ['Tuition', 'tuition'],
-    ['Hostel', 'hostel'],
-    ['Other college fees', 'other'],
-  ] as const
+  // Tuition always shows; hostel and other fees only when some year charges them.
+  const rows = (
+    [
+      ['Tuition', 'tuition'],
+      ['Hostel', 'hostel'],
+      ['Other college fees', 'other'],
+    ] as const
+  ).filter(([, key]) => key === 'tuition' || lines.some((l) => l[key] !== 0))
   const years = lines.length
 
   return (
