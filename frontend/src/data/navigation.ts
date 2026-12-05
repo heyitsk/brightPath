@@ -5,11 +5,12 @@
   getNavigation() in navigation.server.ts fills in the college counts and lists from
   GET /colleges/. Components only depend on the Navigation type below.
 
-  Every item carries its real future URL and a `published` flag. Unpublished items are
-  rendered without an href (see components/site/MenuLink.tsx), so the menus never link
-  to a page that does not exist yet.
+  Every item carries its real future URL and a `published` flag. getNavigation() passes the
+  data through publishedOnly() below, so the menus, footer and tab bar never show an item whose
+  page does not exist yet. The items stay here and come back when their `published` flips.
 */
 
+import { PLACE_PAGES_LIVE } from '../features'
 import type { CollegeCard } from './colleges'
 import { SAMPLE_COUNTRY_SLUGS } from './countries'
 import { SAMPLE_STATE_PAGES, SAMPLE_STATE_SLUGS } from './states'
@@ -54,6 +55,8 @@ export type Navigation = {
     countries: ExploreCountry[]
     nextCountries: string[]
     indiaNote: string
+    /** Ready Indian colleges, filled in by getNavigation() from GET /colleges/?kind=INDIA. */
+    indiaColleges: NavItem[]
     states: ExploreState[]
     findColleges: NavItem
   }
@@ -64,17 +67,22 @@ export type Navigation = {
   counsellingCall: NavItem
   whatsappExpert: NavItem
   footer: { title: string; items: NavItem[] }[]
-  tabs: { icon: 'chart' | 'college' | 'book' | 'chat'; label: string; item: NavItem; talk?: boolean }[]
+  tabs: { icon: 'chart' | 'college' | 'book' | 'doc' | 'chat'; label: string; item: NavItem; talk?: boolean }[]
 }
 
-/* Pages that exist in the app today. Everything else stays unpublished. College pages are not
-   listed here: a college from the API always has a page, so its link is built with collegeLink(). */
+/* Pages that are open to the public. Everything else stays unpublished. College pages are not
+   listed here: a college from the API always has a page, so its link is built with collegeLink().
+   Country and state pages count only while PLACE_PAGES_LIVE is on (see features.ts). */
 const LIVE = new Set<string>([
   '/',
   '/neet-rank-predictor',
   '/news',
-  ...SAMPLE_COUNTRY_SLUGS.map((slug) => `/mbbs-abroad/${slug}`),
-  ...SAMPLE_STATE_SLUGS.map((slug) => `/neet-counselling/${slug}`),
+  ...(PLACE_PAGES_LIVE
+    ? [
+        ...SAMPLE_COUNTRY_SLUGS.map((slug) => `/mbbs-abroad/${slug}`),
+        ...SAMPLE_STATE_SLUGS.map((slug) => `/neet-counselling/${slug}`),
+      ]
+    : []),
 ])
 
 /** True when the page at this path exists, so links to it may be followed. */
@@ -191,6 +199,7 @@ export const SAMPLE_NAVIGATION: Navigation = {
     ],
     nextCountries: ['Philippines', 'Nepal', 'Bangladesh'],
     indiaNote: 'Fees and closing ranks',
+    indiaColleges: [],
     // Filled in by getNavigation() from GET /colleges/.
     states: states().map((s) => ({ ...s, count: null })),
     findColleges: { ...collegeFinder, label: 'Find my colleges' },
@@ -416,6 +425,7 @@ export const SAMPLE_NAVIGATION: Navigation = {
     { icon: 'chart', label: 'Rank', item: rankPredictor },
     { icon: 'college', label: 'Colleges', item: collegeFinder },
     { icon: 'book', label: 'Guides', item: guides },
+    { icon: 'doc', label: 'News', item: news },
     { icon: 'chat', label: 'Talk to us', item: contact, talk: true },
   ],
 }
@@ -423,9 +433,65 @@ export const SAMPLE_NAVIGATION: Navigation = {
 /** Navigation before launch: no menus, tabs or footer columns, because the pages they list are not open yet. */
 export const CLOSED_NAVIGATION: Navigation = {
   ...SAMPLE_NAVIGATION,
-  explore: { ...SAMPLE_NAVIGATION.explore, countries: [], nextCountries: [], states: [] },
+  explore: { ...SAMPLE_NAVIGATION.explore, countries: [], nextCountries: [], indiaColleges: [], states: [] },
   dropdowns: [],
   tools: [],
   footer: [],
   tabs: [],
+}
+
+type Explore = Navigation['explore']
+
+/**
+ * "Study abroad" has something to show: a live abroad college, or a published country page.
+ * While PLACE_PAGES_LIVE is off no country page is published, so the whole block (heading,
+ * WDOMS line, "Coming next") is shown only when at least one abroad college is listed.
+ */
+export const hasAbroad = (explore: Explore) =>
+  explore.countries.some((c) => c.published || c.colleges.some((college) => college.published))
+/** "Study in India" has something to show: listed colleges, a state page or the finder. */
+export const hasIndia = (explore: Explore) =>
+  explore.indiaColleges.length > 0 || explore.states.length > 0 || explore.findColleges.published
+/** The "Explore colleges" menu has something to show. */
+export const hasExplore = (explore: Explore) => hasAbroad(explore) || hasIndia(explore)
+
+const published = (items: NavItem[]) => items.filter((i) => i.published)
+
+/**
+ * The menus as visitors see them: every unpublished item is left out, and so is a group that
+ * ends up empty (a country with no listed colleges and no page, a menu column, a whole menu,
+ * a footer column). Single links (about, contact, a menu's primary button, "See all"…) keep
+ * their place in the type; the components render them only when they are published.
+ */
+export function publishedOnly(nav: Navigation): Navigation {
+  const countries = nav.explore.countries
+    .map((c) => ({ ...c, colleges: published(c.colleges), mobileColleges: published(c.mobileColleges) }))
+    .filter((c) => c.published || c.colleges.length > 0)
+  const dropdowns = nav.dropdowns
+    .map((menu) => ({
+      ...menu,
+      columns: menu.columns
+        .map((col) => ({ ...col, items: published(col.items) }))
+        .filter((col) => col.items.length > 0),
+      mobileItems: published(menu.mobileItems),
+    }))
+    .filter((menu) => menu.primary.published || menu.columns.length > 0 || menu.mobileItems.length > 0)
+  return {
+    ...nav,
+    explore: {
+      ...nav.explore,
+      countries,
+      // "Coming next" names countries whose pages are not open, so it waits for PLACE_PAGES_LIVE.
+      nextCountries: PLACE_PAGES_LIVE ? nav.explore.nextCountries : [],
+      indiaColleges: published(nav.explore.indiaColleges),
+      states: nav.explore.states.filter((s) => s.published),
+    },
+    dropdowns,
+    tools: nav.tools.filter((t) => t.item.published),
+    footer: nav.footer
+      .map((col) => ({ ...col, items: published(col.items) }))
+      .filter((col) => col.items.length > 0),
+    // The talk tab stays: TabBar falls back to a call or WhatsApp link while /contact is not published.
+    tabs: nav.tabs.filter((t) => t.item.published || t.talk),
+  }
 }

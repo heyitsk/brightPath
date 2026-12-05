@@ -47,7 +47,7 @@ export function TopBar() {
               <span>{email}</span>
             </a>
           )}
-          <MenuLink className="top-cta" item={navigation.counsellingCall} />
+          {navigation.counsellingCall.published && <MenuLink className="top-cta" item={navigation.counsellingCall} />}
         </div>
       </div>
     </div>

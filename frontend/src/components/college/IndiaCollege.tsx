@@ -1,4 +1,5 @@
 import { isLive } from '../../data/navigation'
+import { COMPARE_LIVE } from '../../features'
 import type { ClosingRanks as Ranks, ClosingRanksQuery, CollegePage, IndiaCollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
@@ -157,10 +158,12 @@ function Header({ college }: Props) {
           <a className="btn btn-primary btn-block" href="#talk">
             Check my chances here
           </a>
-          {/* The compare page is not built yet, so this does not link. */}
-          <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: false }}>
-            <Icon name="scale" /> Add to compare
-          </MenuLink>
+          {/* Shown once the compare page exists (COMPARE_LIVE in features.ts). */}
+          {COMPARE_LIVE && (
+            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: COMPARE_LIVE }}>
+              <Icon name="scale" /> Add to compare
+            </MenuLink>
+          )}
         </div>
         <div style={{ marginTop: 14 }}>
           <Estimate lead="Past ranks don't promise a seat." />
@@ -266,7 +269,13 @@ function SeatRoute({ college }: Props) {
     <>
       <h2>How to get a seat here</h2>
       <p>
-        {p.domicileRule ?? 'Domicile rule not recorded yet.'} <MenuLink item={guide} /> <Icon name="arrow" size={16} />
+        {p.domicileRule ?? 'Domicile rule not recorded yet.'}
+        {guide.published && (
+          <>
+            {' '}
+            <MenuLink item={guide} /> <Icon name="arrow" size={16} />
+          </>
+        )}
       </p>
       <p className="small muted">{checkedOn(checked)}</p>
     </>
