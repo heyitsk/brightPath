@@ -1,7 +1,13 @@
+import { PLACE_PAGES_LIVE } from '../../features'
 import { Icon } from '../Icon'
 import { MenuLink } from './MenuLink'
 import { mailHref, telHref, useDisclaimer, useRootData } from './config'
 import { MissingDisclaimer } from './MissingDisclaimer'
+
+/** India only while the country and state pages are hidden (PLACE_PAGES_LIVE in features.ts). */
+const FOOTER_BLURB = PLACE_PAGES_LIVE
+  ? 'Counselling for MBBS admission in India and abroad. We show where every number comes from and when we last checked it.'
+  : 'Counselling for MBBS admission in India. We show where every number comes from and when we last checked it.'
 
 export function SiteFooter() {
   const { siteConfig, navigation, year } = useRootData()
@@ -22,10 +28,7 @@ export function SiteFooter() {
                 {brand}
               </p>
             )}
-            <p style={{ color: 'var(--cover-muted)' }}>
-              Counselling for MBBS admission in India and abroad. We show where every number comes from and when we
-              last checked it.
-            </p>
+            <p style={{ color: 'var(--cover-muted)' }}>{FOOTER_BLURB}</p>
             <ul>
               {phone && (
                 <li>

@@ -1,5 +1,6 @@
 import { Fragment, type CSSProperties } from 'react'
 import { collegeLink, isLive } from '../../data/navigation'
+import { COMPARE_LIVE } from '../../features'
 import type { AbroadCollegePage, CollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
@@ -89,11 +90,13 @@ export function AbroadCollege({ college }: Props) {
                 No other colleges listed yet.
               </p>
             )}
-            {/* The compare page is not built yet, so this does not link. */}
-            <MenuLink
-              className="btn btn-secondary btn-block"
-              item={{ label: 'Compare with similar colleges', href: '/compare', published: false }}
-            />
+            {/* Shown once the compare page exists (COMPARE_LIVE in features.ts). */}
+            {COMPARE_LIVE && (
+              <MenuLink
+                className="btn btn-secondary btn-block"
+                item={{ label: 'Compare with similar colleges', href: '/compare', published: COMPARE_LIVE }}
+              />
+            )}
           </div>
         </aside>
       </div>
@@ -175,10 +178,12 @@ function Header({ college }: Props) {
           <a className="btn btn-primary btn-block" href="#talk">
             Talk to a counsellor about this college
           </a>
-          {/* The compare page is not built yet, so this does not link. */}
-          <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: false }}>
-            <Icon name="scale" /> Add to compare
-          </MenuLink>
+          {/* Shown once the compare page exists (COMPARE_LIVE in features.ts). */}
+          {COMPARE_LIVE && (
+            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: COMPARE_LIVE }}>
+              <Icon name="scale" /> Add to compare
+            </MenuLink>
+          )}
         </div>
         <div style={{ marginTop: 14 }}>
           <Estimate lead="Fees can change." />

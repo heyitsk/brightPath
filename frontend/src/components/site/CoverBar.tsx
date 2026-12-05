@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router'
-import type { DropMenu as DropMenuData, Navigation } from '../../data/navigation'
+import { hasAbroad, hasExplore, hasIndia, type DropMenu as DropMenuData, type Navigation } from '../../data/navigation'
 import { Icon } from '../Icon'
 import { Brand } from './Brand'
 import { MenuLink } from './MenuLink'
@@ -10,6 +10,8 @@ import { telHref, useRootData } from './config'
 /*
   Sticky navy cover bar: brand, "Explore colleges" mega menu, the four dropdowns,
   About, Contact, and below 1080 px the call button and menu button.
+  The navigation data holds only published items (publishedOnly() in data/navigation.ts);
+  single links and groups that are not published or have nothing in them are left out here.
 
   Menus follow the disclosure pattern: a real <button aria-expanded aria-controls>
   shows or hides its panel. Enter/Space toggles, Escape closes and returns focus to
@@ -114,13 +116,17 @@ export function CoverBar() {
     >
       <div className="wrap">
         <Brand />
-        <ExploreMenu explore={navigation.explore} {...menuProps('explore')} />
+        {hasExplore(navigation.explore) && <ExploreMenu explore={navigation.explore} {...menuProps('explore')} />}
         <nav className="nav" aria-label="Main">
           {navigation.dropdowns.map((menu) => (
             <DropMenu key={menu.id} menu={menu} whatsapp={navigation.whatsappExpert} {...menuProps(menu.id)} />
           ))}
-          <MenuLink item={navigation.about} aria-current={current(navigation.about.href, location.pathname)} />
-          <MenuLink item={navigation.contact} aria-current={current(navigation.contact.href, location.pathname)} />
+          {navigation.about.published && (
+            <MenuLink item={navigation.about} aria-current={current(navigation.about.href, location.pathname)} />
+          )}
+          {navigation.contact.published && (
+            <MenuLink item={navigation.contact} aria-current={current(navigation.contact.href, location.pathname)} />
+          )}
         </nav>
         {phone && (
           <a className="cover-call" href={telHref(phone)}>
@@ -202,63 +208,82 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
       </button>
       <div className="mega" id={panelId} role="region" aria-label="Explore colleges">
         <div className="wrap mega-in">
-          <div className="mega-abroad">
-            <div className="mega-head">
-              <h2>
-                <Icon name="plane" size={18} /> Study abroad
-              </h2>
-              <span>{explore.abroadNote}</span>
+          {hasAbroad(explore) && (
+            <div className="mega-abroad">
+              <div className="mega-head">
+                <h2>
+                  <Icon name="plane" size={18} /> Study abroad
+                </h2>
+                <span>{explore.abroadNote}</span>
+              </div>
+              <div className="mega-grid">
+                {explore.countries.map((c) => (
+                  <div className="mega-col" key={c.href}>
+                    <h3>{c.published ? <MenuLink item={c} /> : c.label}</h3>
+                    {c.alert && (
+                      <span className="mark red mega-alert">
+                        <Icon name="alert" size={12} /> {c.alert.menu}
+                      </span>
+                    )}
+                    <ul>
+                      {c.colleges.map((college) => (
+                        <li key={college.href}>
+                          <MenuLink item={college} />
+                        </li>
+                      ))}
+                    </ul>
+                    {c.published && c.total != null && (
+                      <MenuLink className="mega-all" item={c}>
+                        {c.total === 1 ? 'The 1 college' : `All ${c.total} colleges`} in {c.label.replace(/^MBBS in /, '')}{' '}
+                        <Icon name="arrow" size={14} />
+                      </MenuLink>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {explore.nextCountries.length > 0 && (
+                <p className="mega-next">Coming next: {explore.nextCountries.join(', ')}</p>
+              )}
             </div>
-            <div className="mega-grid">
-              {explore.countries.map((c) => (
-                <div className="mega-col" key={c.href}>
-                  <h3>
-                    <MenuLink item={c} />
-                  </h3>
-                  {c.alert && (
-                    <span className="mark red mega-alert">
-                      <Icon name="alert" size={12} /> {c.alert.menu}
-                    </span>
-                  )}
+          )}
+          {hasIndia(explore) && (
+            <div className="mega-india">
+              <div className="mega-head">
+                <h2>
+                  <Icon name="flag" size={18} /> Study in India
+                </h2>
+                <span>{explore.indiaNote}</span>
+              </div>
+              {explore.indiaColleges.length > 0 && (
+                <div className="mega-col">
                   <ul>
-                    {c.colleges.map((college) => (
+                    {explore.indiaColleges.map((college) => (
                       <li key={college.href}>
                         <MenuLink item={college} />
                       </li>
                     ))}
                   </ul>
-                  {c.published && c.total != null && (
-                    <MenuLink className="mega-all" item={c}>
-                      {c.total === 1 ? 'The 1 college' : `All ${c.total} colleges`} in {c.label.replace(/^MBBS in /, '')}{' '}
-                      <Icon name="arrow" size={14} />
-                    </MenuLink>
-                  )}
                 </div>
-              ))}
+              )}
+              {explore.states.length > 0 && (
+                <ul className="mega-states">
+                  {explore.states.map((s) => (
+                    <li key={s.href}>
+                      <MenuLink item={s}>
+                        {s.label}
+                        {s.count != null && <span>{s.count === 1 ? '1 college' : `${s.count} colleges`}</span>}
+                      </MenuLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {explore.findColleges.published && (
+                <MenuLink className="btn btn-primary btn-block" item={explore.findColleges}>
+                  {explore.findColleges.label} <Icon name="arrow" size={18} />
+                </MenuLink>
+              )}
             </div>
-            <p className="mega-next">Coming next: {explore.nextCountries.join(', ')}</p>
-          </div>
-          <div className="mega-india">
-            <div className="mega-head">
-              <h2>
-                <Icon name="flag" size={18} /> Study in India
-              </h2>
-              <span>{explore.indiaNote}</span>
-            </div>
-            <ul className="mega-states">
-              {explore.states.map((s) => (
-                <li key={s.href}>
-                  <MenuLink item={s}>
-                    {s.label}
-                    {s.count != null && <span>{s.count === 1 ? '1 college' : `${s.count} colleges`}</span>}
-                  </MenuLink>
-                </li>
-              ))}
-            </ul>
-            <MenuLink className="btn btn-primary btn-block" item={explore.findColleges}>
-              {explore.findColleges.label} <Icon name="arrow" size={18} />
-            </MenuLink>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -297,12 +322,16 @@ function DropMenu({
           <div className="dp-intro">
             <h2>{menu.title}</h2>
             <p>{menu.intro}</p>
-            <MenuLink className="btn btn-primary" item={menu.primary}>
-              {menu.primary.label} <Icon name="arrow" size={18} />
-            </MenuLink>
-            <MenuLink className="btn btn-secondary" item={whatsapp}>
-              <Icon name="chat" size={18} /> {whatsapp.label}
-            </MenuLink>
+            {menu.primary.published && (
+              <MenuLink className="btn btn-primary" item={menu.primary}>
+                {menu.primary.label} <Icon name="arrow" size={18} />
+              </MenuLink>
+            )}
+            {whatsapp.published && (
+              <MenuLink className="btn btn-secondary" item={whatsapp}>
+                <Icon name="chat" size={18} /> {whatsapp.label}
+              </MenuLink>
+            )}
           </div>
           <div className="dp-cols">
             {menu.columns.map((col) => (

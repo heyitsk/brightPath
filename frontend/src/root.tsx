@@ -19,9 +19,11 @@ import { ComingSoon } from './components/site/ComingSoon'
 import { CoverBar } from './components/site/CoverBar'
 import { SiteFooter } from './components/site/SiteFooter'
 import { TabBar } from './components/site/TabBar'
+import { tabBarItems } from './components/site/tabs'
 import { SampleBand, TopBar } from './components/site/TopBar'
 import { CLOSED_NAVIGATION } from './data/navigation'
 import { getNavigation } from './data/navigation.server'
+import { isHiddenPlacePage } from './features'
 import { COMING_SOON, isAdminPath, isOpenBeforeLaunch, type ComingSoonData } from './launch'
 import stylesheet from './styles/app.css?url'
 import archivoLatin from './styles/fonts/archivo-latin.woff2?url'
@@ -72,7 +74,15 @@ const launchGate: Route.MiddlewareFunction = async ({ request, url, context }) =
   throw data(page, { status: 200 })
 }
 
-export const middleware: Route.MiddlewareFunction[] = [noStoreBeforeLaunch, launchGate]
+/**
+ * Country and state pages answer the normal 404 page while PLACE_PAGES_LIVE is off (features.ts).
+ * After the gate, so before launch they still show coming soon like every other closed page.
+ */
+const hiddenPlacePages: Route.MiddlewareFunction = ({ url }) => {
+  if (isHiddenPlacePage(url.pathname)) throw data(null, { status: 404 })
+}
+
+export const middleware: Route.MiddlewareFunction[] = [noStoreBeforeLaunch, launchGate, hiddenPlacePages]
 
 /** The coming soon page's content when that is what the gate threw, else null. */
 function comingSoonFrom(error: unknown): ComingSoonData | null {
@@ -126,9 +136,10 @@ export type SiteConfig = PublicRootData['siteConfig']
 export function Layout({ children }: { children: React.ReactNode }) {
   const error = useRouteError()
   const root = useRouteLoaderData<typeof loader>('root')
-  // Before launch there is no tab bar, so the space the body keeps for it is dropped.
+  // Before launch, or with too few tabs, there is no tab bar, so the space the body keeps for it is dropped.
   const noTabBar =
-    comingSoonFrom(error) !== null || (root?.admin === false && !root.siteConfig.site.publicLaunched)
+    comingSoonFrom(error) !== null ||
+    (root?.admin === false && (!root.siteConfig.site.publicLaunched || !hasTabBar(root)))
   return (
     <html lang="en">
       <head>
@@ -177,9 +188,14 @@ export default function App({ loaderData }: Route.ComponentProps) {
         <Outlet />
       </main>
       <SiteFooter />
-      {launched && <TabBar />}
+      {launched && !loaderData.admin && hasTabBar(loaderData) && <TabBar />}
     </>
   )
+}
+
+/** The phone tab bar has enough tabs to be shown (see tabBarItems in tabs.ts). */
+function hasTabBar(root: PublicRootData) {
+  return tabBarItems(root.navigation, root.siteConfig.contact).length > 0
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
