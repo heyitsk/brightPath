@@ -30,8 +30,13 @@ export async function getNews(api: ServerApi, slug: string): Promise<NewsPage | 
   return unwrap(result).news
 }
 
-/** The newest three notices for the home page. Never throws: any failure gives an empty list. */
-export async function latestNews(api: ServerApi): Promise<NewsCard[]> {
+/**
+ * The newest three notices for the home page, and how many are published in all.
+ * Never throws: any failure gives an empty list and a total of 0.
+ */
+export async function latestNews(api: ServerApi): Promise<{ items: NewsCard[]; total: number }> {
   const result = await safeCall(api.GET('/news/', { params: { query: { pageSize: 3 } } }))
-  return 'data' in result && result.data ? result.data.items : []
+  return 'data' in result && result.data
+    ? { items: result.data.items, total: Number(result.data.total) }
+    : { items: [], total: 0 }
 }

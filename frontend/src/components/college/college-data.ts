@@ -3,7 +3,7 @@
   the API through the server-only client, so components and route components import only its
   types and use these helpers at render time.
 */
-import type { AbroadCollegePage, CollegePage, IndiaCollegePage } from '../../data/colleges'
+import type { AbroadCollegePage, CollegeCard, CollegePage, IndiaCollegePage } from '../../data/colleges'
 
 type FeeLine = CollegePage['fees'][number]
 
@@ -20,3 +20,14 @@ export const feesChecked = (fees: FeeLine[]) =>
     .filter((d): d is string => !!d)
     .sort()
     .at(-1) ?? null
+
+const OWNERSHIP = {
+  INDIA: { GOVERNMENT: 'Government', PRIVATE: 'Private', DEEMED: 'Deemed university', TRUST: 'Trust' },
+  ABROAD: { GOVERNMENT: 'Public university', PRIVATE: 'Private university', DEEMED: 'Deemed university', TRUST: 'Trust' },
+} as const
+
+/** "Pune, Maharashtra · Government" for an Indian college, "Kazan · Public university" for one abroad. */
+export function collegePlace(c: CollegeCard): string {
+  const where = c.kind === 'INDIA' ? [c.city, c.state?.name].filter(Boolean).join(', ') : c.city
+  return c.ownership ? `${where} · ${OWNERSHIP[c.kind][c.ownership]}` : where
+}

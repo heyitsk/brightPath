@@ -1,6 +1,6 @@
-import type { CollegeCard } from '../../data/colleges'
 import type { CountryPageData as CountryDetail } from '../../data/countries'
-import { collegeLink, isLive, type NavItem } from '../../data/navigation'
+import { isLive, type NavItem } from '../../data/navigation'
+import { CollegeRecord } from '../college/CollegeRecord'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { useRootData } from '../site/config'
@@ -12,7 +12,6 @@ import {
   courseLength,
   currencyName,
   formatDate,
-  formatInrShort,
   formatLakhRange,
   formatRate,
   NO_DATE,
@@ -23,8 +22,6 @@ const link = (label: string, href: string): NavItem => ({ label, href, published
 
 /** How many college records the page shows before "See all". */
 const SHOWN = 3
-
-const OWNERSHIP = { GOVERNMENT: 'Public university', PRIVATE: 'Private university', DEEMED: 'Deemed university', TRUST: 'Trust' } as const
 
 /** "Checked 14 Oct 2026" with a capital, for lines that stand on their own. */
 const Checked = ({ at }: { at: string | null }) => (
@@ -192,34 +189,6 @@ function Valid({ detail }: { detail: CountryDetail }) {
   )
 }
 
-/** The marks on a college record. Never "approved": WDOMS listing, NMC 2021 rules, NMC alert. */
-function Marks({ c }: { c: CollegeCard }) {
-  const { wdomsListed, meetsNmc2021, nmcAlert } = c.badges
-  return (
-    <div className="marks">
-      {wdomsListed === 'LISTED' && (
-        <span className="mark green">
-          <Icon name="check" size={14} /> Listed in WDOMS
-        </span>
-      )}
-      {wdomsListed === 'NOT_LISTED' && <span className="mark red">Not listed in WDOMS</span>}
-      {wdomsListed === 'UNKNOWN' && <span className="mark grey">WDOMS listing unknown</span>}
-      {meetsNmc2021 === 'MEETS' && (
-        <span className="mark">
-          <Icon name="shield" size={14} /> Meets NMC 2021 rules
-        </span>
-      )}
-      {meetsNmc2021 === 'DOES_NOT_MEET' && <span className="mark red">Does not meet NMC 2021 rules</span>}
-      {meetsNmc2021 === 'UNKNOWN' && <span className="mark grey">NMC 2021 rules unknown</span>}
-      {nmcAlert !== 'NONE' && (
-        <span className="mark red">
-          <Icon name="alert" size={14} /> NMC alert
-        </span>
-      )}
-    </div>
-  )
-}
-
 function Colleges({ detail }: { detail: CountryDetail }) {
   const { country, colleges } = detail
   const allListed = colleges.length > 0 && colleges.every((c) => c.badges.wdomsListed === 'LISTED')
@@ -235,32 +204,7 @@ function Colleges({ detail }: { detail: CountryDetail }) {
       {colleges.length ? (
         <ul className="records" style={{ marginTop: 16 }}>
           {colleges.slice(0, SHOWN).map((c) => (
-            <li key={c.slug} className="record" style={{ gridTemplateColumns: '1fr' }}>
-              <div>
-                <h3>
-                  <MenuLink item={collegeLink(c)} />
-                </h3>
-                <p className="place">
-                  {c.city}
-                  {c.ownership ? ` · ${OWNERSHIP[c.ownership]}` : ''}
-                </p>
-                <Marks c={c} />
-              </div>
-              <dl className="facts" style={{ gridTemplateColumns: 'repeat(3,auto)', justifyContent: 'start', gap: '8px 28px' }}>
-                <div>
-                  <dt>Total fees</dt>
-                  <dd>{c.totalCourseFeeInr != null ? formatInrShort(Number(c.totalCourseFeeInr)) : NOT_RECORDED}</dd>
-                </div>
-                <div>
-                  <dt>Course</dt>
-                  <dd>{courseLength(c.courseLengthMonths)}</dd>
-                </div>
-                <div>
-                  <dt>Checked</dt>
-                  <dd>{c.dataCheckedAt ? formatDate(c.dataCheckedAt) : NO_DATE}</dd>
-                </div>
-              </dl>
-            </li>
+            <CollegeRecord key={c.slug} c={c} />
           ))}
         </ul>
       ) : (
