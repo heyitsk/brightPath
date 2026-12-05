@@ -6,5 +6,5 @@ export const HOME: NavItem = { label: 'Home', href: '/', published: true }
 export const HERO_DEFAULT = {
   headline: 'Your NEET score, turned into a likely rank and a list of colleges you can really get',
   subtext:
-    'See your All-India rank range from official NTA results, then colleges in India and abroad that fit your rank and budget, with full fees.',
+    'See your All-India rank range from official NTA results, then the medical colleges in India that fit your rank, with full fees checked by our team.',
 } as const

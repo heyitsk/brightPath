@@ -1,71 +1,150 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { apiFor } from '../api/client.server'
+import { apiFor, type ServerApi } from '../api/client.server'
 import { safeCall } from '../api/errors'
+import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
+import { CollegeMarks, CollegeRecord } from '../components/college/CollegeRecord'
+import { collegePlace, feesChecked, isIndia } from '../components/college/college-data'
 import { isValidScore, num, PATH } from '../components/rank/labels'
 import { MenuLink } from '../components/site/MenuLink'
 import { HERO_DEFAULT } from '../components/shared/home'
+import { checkedOn, formatDate, formatInrShort, formatNumber } from '../components/shared/format'
 import { placeName, publicDateLine } from '../components/shared/news'
-import { useRootData, useSiteConfig } from '../components/site/config'
+import { useSiteConfig } from '../components/site/config'
 import { TalkToCounsellor } from '../components/site/TalkToCounsellor'
-import {
-  SAMPLE_ABROAD,
-  SAMPLE_COLLEGE,
-  SAMPLE_GUIDES,
-  SAMPLE_INDIA,
-  SAMPLE_STAMP_DATES,
-  type Destination,
-} from '../data/home'
+import { getCollege, type CollegeCard } from '../data/colleges'
+import { collegeLink } from '../data/navigation'
 import { latestNews, type NewsCard } from '../data/news'
 import homeStyles from '../styles/pages/home.css?url'
 import type { Route } from './+types/home'
 
 export const links: Route.LinksFunction = () => [{ rel: 'stylesheet', href: homeStyles }]
 
-/** This page still shows SAMPLE content (see root.tsx). */
-export const handle = {
-  sample: 'The example college record and stamp dates on this page are illustrations, not checked facts.',
-}
-
 export const meta: Route.MetaFunction = () => [
-  { title: 'NEET score to likely rank and colleges you can get | MBBS in India and abroad' },
+  { title: 'NEET score to likely rank and colleges you can get | MBBS in India' },
   {
     name: 'description',
     content:
-      'See your likely All-India NEET rank from official NTA results, then MBBS colleges in India and abroad that fit your rank and budget, with full fees.',
+      'See your likely All-India NEET rank from official NTA results, then MBBS colleges in India that fit your rank, with full fees checked against official sources.',
   },
 ]
 
+/** College cards on the home page. */
+const COLLEGES_SHOWN = 6
+/** The numbers strip shows a count only once it is big enough to mean something to a parent. */
+const MIN_COLLEGES_SHOWN = 50
+const MIN_NOTICES_SHOWN = 20
+/** Fewer numbers than this and the strip is left out. */
+const MIN_STATS = 2
+
+/** Real, checked facts about one college for "Every fact carries its stamp". Every date comes from the API. */
+type StampFacts = {
+  college: { slug: string; name: string }
+  /** NMC recognition check date, only for a recognised college with a recorded date. */
+  recognisedOn: string | null
+  fees: { totalInr: number; checkedOn: string } | null
+  nmc: { alert: true; noticeOn: string | null } | { alert: false; checkedOn: string } | null
+}
+
+/** The stamp facts of an Indian college, or null when it has none with a real date (or the call fails). */
+async function stampFacts(api: ServerApi, slug: string): Promise<StampFacts | null> {
+  const college = await getCollege(api, slug).catch(() => null)
+  if (!college || !isIndia(college)) return null
+  const recognitionDate =
+    college.india.nmcRecognitionCheckedAt ?? college.sources.find((s) => s.purpose === 'NMC_RECOGNITION')?.checkedAt ?? null
+  const feesOn = feesChecked(college.fees)
+  const { nmc } = college
+  const facts: StampFacts = {
+    college: { slug: college.slug, name: college.name },
+    recognisedOn: college.india.nmcRecognised === true ? recognitionDate : null,
+    fees: college.totalCourseFeeInr != null && feesOn ? { totalInr: Number(college.totalCourseFeeInr), checkedOn: feesOn } : null,
+    nmc:
+      nmc.alert !== 'NONE'
+        ? { alert: true, noticeOn: nmc.notices[0]?.publishedAt ?? null }
+        : nmc.checkedAt
+          ? { alert: false, checkedOn: nmc.checkedAt }
+          : null,
+  }
+  return facts.recognisedOn || facts.fees || facts.nmc ? facts : null
+}
+
 /**
- * Published NEET years for the hero form's year choice, and the latest three news notices.
- * Both are empty when there are none or when the API fails, so the home page never breaks.
+ * Everything on the home page comes from the API; a section with no data is left out.
+ * - Published NEET years for the hero form and its stamp.
+ * - The newest three notices, and the published total for the numbers strip.
+ * - College cards: the admin's featured colleges (Indian only, as only Indian college pages are
+ *   public), else the first ready Indian colleges. The first one is also the hero record and the
+ *   stamp example.
+ * No call can break the page: a failure only hides its section.
  */
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const api = apiFor(request)
-  const [res, notices] = await Promise.all([safeCall(api.GET('/neet/data-sources')), latestNews(api)])
-  const years = 'data' in res && res.data ? res.data.years.map((y) => String(num(y.year))) : []
-  return { years, notices }
+  const featured = (context.get(siteConfigContext)?.data?.featured.colleges ?? []).filter((c) => c.kind === 'INDIA')
+  const [sources, news, ready] = await Promise.all([
+    safeCall(api.GET('/neet/data-sources')),
+    latestNews(api),
+    safeCall(api.GET('/colleges/', { params: { query: { kind: 'INDIA', pageSize: COLLEGES_SHOWN } } })),
+  ])
+  const years = 'data' in sources && sources.data ? sources.data.years.map((y) => String(num(y.year))) : []
+  const readyList = 'data' in ready && ready.data ? ready.data : null
+  const colleges: CollegeCard[] = (featured.length ? featured : (readyList?.items ?? [])).slice(0, COLLEGES_SHOWN)
+  const stamps = colleges[0] ? await stampFacts(api, colleges[0].slug) : null
+  return {
+    years,
+    notices: news.items,
+    noticeTotal: news.total,
+    collegeTotal: readyList ? Number(readyList.total) : 0,
+    colleges,
+    stamps,
+  }
 }
 
 const rot = (deg: string) => ({ '--rot': deg }) as CSSProperties
 
 export default function Home({ loaderData }: Route.ComponentProps) {
+  const { years, notices, noticeTotal, collegeTotal, colleges, stamps } = loaderData
+
+  // Sections below the hero, only those with data. Backgrounds alternate over the ones shown,
+  // so a hidden section never leaves two bands of the same colour side by side.
+  const sections: { key: string; render: (band: boolean) => ReactNode }[] = [
+    { key: 'how', render: (band) => <HowItWorks band={band} /> },
+    ...(colleges.length ? [{ key: 'colleges', render: (band: boolean) => <FeaturedColleges band={band} colleges={colleges} /> }] : []),
+    ...(stamps ? [{ key: 'stamps', render: (band: boolean) => <StampExplainer band={band} facts={stamps} /> }] : []),
+    /*
+      MBBS abroad / MBBS in India destinations and NEET guides come back here once the country,
+      state and guide pages are live: GET /countries + /site/config featured.countries,
+      GET /counselling/states and GET /guides (docs/frontend-handoff-2026-12.md, sections 3 to 5).
+    */
+    ...(notices.length ? [{ key: 'notices', render: (band: boolean) => <LatestNotices band={band} notices={notices} /> }] : []),
+  ]
+
   return (
     <>
-      <Hero years={loaderData.years} />
+      <Hero
+        years={years}
+        highlight={colleges[0] ?? null}
+        stats={<StatsStrip years={years.length} colleges={collegeTotal} notices={noticeTotal} />}
+      />
       <hr className="perf" />
-      <StampExplainer />
-      <RouteSteps />
-      <Destinations />
-      <Guides />
-      {loaderData.notices.length > 0 && <LatestNotices notices={loaderData.notices} />}
+      {sections.map((s, i) => (
+        <Fragment key={s.key}>{s.render(i % 2 === 0)}</Fragment>
+      ))}
       <TalkToCounsellor />
     </>
   )
 }
 
-function Hero({ years }: { years: string[] }) {
+const sectionClass = (band: boolean) => (band ? 'section band-2' : 'section')
+
+/** "2024 – 2026" from the published years, or one year alone. */
+function yearSpan(years: string[]) {
+  const sorted = years.map(Number).sort((a, b) => a - b)
+  const [first, last] = [sorted[0], sorted.at(-1)]
+  return first === last ? String(first) : `${first} – ${last}`
+}
+
+function Hero({ years, highlight, stats }: { years: string[]; highlight: CollegeCard | null; stats: ReactNode }) {
   // Admin-set wording from /site/config; null means keep the built-in text.
   const { hero } = useSiteConfig()
   const [scoreError, setScoreError] = useState(false)
@@ -87,34 +166,22 @@ function Hero({ years }: { years: string[] }) {
         <div>
           <h1>{hero.headline ?? HERO_DEFAULT.headline}</h1>
           <p className="lead">{hero.subtext ?? HERO_DEFAULT.subtext}</p>
-          <div className="hero-proof">
-            <div className="mini-record">
-              <p
-                style={{
-                  fontWeight: 700,
-                  fontSize: '1.1875rem',
-                  lineHeight: 1.25,
-                  margin: 0,
-                  fontVariationSettings: "'wdth' 92",
-                }}
-              >
-                {SAMPLE_COLLEGE.name}
-              </p>
-              <p className="small muted" style={{ margin: '4px 0 12px' }}>
-                {SAMPLE_COLLEGE.place}
-              </p>
-              <div className="marks">
-                {SAMPLE_COLLEGE.marks.map((m) => (
-                  <span key={m.label} className={m.tone === 'violet' ? 'mark' : `mark ${m.tone}`}>
-                    {m.icon && <Icon name={m.icon} size={14} />} {m.label}
-                  </span>
-                ))}
+          {highlight?.dataCheckedAt && (
+            <div className="hero-proof">
+              <div className="mini-record">
+                <p className="mini-name">
+                  <MenuLink item={collegeLink(highlight)} />
+                </p>
+                <p className="small muted" style={{ margin: '4px 0 12px' }}>
+                  {collegePlace(highlight)}
+                </p>
+                <CollegeMarks c={highlight} />
+                <span className="stamp navy" aria-hidden="true">
+                  Checked<span className="d">{formatDate(highlight.dataCheckedAt)}</span>
+                </span>
               </div>
-              <span className="stamp navy" aria-hidden="true">
-                Checked<span className="d">{SAMPLE_COLLEGE.checkedOn}</span>
-              </span>
             </div>
-          </div>
+          )}
         </div>
         <div className="hero-form">
           <form
@@ -179,85 +246,66 @@ function Hero({ years }: { years: string[] }) {
               Show my likely rank <Icon name="arrow" />
             </button>
           </form>
-          <span className="stamp" aria-hidden="true">
-            Official NTA data<span className="d">2024 – 2026</span>
-          </span>
+          {years.length > 0 && (
+            <span className="stamp" aria-hidden="true">
+              Official NTA data<span className="d">{yearSpan(years)}</span>
+            </span>
+          )}
         </div>
       </div>
+      {stats}
     </section>
   )
 }
 
-function StampExplainer() {
+/**
+ * A few real counts under the hero. Each shows only past its threshold, and the strip only with
+ * at least MIN_STATS of them, so it never reads as a small or padded number.
+ */
+function StatsStrip({ years, colleges, notices }: { years: number; colleges: number; notices: number }) {
+  const stats = [
+    colleges >= MIN_COLLEGES_SHOWN && { n: colleges, label: 'medical colleges in India with checked fees' },
+    notices >= MIN_NOTICES_SHOWN && { n: notices, label: 'official counselling notices checked' },
+    years > 0 && { n: years, label: years === 1 ? 'year of official NTA results' : 'years of official NTA results' },
+  ].filter((s): s is { n: number; label: string } => !!s)
+  if (stats.length < MIN_STATS) return null
   return (
-    <section className="section">
-      <div className="wrap">
-        <div className="section-head">
-          <h2>Every fact carries its stamp</h2>
-          <p>
-            A college only appears on this site after someone on our team has checked it against an official source.
-            You'll see these marks on every college, with a link to the source and the date it was checked.
-          </p>
-        </div>
-        <div className="stamp-explain">
-          <div>
-            <span className="stamp green">
-              Listed in WDOMS<span className="d">{SAMPLE_STAMP_DATES.wdoms}</span>
-            </span>
-            <h3>World Directory of Medical Schools</h3>
-            <p>
-              The official directory of medical schools that replaced the old WHO list. A college abroad must be listed
-              here, so we link to its entry.
-            </p>
+    <div className="wrap">
+      <dl className="home-stats">
+        {stats.map((s) => (
+          <div key={s.label}>
+            <dt>{s.label}</dt>
+            <dd>{formatNumber(s.n)}</dd>
           </div>
-          <div>
-            <span className="stamp" style={rot('2deg')}>
-              Meets NMC 2021 rules<span className="d">{SAMPLE_STAMP_DATES.nmcRules}</span>
-            </span>
-            <h3>NMC rules for study abroad</h3>
-            <p>
-              NMC does not approve foreign colleges. It sets rules for the course: at least 54 months, taught in
-              English, with a 12-month internship at the same college.
-            </p>
-          </div>
-          <div>
-            <span className="stamp red" style={rot('-2deg')}>
-              NMC alert<span className="d">{SAMPLE_STAMP_DATES.alert}</span>
-            </span>
-            <h3>Warnings, shown plainly</h3>
-            <p>
-              When NMC issues an alert about a college or a country, we show it in red on that college and link to the
-              notice. We never hide it.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
+        ))}
+      </dl>
+    </div>
   )
 }
 
 const STEPS = [
-  { icon: 'doc', title: 'Enter your score', text: 'Marks out of 720 and your category.' },
-  { icon: 'chart', title: 'See your rank range', text: 'From official NTA results. Same score, same answer, every time.' },
-  { icon: 'college', title: 'See your colleges', text: 'India and abroad, matched to your rank, budget and home state.' },
-  { icon: 'scale', title: 'Compare two or three', text: 'Total fees, course length, language and recognition, side by side.' },
-  { icon: 'chat', title: 'Talk to a counsellor', text: 'One call or WhatsApp, with your shortlist already in front of them.' },
+  { icon: 'doc', title: 'Your score', text: 'Enter your NEET marks out of 720 and your category.' },
+  {
+    icon: 'chart',
+    title: 'Your likely rank',
+    text: 'We show your All-India rank range from official NTA results. Same score, same answer, every time.',
+  },
+  {
+    icon: 'college',
+    title: 'Colleges you can get',
+    text: 'See which colleges in India fit that rank, with full fees and past closing ranks.',
+  },
 ] as const
 
-function RouteSteps() {
-  const { navigation } = useRootData()
-  const finder = navigation.tools.find((t) => t.icon === 'college')?.item
+function HowItWorks({ band }: { band: boolean }) {
   return (
-    <section className="section band-2">
+    <section className={sectionClass(band)}>
       <div className="wrap">
         <div className="section-head">
-          <h2>From your score to a counsellor who already knows it</h2>
-          <p>
-            You type your details once. When a counsellor calls, they already have your score, rank, budget and the
-            colleges you looked at.
-          </p>
+          <h2>How it works</h2>
+          <p>Three steps, no sign-up. A counsellor can help at any point.</p>
         </div>
-        <ol className="route">
+        <ol className="route three">
           {STEPS.map((s) => (
             <li key={s.title}>
               <span className="dot">
@@ -270,81 +318,30 @@ function RouteSteps() {
             </li>
           ))}
         </ol>
-        {finder && (
-          <p style={{ marginTop: 28 }}>
-            <MenuLink className="btn btn-secondary" item={finder}>
-              Open the College Finder <Icon name="arrow" />
-            </MenuLink>
+        <div className="how-next">
+          <a className="btn btn-secondary" href="#rank-form">
+            Check your likely rank <Icon name="arrow" />
+          </a>
+          <p>
+            <Icon name="chat" size={18} /> Prefer to talk? <a href="#talk">A counsellor will go through it with you.</a>
           </p>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function DestList({ items }: { items: Destination[] }) {
-  return (
-    <ul className="dest-list">
-      {items.map((d) => (
-        <li key={d.code}>
-          <MenuLink item={d.item}>
-            <span className="code">{d.code}</span>
-            <span>
-              <span className="name">{d.name}</span>
-              <span className="meta">{d.meta}</span>
-            </span>
-            <span className="go">
-              <Icon name="arrow" />
-            </span>
-          </MenuLink>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Destinations() {
-  return (
-    <section className="section">
-      <div className="wrap dest">
-        <div>
-          <h2>MBBS abroad</h2>
-          <p className="muted" style={{ marginTop: 10 }}>
-            Countries most Indian students choose. Fees are the full course, all years, in rupees.
-          </p>
-          <DestList items={SAMPLE_ABROAD} />
-        </div>
-        <div>
-          <h2>MBBS in India</h2>
-          <p className="muted" style={{ marginTop: 10 }}>
-            State counselling, seats, fees and past closing ranks for government and private colleges.
-          </p>
-          <DestList items={SAMPLE_INDIA} />
         </div>
       </div>
     </section>
   )
 }
 
-function Guides() {
+function FeaturedColleges({ band, colleges }: { band: boolean; colleges: CollegeCard[] }) {
   return (
-    <section className="section band-2">
+    <section className={sectionClass(band)}>
       <div className="wrap">
         <div className="section-head">
-          <h2>NEET guides in plain words</h2>
-          <p>Written by our counsellors, checked against the official notice, with the date of the last review.</p>
+          <h2>Colleges we have checked</h2>
+          <p>Every fee, seat count and recognition comes from an official source, with the date we checked it.</p>
         </div>
-        <ul className="guides">
-          {SAMPLE_GUIDES.map((g) => (
-            <li key={g.title}>
-              <MenuLink item={g.item}>
-                <b>
-                  {g.title}
-                  <span>{g.summary}</span>
-                </b>
-                <Icon name="arrow" />
-              </MenuLink>
-            </li>
+        <ul className="records home-records">
+          {colleges.map((c) => (
+            <CollegeRecord key={c.slug} c={c} />
           ))}
         </ul>
       </div>
@@ -352,10 +349,72 @@ function Guides() {
   )
 }
 
-/** The newest notices from GET /news/?pageSize=3. Only rendered when there is at least one. */
-function LatestNotices({ notices }: { notices: NewsCard[] }) {
+/** Real stamps from one college, each with the date it was checked. A stamp without a real date is left out. */
+function StampExplainer({ band, facts }: { band: boolean; facts: StampFacts }) {
+  const { college, recognisedOn, fees, nmc } = facts
   return (
-    <section className="section">
+    <section className={sectionClass(band)}>
+      <div className="wrap">
+        <div className="section-head">
+          <h2>Every fact carries its stamp</h2>
+          <p>
+            This is how <MenuLink item={collegeLink(college)} /> looks on our site. Every fact shows where it came from and
+            when we checked it.
+          </p>
+        </div>
+        <div className="stamp-explain">
+          {recognisedOn && (
+            <div>
+              <span className="stamp green">
+                Recognised by NMC<span className="d">{checkedOn(recognisedOn)}</span>
+              </span>
+              <h3>NMC recognition</h3>
+              <p>
+                We check every Indian college against the National Medical Commission's list of recognised colleges, and
+                show the date we last looked.
+              </p>
+            </div>
+          )}
+          {fees && (
+            <div>
+              <span className="stamp" style={rot('2deg')}>
+                Fees: {formatInrShort(fees.totalInr)}
+                <span className="d">{checkedOn(fees.checkedOn)}</span>
+              </span>
+              <h3>Full fees for the whole course</h3>
+              <p>
+                Tuition, hostel and other college fees for every year, from the college's own fee notice, added up for you.
+              </p>
+            </div>
+          )}
+          {nmc && (
+            <div>
+              {nmc.alert ? (
+                <span className="stamp red" style={rot('-2deg')}>
+                  NMC alert{nmc.noticeOn && <span className="d">see notice of {formatDate(nmc.noticeOn)}</span>}
+                </span>
+              ) : (
+                <span className="stamp navy" style={rot('-2deg')}>
+                  No NMC alert found<span className="d">{checkedOn(nmc.checkedOn)}</span>
+                </span>
+              )}
+              <h3>Warnings, shown plainly</h3>
+              <p>
+                When NMC issues an alert about a college, we show it in red on that college and link to the notice. We never
+                hide it.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** The newest notices from GET /news/?pageSize=3. Only rendered when there is at least one. */
+function LatestNotices({ band, notices }: { band: boolean; notices: NewsCard[] }) {
+  return (
+    <section className={sectionClass(band)}>
       <div className="wrap">
         <div className="section-head">
           <h2>Latest notices</h2>
