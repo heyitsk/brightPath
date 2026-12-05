@@ -1,5 +1,4 @@
 import {
-  createContext,
   data,
   isRouteErrorResponse,
   Links,
@@ -13,6 +12,7 @@ import {
 } from 'react-router'
 import type { Route } from './+types/root'
 import { apiFor, unwrap } from './api/client.server'
+import { fetchSiteConfig, siteConfigContext } from './api/site-config.server'
 import { AnnouncementStrip } from './components/site/AnnouncementStrip'
 import { BrandBar } from './components/site/BrandBar'
 import { ComingSoon } from './components/site/ComingSoon'
@@ -33,15 +33,6 @@ export const links: Route.LinksFunction = () => [
   { rel: 'stylesheet', href: stylesheet },
   { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
 ]
-
-/** GET /site/config, or null when the API could not be reached. */
-const fetchSiteConfig = (request: Request) =>
-  apiFor(request)
-    .GET('/site/config')
-    .catch(() => null)
-
-/** This request's one /site/config answer: the gate fetches it and the root loader reuses it. */
-const siteConfigContext = createContext<Awaited<ReturnType<typeof fetchSiteConfig>>>(null)
 
 /**
  * Before launch nothing public may be cached, so the full site shows as soon as it is switched on.
