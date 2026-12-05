@@ -12,7 +12,7 @@ const stateSlug = (href: string) => href.replace('/neet-counselling/', '')
  * GET /colleges/ call and the college lists from GET /colleges/?kind=ABROAD&country=…, so the
  * menus and the pages agree. Countries without a page keep a null count, and the menus show none.
  * The menus list only states that have a page (see navigation.ts). "Study in India" lists up to
- * eight ready Indian colleges from GET /colleges/?kind=INDIA. The result goes through
+ * 20 ready Indian colleges from GET /colleges/?kind=INDIA. The result goes through
  * publishedOnly(), so only links to live pages reach the menus, footer and tab bar.
  *
  * Never throws: if the colleges API fails, the menus show no counts and no college lists for
@@ -23,7 +23,7 @@ export async function getNavigation(api: ServerApi): Promise<Navigation> {
   try {
     const [{ facets }, india, ...lists] = await Promise.all([
       listColleges(api, { pageSize: 1 }),
-      listColleges(api, { kind: 'INDIA', pageSize: 8 }),
+      listColleges(api, { kind: 'INDIA', pageSize: 20 }),
       ...SAMPLE_COUNTRY_SLUGS.map((country) => listColleges(api, { kind: 'ABROAD', country })),
     ])
     const countryCount = new Map(facets.countries.map((f) => [f.slug, Number(f.count)]))

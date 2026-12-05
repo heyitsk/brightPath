@@ -207,7 +207,8 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
         <Icon name="chevron" size={16} />
       </button>
       <div className="mega" id={panelId} role="region" aria-label="Explore colleges">
-        <div className="wrap mega-in">
+        {/* .cover .wrap centres its items vertically; the menu columns start at the top instead. */}
+        <div className="wrap mega-in" style={{ alignItems: 'start' }}>
           {hasAbroad(explore) && (
             <div className="mega-abroad">
               <div className="mega-head">
