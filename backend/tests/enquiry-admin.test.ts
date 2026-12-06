@@ -110,6 +110,27 @@ describe("access", () => {
   });
 });
 
+describe("staff options", () => {
+  test("counsellors and admins get active staff (id, name, role) for the assignee dropdown; editors do not", async () => {
+    const counsellor = await as("COUNSELLOR");
+    const admin = await as("ADMIN");
+    const editor = await as("EDITOR");
+    const gone = await createStaff("COUNSELLOR", { isActive: false });
+    emails.push(gone.email);
+    for (const h of [counsellor.h, admin.h]) {
+      const res = await call("/admin/staff-options", { headers: h });
+      expect(res.status).toBe(200);
+      const items = (res.body as any).items as { id: string; name: string; role: string }[];
+      expect(items).toContainEqual({ id: counsellor.user.id, name: counsellor.user.name, role: "COUNSELLOR" });
+      expect(items).toContainEqual({ id: editor.user.id, name: editor.user.name, role: "EDITOR" });
+      expect(items.some((i) => i.id === gone.user.id)).toBe(false);
+      for (const i of items) expect(Object.keys(i).sort()).toEqual(["id", "name", "role"]);
+    }
+    expect((await call("/admin/staff-options", { headers: editor.h })).status).toBe(403);
+    expect((await call("/admin/staff-options")).status).toBe(401);
+  });
+});
+
 describe("the list", () => {
   test("newest first, masked phone, rank in one line, delivery badges and counts per status", async () => {
     const { h } = await as("COUNSELLOR");

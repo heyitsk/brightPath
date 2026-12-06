@@ -27,6 +27,7 @@ export const SOURCE_LABEL: Record<EnquirySource, string> = {
   STATE_PAGE: 'State page',
   COMPARE: 'Compare',
   FINDER_UNLOCK: 'College Finder',
+  HOME: 'Home page',
 }
 
 export const CHANNEL_LABEL: Record<ChannelName, string> = { GOOGLE_SHEET: 'Sheet', EMAIL: 'Email' }
