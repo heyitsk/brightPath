@@ -4,6 +4,7 @@ import type { ClosingRanks as Ranks, ClosingRanksQuery } from '../../data/colleg
 import { Estimate } from '../shared/Estimate'
 import { checkedOn, formatNumber } from '../shared/format'
 import { CATEGORIES, CATEGORY_LABEL, QUOTAS, QUOTA_LABEL, quotaText, ROUND_LABEL, ROUNDS, type Round } from './closing-rank-labels'
+import { resetForm } from '../shared/reset-form'
 
 type Row = Ranks['rows'][number]
 type Group = { key: string; title: string; rounds: Round[]; categories: string[]; rows: Row[] }
@@ -52,13 +53,12 @@ function cleanQuery(form: HTMLFormElement): URLSearchParams {
 
 export function ClosingRanks({ ranks, filters }: { ranks: Ranks; filters: ClosingRanksQuery }) {
   const submit = useSubmit()
-  // Show the filters the table was loaded with (e.g. after "Clear filters"): React has already moved
-  // each control's default to the new value, so reset() shows it. Not done with a `key`: remounting
-  // duplicated forms in the DOM.
+  // Show the filters the table was loaded with (e.g. after "Clear filters"): resetForm() shows each
+  // control's new default, dropdowns included. Not done with a `key`: remounting duplicated forms in the DOM.
   const formRef = useRef<HTMLFormElement>(null)
   const applied = JSON.stringify(filters)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [applied])
   const send = (form: HTMLFormElement) => submit(cleanQuery(form), { method: 'get', preventScrollReset: true })
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -91,7 +91,7 @@ export function ClosingRanks({ ranks, filters }: { ranks: Ranks; filters: Closin
           <input type="hidden" name="year" value={year} />
         )}
         <div className="filters">
-          <select className="select" name="quota" aria-label="Quota" defaultValue={filters.quota ?? ''}>
+          <select className="select" name="quota" aria-label="Quota" defaultValue={filters.quota ?? ''} data-reset-to={filters.quota ?? ''}>
             <option value="">All quotas</option>
             {QUOTAS.map((q) => (
               <option key={q} value={q}>
@@ -99,7 +99,7 @@ export function ClosingRanks({ ranks, filters }: { ranks: Ranks; filters: Closin
               </option>
             ))}
           </select>
-          <select className="select" name="category" aria-label="Category" defaultValue={filters.category ?? ''}>
+          <select className="select" name="category" aria-label="Category" defaultValue={filters.category ?? ''} data-reset-to={filters.category ?? ''}>
             <option value="">All categories</option>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -107,7 +107,7 @@ export function ClosingRanks({ ranks, filters }: { ranks: Ranks; filters: Closin
               </option>
             ))}
           </select>
-          <select className="select" name="round" aria-label="Round" defaultValue={filters.round ?? ''}>
+          <select className="select" name="round" aria-label="Round" defaultValue={filters.round ?? ''} data-reset-to={filters.round ?? ''}>
             <option value="">All rounds</option>
             {ROUNDS.map((r) => (
               <option key={r} value={r}>
@@ -120,6 +120,7 @@ export function ClosingRanks({ ranks, filters }: { ranks: Ranks; filters: Closin
             name="pwd"
             aria-label="PwD seats"
             defaultValue={filters.pwd === undefined ? '' : String(filters.pwd)}
+            data-reset-to={filters.pwd === undefined ? '' : String(filters.pwd)}
           >
             <option value="">PwD and other seats</option>
             <option value="true">PwD seats only</option>

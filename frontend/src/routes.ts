@@ -8,6 +8,7 @@ export default [
   route('neet-counselling/:state', 'routes/state.tsx'),
   route('news', 'routes/news.tsx'),
   route('news/:slug', 'routes/news-item.tsx'),
+  route('privacy', 'routes/privacy.tsx'),
   // Admin: client-only (clientLoader/clientAction), never server rendered beyond the fallback.
   route('admin/login', 'routes/admin/login.tsx'),
   route('admin/logout', 'routes/admin/logout.tsx'),
@@ -41,6 +42,9 @@ export default [
     route('fx-rates', 'routes/admin/fx-rates.tsx'),
     route('imports', 'routes/admin/imports.tsx'),
     route('imports/:id', 'routes/admin/import.tsx'),
+    // Student enquiries (COUNSELLOR and ADMIN).
+    route('enquiries', 'routes/admin/enquiries.tsx'),
+    route('enquiries/:id', 'routes/admin/enquiry.tsx'),
     // News review (any staff). Under /admin/news: /admin/sources is the college data sources section.
     route('news', 'routes/admin/news.tsx'),
     // News sources (EDITOR and ADMIN). Above 'news/:id', or "sources" would be read as a notice id.

@@ -83,7 +83,7 @@ export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: Clos
           <SourcesList sources={college.sources} />
         </div>
       </div>
-      <TalkToCounsellor />
+      <TalkToCounsellor source="COLLEGE_PAGE" context={{ collegeSlugs: [college.slug] }} />
     </>
   )
 }

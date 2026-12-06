@@ -12,6 +12,7 @@ import { HERO_DEFAULT } from '../components/shared/home'
 import { checkedOn, formatDate, formatInrShort, formatNumber } from '../components/shared/format'
 import { placeName, publicDateLine } from '../components/shared/news'
 import { useSiteConfig } from '../components/site/config'
+import { HOME_SOURCE } from '../components/site/enquiry'
 import { TalkToCounsellor } from '../components/site/TalkToCounsellor'
 import { getCollege, type CollegeCard } from '../data/colleges'
 import { collegeLink } from '../data/navigation'
@@ -130,7 +131,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {sections.map((s, i) => (
         <Fragment key={s.key}>{s.render(i % 2 === 0)}</Fragment>
       ))}
-      <TalkToCounsellor />
+      <TalkToCounsellor source={HOME_SOURCE} />
     </>
   )
 }

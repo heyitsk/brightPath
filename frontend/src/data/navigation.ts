@@ -77,6 +77,7 @@ const LIVE = new Set<string>([
   '/',
   '/neet-rank-predictor',
   '/news',
+  '/privacy',
   ...(PLACE_PAGES_LIVE
     ? [
         ...SAMPLE_COUNTRY_SLUGS.map((slug) => `/mbbs-abroad/${slug}`),

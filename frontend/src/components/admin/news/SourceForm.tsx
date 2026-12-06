@@ -14,12 +14,13 @@ import {
   placeOf,
 } from './sources'
 import type { NewsSource } from './types'
+import { resetForm } from '../../shared/reset-form'
 
 export type SourceFormFailure = { formError?: string; fieldErrors: Record<string, string> }
 
 /**
  * Add or edit a news source. Values are uncontrolled; after a save the saved values are put back
- * with form.reset() (not with a remount `key`, which left stale copies in the DOM).
+ * with resetForm(), dropdowns included (not with a remount `key`, which left stale copies in the DOM).
  */
 export function SourceForm(props: {
   source?: NewsSource
@@ -110,7 +111,7 @@ export function SourceForm(props: {
   const saved = JSON.stringify([fields.map((x) => x.value), config, notes])
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [saved])
 
   const configError = errors.config

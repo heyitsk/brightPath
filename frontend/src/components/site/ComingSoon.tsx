@@ -28,14 +28,20 @@ export function ComingSoon({ siteConfig, year }: ComingSoonData) {
                 <p className="lead" style={{ margin: '12px auto 0' }}>
                   Our full website is coming soon.
                 </p>
-                {OPEN_BEFORE_LAUNCH.map(({ path, label, note }) => (
-                  <div key={path} style={{ marginTop: 16 }}>
-                    <p style={{ margin: '0 auto 20px' }}>{note}</p>
-                    <Link className="btn btn-primary" to={path}>
-                      {label} <Icon name="arrow" />
-                    </Link>
-                  </div>
-                ))}
+                {OPEN_BEFORE_LAUNCH.map(({ path, label, note, asLink }) =>
+                  asLink ? (
+                    <p key={path} className="small" style={{ margin: '20px auto 0' }}>
+                      {note} <Link to={path}>{label}</Link>
+                    </p>
+                  ) : (
+                    <div key={path} style={{ marginTop: 16 }}>
+                      <p style={{ margin: '0 auto 20px' }}>{note}</p>
+                      <Link className="btn btn-primary" to={path}>
+                        {label} <Icon name="arrow" />
+                      </Link>
+                    </div>
+                  ),
+                )}
                 {(phone || email) && (
                   <p
                     style={{

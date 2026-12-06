@@ -22,6 +22,7 @@ import type { ItemBody, NewsItem, NewsStatus } from '../../components/admin/news
 import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { formatDate } from '../../components/shared/format'
 import type { Route } from './+types/news-item'
+import { resetForm } from '../../components/shared/reset-form'
 
 export { SectionError as ErrorBoundary }
 export const handle = { admin: true }
@@ -247,14 +248,14 @@ function ItemForm(props: { item: NewsItem; states: Opt[]; failure?: Failed }) {
     },
   ]
 
-  // The saved values. When they change (a successful save or publish), put them back in the inputs:
-  // React has already moved each input's default to the new value, so reset() shows it. Failed
-  // saves leave this unchanged, so anything still being typed is kept.
-  // Not done with a `key` on the form: remounting duplicated it in the DOM.
+  // The saved values. When they change (a successful save or publish), put them back in the inputs
+  // with resetForm(), which also sets the category and state dropdowns (a plain reset() brought back
+  // their first values, so a second Save undid the first). Failed saves leave this unchanged, so
+  // anything still being typed is kept. Not done with a `key` on the form: remounting duplicated it.
   const saved = JSON.stringify(fields.map((x) => x.value))
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [saved])
 
   return (

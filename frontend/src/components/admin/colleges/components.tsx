@@ -6,6 +6,7 @@ import { showDate, today } from '../crud/util'
 import { Messages } from '../neet/common'
 import { feeYears, MONTHS, PURPOSE_LABEL, PURPOSE_OPTIONS, STATUS_LABEL } from './data'
 import type { College, Status } from './types'
+import { resetForm } from '../../shared/reset-form'
 
 export function CollegeStatusBadge({ status }: { status: Status }) {
   const cls = status === 'READY' ? 'adm-badge on' : status === 'ARCHIVED' ? 'adm-badge off' : 'adm-badge'
@@ -76,7 +77,7 @@ export function SourcesPanel(props: { college: College; sources: Opt[]; failure?
   const linkCount = college.sources.length
   const addRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    addRef.current?.reset()
+    resetForm(addRef.current)
   }, [linkCount])
   return (
     <>

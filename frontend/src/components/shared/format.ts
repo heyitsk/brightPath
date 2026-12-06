@@ -9,6 +9,25 @@ export function formatDate(iso: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`
 }
 
+const INDIA_TIME = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+})
+
+/**
+ * A moment in India time, e.g. "2 Nov 2026, 9:42 pm". Only for text rendered in the browser
+ * (admin pages, a form's answer): server and browser Intl data may differ.
+ */
+export function formatDateTimeIndia(iso: string): string {
+  const parts = Object.fromEntries(INDIA_TIME.formatToParts(new Date(iso)).map((p) => [p.type, p.value]))
+  return `${parts.day} ${MONTHS[Number(parts.month) - 1]} ${parts.year}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod).toLowerCase()}`
+}
+
 /** Shown wherever a "checked on" date is missing, so the gap is visible. */
 export const NO_DATE = 'date not recorded'
 

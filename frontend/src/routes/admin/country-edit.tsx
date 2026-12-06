@@ -38,6 +38,7 @@ import { failure as errorToast, failureMessage, success, useResultToast } from '
 import { canWrite } from '../../components/admin/sections'
 import type { Route } from './+types/country-edit'
 import type { clientLoader as layoutLoader } from './layout'
+import { resetForm } from '../../components/shared/reset-form'
 
 export { SectionError as ErrorBoundary }
 export const handle = { admin: true }
@@ -260,7 +261,7 @@ export default function CountryEdit({ loaderData, actionData }: Route.ComponentP
 
 /**
  * One part of the page content as its own form. After a save of this part, the inputs show the
- * stored values again (React has moved each default; reset() shows it). Other parts' saves and failed
+ * stored values again (resetForm(), dropdowns included). Other parts' saves and failed
  * saves leave what is typed. Not done with a `key`: remounting duplicated the page's forms in the DOM.
  */
 function ContentForm(props: {
@@ -277,7 +278,7 @@ function ContentForm(props: {
   // Only this part's stored values: saving another part must not wipe what is typed here.
   const saved = sectionSnapshot(section, values)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [saved])
   return (
     <Form method="post" className="adm-form adm-wide" ref={formRef} preventScrollReset noValidate>
@@ -302,7 +303,7 @@ function DetailsForm(props: { row: Awaited<ReturnType<typeof clientLoader>>['row
   const saved = JSON.stringify(countries.fields.map((f) => initialValue(f, row)))
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [saved])
   return (
     <Form method="post" className="adm-form" ref={formRef} preventScrollReset>

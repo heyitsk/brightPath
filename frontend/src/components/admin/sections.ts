@@ -8,12 +8,15 @@ export type AdminSection = { label: string; href?: string }
 
 /** The news review queue; the sidebar shows how many notices wait next to it. */
 export const NEWS_HREF = '/admin/news'
+/** Student enquiries: COUNSELLOR and ADMIN only (an EDITOR gets 403 from the API). The sidebar shows the new count. */
+export const ENQUIRIES_HREF = '/admin/enquiries'
 
 /**
  * Admin sections and who may use them. ADMIN always sees everything. No href = coming soon.
  * `roles` may read and write; `readRoles` may only read (the menu shows it to both).
  */
 const SECTIONS: (AdminSection & { roles: Role[]; readRoles?: Role[] })[] = [
+  { label: 'Enquiries', href: ENQUIRIES_HREF, roles: ['COUNSELLOR'] },
   { label: 'Colleges', href: '/admin/colleges', roles: ['EDITOR'] },
   { label: 'Exchange rates', href: '/admin/fx-rates', roles: ['EDITOR'] },
   { label: 'Bulk upload', href: '/admin/imports', roles: ['EDITOR'] },
