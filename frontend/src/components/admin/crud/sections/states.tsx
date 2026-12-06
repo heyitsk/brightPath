@@ -1,5 +1,6 @@
 import { adminApi } from '../../../../api/client.browser'
 import type { paths } from '../../../../api/schema'
+import { PageLink } from '../../states/PageLink'
 import { defineResource } from '../define'
 import type { ReqBody } from '../types'
 import { showDate } from '../util'
@@ -22,6 +23,7 @@ export const states = defineResource<State>({
     { header: 'Live', cell: (r) => (r.isLive ? 'Live' : 'Not live') },
     { header: 'Order', hideSm: true, cell: (r) => String(r.sortOrder) },
     { header: 'Updated', hideSm: true, cell: (r) => showDate(r.updatedAt) },
+    { header: 'Counselling page', cell: (r) => <PageLink id={r.id} /> },
   ],
   fields: [
     { name: 'slug', label: 'Slug', kind: 'text', required: true, fixedOnEdit: true, maxLength: 60, hint: 'Lower-case words joined by hyphens, e.g. tamil-nadu. Used in public URLs.' },

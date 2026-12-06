@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Form, useNavigation } from 'react-router'
 import type { ApiFailure } from '../../../api/errors'
+import { MARKDOWN_HINT } from '../page-editor/body'
+import { MarkdownPreview } from '../page-editor/fields'
 import { FAQ_LIMITS, faqFieldErrors, type AdminFaq } from './faq-body'
 
 type FaqRow = { key: number; question: string; answer: string; isPublished: boolean }
@@ -108,13 +110,14 @@ export function FaqEditor(props: {
                   required
                 />
                 <p className="hint" id={`faq-${r.key}-a-hint`}>
-                  Markdown, no HTML.
+                  {MARKDOWN_HINT}
                 </p>
                 {err[a] && (
                   <p className="err-msg" id={`faq-${r.key}-a-err`}>
                     {err[a]}
                   </p>
                 )}
+                <MarkdownPreview text={r.answer} />
               </div>
               <div className="field">
                 <label className="check" htmlFor={`faq-${r.key}-p`}>

@@ -1,8 +1,10 @@
 import { Icon } from '../Icon'
+import { Markdown } from './Markdown'
 
 /** `sort` is optional: API FAQs come already in order, and a stable sort keeps that order. */
 type FaqItem = { question: string; answer: string; sort?: number }
 
+/** Questions and answers. Answers are staff Markdown (see Markdown.tsx). Renders nothing without questions. */
 export function FaqList({
   faqs,
   title = 'Questions about this college',
@@ -19,14 +21,14 @@ export function FaqList({
       <div className="faq">
         {[...faqs]
           .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
-          .map((f) => (
-            <details key={f.question}>
+          .map((f, i) => (
+            <details key={`${i}-${f.question}`}>
               <summary>
                 {f.question}
                 <Icon name="chevron" />
               </summary>
               <div className="a">
-                <p>{f.answer}</p>
+                <Markdown text={f.answer} />
               </div>
             </details>
           ))}

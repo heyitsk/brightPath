@@ -1,19 +1,19 @@
 /*
-  SAMPLE NAVIGATION DATA.
-  The backend has no navigation endpoint yet (GET /navigation/explore is planned for
-  phase 7). Until then the menus use the labels from the v3 menu previews, and
-  getNavigation() in navigation.server.ts fills in the college counts and lists from
-  GET /colleges/. Components only depend on the Navigation type below.
+  Menu, footer and tab bar data. Countries, states and their colleges come from
+  GET /navigation/explore (see navigation.server.ts); labels and fixed links stay here, as the
+  handoff says. Components only depend on the Navigation type below.
 
-  Every item carries its real future URL and a `published` flag. getNavigation() passes the
-  data through publishedOnly() below, so the menus, footer and tab bar never show an item whose
-  page does not exist yet. The items stay here and come back when their `published` flips.
+  Every item carries its real URL and a `published` flag. A fixed page is published when it is in
+  FIXED_PAGES; a country or state page when the API says it has one (`hasPage`), which means staff
+  published it and the country or state is live. getNavigation() passes the result through
+  publishedOnly(), so the menus, footer and tab bar never show an item whose page does not exist.
 */
 
-import { PLACE_PAGES_LIVE } from '../features'
+import type { paths } from '../api/schema'
 import type { CollegeCard } from './colleges'
-import { SAMPLE_COUNTRY_SLUGS } from './countries'
-import { SAMPLE_STATE_PAGES, SAMPLE_STATE_SLUGS } from './states'
+
+/** GET /navigation/explore. */
+export type ExploreResponse = paths['/navigation/explore']['get']['responses'][200]['content']['application/json']
 
 export type NavItem = {
   label: string
@@ -22,9 +22,9 @@ export type NavItem = {
 }
 
 export type ExploreCountry = NavItem & {
-  /** Number of published colleges in the country; null = unknown, no count is shown. */
+  /** Number of live colleges in the country; null = unknown, no count is shown. */
   total: number | null
-  /** Short alert text, shown as a red mark (e.g. NMC alert on some colleges). */
+  /** Short alert text, shown as a red mark (an NMC alert in the country). */
   alert?: { menu: string; mobile: string }
   /** Colleges shown in the desktop mega menu. */
   colleges: NavItem[]
@@ -33,7 +33,7 @@ export type ExploreCountry = NavItem & {
 }
 
 export type ExploreState = NavItem & {
-  /** Number of published colleges in the state; null = unknown, no count is shown. */
+  /** Number of live colleges in the state; null = unknown, no count is shown. */
   count: number | null
 }
 
@@ -60,6 +60,8 @@ export type Navigation = {
     states: ExploreState[]
     findColleges: NavItem
   }
+  /** Slugs of the country and state pages that exist, for links in page bodies (usePlaceLink()). */
+  pages: { countries: string[]; states: string[] }
   dropdowns: DropMenu[]
   tools: { icon: 'chart' | 'college' | 'scale' | 'book'; item: NavItem }[]
   about: NavItem
@@ -70,24 +72,16 @@ export type Navigation = {
   tabs: { icon: 'chart' | 'college' | 'book' | 'doc' | 'chat'; label: string; item: NavItem; talk?: boolean }[]
 }
 
-/* Pages that are open to the public. Everything else stays unpublished. College pages are not
-   listed here: a college from the API always has a page, so its link is built with collegeLink().
-   Country and state pages count only while PLACE_PAGES_LIVE is on (see features.ts). */
-const LIVE = new Set<string>([
-  '/',
-  '/neet-rank-predictor',
-  '/news',
-  '/privacy',
-  ...(PLACE_PAGES_LIVE
-    ? [
-        ...SAMPLE_COUNTRY_SLUGS.map((slug) => `/mbbs-abroad/${slug}`),
-        ...SAMPLE_STATE_SLUGS.map((slug) => `/neet-counselling/${slug}`),
-      ]
-    : []),
-])
+/* Fixed pages that are open to the public. Everything else with a fixed address stays unpublished.
+   College pages are not listed here: a college from the API always has a page (collegeLink()).
+   Country and state pages are not listed either: they exist when the API says so. */
+const FIXED_PAGES = new Set<string>(['/', '/neet-rank-predictor', '/news', '/privacy'])
 
-/** True when the page at this path exists, so links to it may be followed. */
-export const isLive = (href: string) => LIVE.has(href)
+/** True when the fixed page at this path exists, so links to it may be followed. */
+export const isLive = (href: string) => FIXED_PAGES.has(href)
+
+export const countryHref = (slug: string) => `/mbbs-abroad/${slug}`
+export const stateHref = (slug: string) => `/neet-counselling/${slug}`
 
 /** A link to a college page, for colleges that come from the API (they are always listed). */
 export const collegeLink = (c: Pick<CollegeCard, 'slug' | 'name'>, label = c.name): NavItem => ({
@@ -104,14 +98,22 @@ function slugify(label: string) {
     .replace(/^-|-$/g, '')
 }
 
-function item(label: string, href: string): NavItem {
-  return { label, href, published: LIVE.has(href) }
-}
-const college = (label: string, slug = slugify(label)) => item(label, `/colleges/${slug}`)
-const country = (name: string) => item(`MBBS in ${name}`, `/mbbs-abroad/${slugify(name.replace(/^the /, ''))}`)
-/** States that have a counselling page. Menus list only these, never a state without a page. */
-const states = () => SAMPLE_STATE_PAGES.map((s) => item(s.name, `/neet-counselling/${s.slug}`))
+const item = (label: string, href: string): NavItem => ({ label, href, published: FIXED_PAGES.has(href) })
 const guide = (label: string, slug = slugify(label)) => item(label, `/neet/${slug}`)
+
+/** Columns of the "MBBS Destination" menu. A country not named here goes in the last column. */
+const REGIONS: { title: string; slugs: string[] }[] = [
+  { title: 'Central Asia', slugs: ['kazakhstan', 'kyrgyzstan', 'uzbekistan', 'tajikistan'] },
+  { title: 'Europe', slugs: ['russia', 'georgia', 'armenia', 'poland', 'romania', 'hungary', 'slovakia'] },
+  { title: 'Asia and more', slugs: [] },
+]
+
+/** Colleges each country shows in the phone sheet. */
+const MOBILE_COLLEGES = 4
+/** Coming-soon countries named in the menu's "Coming next" line (the design shows three). */
+const NEXT_COUNTRIES = 3
+/** Country pages named in the footer's "Study MBBS" column. */
+const FOOTER_COUNTRIES = 3
 
 const rankPredictor = item('Rank Predictor', '/neet-rank-predictor')
 const collegeFinder = item('College Finder', '/college-finder')
@@ -121,320 +123,264 @@ const about = item('About', '/about')
 const news = item('News', '/news')
 const contact = item('Contact', '/contact')
 
-function exploreCountry(
-  name: string,
-  colleges: NavItem[],
-  mobileCount: number,
-  alert?: ExploreCountry['alert'],
-): ExploreCountry {
-  return {
-    ...country(name),
-    // Filled in by getNavigation() from GET /colleges/.
-    total: null,
-    alert,
-    colleges,
-    mobileColleges: colleges.slice(0, mobileCount),
+const NO_EXPLORE: ExploreResponse = { countries: [], comingSoon: [], states: [], guides: [], pages: [] }
+
+/**
+ * The whole navigation from the explore data (null = not available: no countries or states).
+ * Before publishedOnly(): unpublished items are still in it.
+ */
+export function buildNavigation(data: ExploreResponse | null, indiaColleges: NavItem[] = []): Navigation {
+  const explore = data ?? NO_EXPLORE
+  const countryPages = explore.countries.filter((c) => c.hasPage)
+  const statePages = explore.states.filter((s) => s.hasPage)
+
+  const countryPage = (c: { slug: string; name: string }): NavItem => ({
+    label: `MBBS in ${c.name}`,
+    href: countryHref(c.slug),
+    published: countryPages.some((p) => p.slug === c.slug),
+  })
+  /** State counselling pages. Menus list only these, never a state without a page. */
+  const statePageItems = statePages.map((s): NavItem => ({ label: s.name, href: stateHref(s.slug), published: true }))
+
+  const countries: ExploreCountry[] = explore.countries.map((c) => {
+    const colleges = c.colleges.map((college) => collegeLink(college, college.shortName ?? college.name))
+    return {
+      ...countryPage(c),
+      total: Number(c.liveCollegeCount),
+      alert: c.nmcAlert ? { menu: 'NMC alert', mobile: 'Alert' } : undefined,
+      colleges,
+      mobileColleges: colleges.slice(0, MOBILE_COLLEGES),
+    }
+  })
+
+  const regionOf = (slug: string) => {
+    const i = REGIONS.findIndex((r) => r.slugs.includes(slug))
+    return i === -1 ? REGIONS.length - 1 : i
   }
-}
+  const destinationColumns = REGIONS.map((r, i) => ({
+    title: r.title,
+    items: countryPages.filter((c) => regionOf(c.slug) === i).map(countryPage),
+  }))
 
-export const SAMPLE_NAVIGATION: Navigation = {
-  explore: {
-    abroadNote: 'Every college is listed in WDOMS. Alerts shown in red.',
-    countries: [
-      exploreCountry(
-        'Russia',
-        [
-          college('Sechenov University, Moscow', 'sechenov-university'),
-          college('Pirogov Russian National Research Medical University'),
-          college('Kazan Federal University'),
-          college('Kazan State Medical University'),
-          college('Bashkir State Medical University'),
-          college('Pavlov First St Petersburg State Medical University'),
+  return {
+    explore: {
+      abroadNote: 'Every college is listed in WDOMS. Alerts shown in red.',
+      countries,
+      nextCountries: explore.comingSoon.slice(0, NEXT_COUNTRIES).map((c) => c.name),
+      indiaNote: 'Fees and closing ranks',
+      indiaColleges,
+      states: statePages.map((s, i) => ({ ...statePageItems[i], count: Number(s.liveCollegeCount) })),
+      findColleges: { ...collegeFinder, label: 'Find my colleges' },
+    },
+    pages: { countries: countryPages.map((c) => c.slug), states: statePages.map((s) => s.slug) },
+
+    dropdowns: [
+      {
+        id: 'dest',
+        label: 'MBBS Destination',
+        title: 'MBBS abroad',
+        intro: 'Country guides with fees, NMC rules and the colleges we have checked.',
+        primary: { ...collegeFinder, label: 'Find colleges for my rank' },
+        columns: destinationColumns,
+        mobileItems: countryPages.map(countryPage),
+        seeAll: item('See all', '/mbbs-abroad'),
+      },
+      {
+        id: 'ug',
+        label: 'NEET UG 2026',
+        title: 'NEET UG 2026',
+        intro: 'Everything from the exam notice to counselling, checked against NTA and MCC notices.',
+        primary: { ...rankPredictor, label: 'Check my likely rank' },
+        columns: [
+          {
+            title: 'Exam info',
+            items: [
+              guide('NEET UG 2026 exam', 'neet-ug-2026'),
+              guide('Exam dates', 'neet-ug-exam-dates'),
+              guide('Exam pattern', 'neet-ug-exam-pattern'),
+              guide('Syllabus', 'neet-ug-syllabus'),
+              guide('Eligibility', 'neet-ug-eligibility'),
+            ],
+          },
+          {
+            title: 'Counselling',
+            items: [guide('MCC All India Quota', 'mcc-all-india-quota'), ...statePageItems, news],
+          },
+          {
+            title: 'Results and tools',
+            items: [
+              rankPredictor,
+              collegeFinder,
+              guide('Cut-off 2026', 'neet-ug-cut-off-2026'),
+              guide('Result 2026', 'neet-ug-result-2026'),
+              guide('Answer key', 'neet-ug-answer-key'),
+              guide('Admit card', 'neet-ug-admit-card'),
+              guide('Previous year papers', 'neet-ug-previous-year-papers'),
+            ],
+          },
         ],
-        4,
-      ),
-      exploreCountry(
-        'Georgia',
-        [
-          college('Tbilisi State Medical University'),
-          college('David Tvildiani Medical University'),
-          college('Batumi Shota Rustaveli State University'),
-          college('University of Georgia, School of Health Sciences', 'university-of-georgia'),
-          college('New Vision University'),
+        mobileItems: [
+          guide('NEET UG 2026 exam', 'neet-ug-2026'),
+          guide('Exam dates', 'neet-ug-exam-dates'),
+          guide('Exam pattern', 'neet-ug-exam-pattern'),
+          guide('Syllabus', 'neet-ug-syllabus'),
+          guide('MCC All India Quota', 'mcc-all-india-quota'),
+          ...statePageItems,
+          news,
+          rankPredictor,
+          collegeFinder,
+          guide('Cut-off 2026', 'neet-ug-cut-off-2026'),
+          guide('Result 2026', 'neet-ug-result-2026'),
         ],
-        4,
-      ),
-      exploreCountry(
-        'Kazakhstan',
-        [
-          college('Asfendiyarov Kazakh National Medical University'),
-          college('Astana Medical University'),
-          college('Karaganda Medical University'),
-          college('Semey Medical University'),
-          college('Al-Farabi Kazakh National University'),
+        seeAll: guide('See all', 'neet-ug'),
+      },
+      {
+        id: 'pg',
+        label: 'NEET PG 2026',
+        title: 'NEET PG 2026',
+        intro: 'Exam and counselling information for MBBS graduates going for MD, MS and diploma seats.',
+        primary: { ...contact, label: 'Talk to a counsellor' },
+        columns: [
+          {
+            title: 'Exam info',
+            items: [
+              guide('NEET PG 2026 exam', 'neet-pg-2026'),
+              guide('Exam date', 'neet-pg-exam-date'),
+              guide('Exam pattern', 'neet-pg-exam-pattern'),
+              guide('Result', 'neet-pg-result'),
+            ],
+          },
+          {
+            title: 'Counselling',
+            items: [
+              guide('MCC NEET PG counselling', 'mcc-neet-pg-counselling'),
+              ...['Maharashtra', 'Bihar', 'Karnataka', 'Uttar Pradesh', 'Madhya Pradesh', 'Rajasthan', 'West Bengal', 'Kerala'].map(
+                (s) => guide(s, `neet-pg-counselling-${slugify(s)}`),
+              ),
+            ],
+          },
+          {
+            title: 'Others',
+            items: [
+              guide('Admit card', 'neet-pg-admit-card'),
+              guide('Syllabus', 'neet-pg-syllabus'),
+              guide('Answer key', 'neet-pg-answer-key'),
+              guide('Previous year papers', 'neet-pg-previous-year-papers'),
+            ],
+          },
         ],
-        4,
-      ),
-      exploreCountry(
-        'Kyrgyzstan',
-        [
-          college('Kyrgyz State Medical Academy'),
-          college('Osh State University'),
-          college('Kyrgyz-Russian Slavic University'),
-          college('International School of Medicine'),
-          college('Asian Medical Institute'),
+        mobileItems: [
+          guide('NEET PG 2026 exam', 'neet-pg-2026'),
+          guide('Exam date', 'neet-pg-exam-date'),
+          guide('Exam pattern', 'neet-pg-exam-pattern'),
+          guide('Result', 'neet-pg-result'),
+          guide('MCC NEET PG counselling', 'mcc-neet-pg-counselling'),
+          guide('Maharashtra', 'neet-pg-counselling-maharashtra'),
+          guide('Bihar', 'neet-pg-counselling-bihar'),
+          guide('Karnataka', 'neet-pg-counselling-karnataka'),
+          guide('Admit card', 'neet-pg-admit-card'),
+          guide('Syllabus', 'neet-pg-syllabus'),
+          guide('Answer key', 'neet-pg-answer-key'),
+          guide('Previous year papers', 'neet-pg-previous-year-papers'),
         ],
-        4,
-      ),
-      exploreCountry(
-        'Uzbekistan',
-        [
-          college('Tashkent State Medical University'),
-          college('Samarkand State Medical University'),
-          college('Bukhara State Medical Institute'),
-          college('Andijan State Medical Institute'),
+        seeAll: guide('See all', 'neet-pg'),
+      },
+      {
+        id: 'exams',
+        label: 'Exams',
+        title: 'Exams',
+        intro: 'The entrance exams before MBBS and the licensing exams after it, in plain words.',
+        primary: { ...contact, label: 'Talk to a counsellor' },
+        columns: [
+          {
+            title: 'After MBBS abroad',
+            items: [
+              guide('FMGE: the screening test', 'fmge'),
+              guide('FMGE dates and pass rates', 'fmge-dates-and-pass-rates'),
+              guide('NExT: what changes', 'next-exam'),
+              guide('Internship in India', 'internship-in-india'),
+            ],
+          },
+          {
+            title: 'Entrance exams',
+            items: [guide('NEET UG', 'neet-ug'), guide('NEET PG', 'neet-pg'), guide('INI-CET', 'ini-cet')],
+          },
+          {
+            title: 'Help',
+            items: [
+              guide('How to prepare', 'how-to-prepare'),
+              guide('Mock tests', 'mock-tests'),
+              guide('Previous year papers', 'previous-year-papers'),
+            ],
+          },
         ],
-        4,
-        { menu: 'NMC alert on some colleges', mobile: 'Alert' },
-      ),
+        mobileItems: [
+          guide('FMGE: the screening test', 'fmge'),
+          guide('FMGE dates and pass rates', 'fmge-dates-and-pass-rates'),
+          guide('NExT: what changes', 'next-exam'),
+          guide('Internship in India', 'internship-in-india'),
+          guide('NEET UG', 'neet-ug'),
+          guide('NEET PG', 'neet-pg'),
+          guide('INI-CET', 'ini-cet'),
+          guide('How to prepare', 'how-to-prepare'),
+          guide('Mock tests', 'mock-tests'),
+          guide('Previous year papers', 'previous-year-papers'),
+        ],
+        seeAll: guide('See all', 'exams'),
+      },
     ],
-    nextCountries: ['Philippines', 'Nepal', 'Bangladesh'],
-    indiaNote: 'Fees and closing ranks',
-    indiaColleges: [],
-    // Filled in by getNavigation() from GET /colleges/.
-    states: states().map((s) => ({ ...s, count: null })),
-    findColleges: { ...collegeFinder, label: 'Find my colleges' },
-  },
 
-  dropdowns: [
-    {
-      id: 'dest',
-      label: 'MBBS Destination',
-      title: 'MBBS abroad',
-      intro: 'Country guides with fees, NMC rules and the colleges we have checked.',
-      primary: { ...collegeFinder, label: 'Find colleges for my rank' },
-      columns: [
-        {
-          title: 'Central Asia',
-          items: ['Kazakhstan', 'Kyrgyzstan', 'Uzbekistan', 'Tajikistan'].map(country),
-        },
-        {
-          title: 'Europe',
-          items: ['Russia', 'Georgia', 'Armenia', 'Poland', 'Romania', 'Hungary', 'Slovakia'].map(country),
-        },
-        {
-          title: 'Asia and more',
-          items: ['Nepal', 'Bangladesh', 'the Philippines', 'China', 'Vietnam', 'the Caribbean'].map(country),
-        },
-      ],
-      mobileItems: [
-        'Kazakhstan', 'Kyrgyzstan', 'Uzbekistan', 'Tajikistan', 'Russia', 'Georgia',
-        'Armenia', 'Poland', 'Nepal', 'Bangladesh', 'the Philippines', 'China',
-      ].map(country),
-      seeAll: item('See all', '/mbbs-abroad'),
-    },
-    {
-      id: 'ug',
-      label: 'NEET UG 2026',
-      title: 'NEET UG 2026',
-      intro: 'Everything from the exam notice to counselling, checked against NTA and MCC notices.',
-      primary: { ...rankPredictor, label: 'Check my likely rank' },
-      columns: [
-        {
-          title: 'Exam info',
-          items: [
-            guide('NEET UG 2026 exam', 'neet-ug-2026'),
-            guide('Exam dates', 'neet-ug-exam-dates'),
-            guide('Exam pattern', 'neet-ug-exam-pattern'),
-            guide('Syllabus', 'neet-ug-syllabus'),
-            guide('Eligibility', 'neet-ug-eligibility'),
-          ],
-        },
-        {
-          title: 'Counselling',
-          items: [
-            guide('MCC All India Quota', 'mcc-all-india-quota'),
-            ...states(),
-            news,
-          ],
-        },
-        {
-          title: 'Results and tools',
-          items: [
-            rankPredictor,
-            collegeFinder,
-            guide('Cut-off 2026', 'neet-ug-cut-off-2026'),
-            guide('Result 2026', 'neet-ug-result-2026'),
-            guide('Answer key', 'neet-ug-answer-key'),
-            guide('Admit card', 'neet-ug-admit-card'),
-            guide('Previous year papers', 'neet-ug-previous-year-papers'),
-          ],
-        },
-      ],
-      mobileItems: [
-        guide('NEET UG 2026 exam', 'neet-ug-2026'),
-        guide('Exam dates', 'neet-ug-exam-dates'),
-        guide('Exam pattern', 'neet-ug-exam-pattern'),
-        guide('Syllabus', 'neet-ug-syllabus'),
-        guide('MCC All India Quota', 'mcc-all-india-quota'),
-        ...states(),
-        news,
-        rankPredictor,
-        collegeFinder,
-        guide('Cut-off 2026', 'neet-ug-cut-off-2026'),
-        guide('Result 2026', 'neet-ug-result-2026'),
-      ],
-      seeAll: guide('See all', 'neet-ug'),
-    },
-    {
-      id: 'pg',
-      label: 'NEET PG 2026',
-      title: 'NEET PG 2026',
-      intro: 'Exam and counselling information for MBBS graduates going for MD, MS and diploma seats.',
-      primary: { ...contact, label: 'Talk to a counsellor' },
-      columns: [
-        {
-          title: 'Exam info',
-          items: [
-            guide('NEET PG 2026 exam', 'neet-pg-2026'),
-            guide('Exam date', 'neet-pg-exam-date'),
-            guide('Exam pattern', 'neet-pg-exam-pattern'),
-            guide('Result', 'neet-pg-result'),
-          ],
-        },
-        {
-          title: 'Counselling',
-          items: [
-            guide('MCC NEET PG counselling', 'mcc-neet-pg-counselling'),
-            ...['Maharashtra', 'Bihar', 'Karnataka', 'Uttar Pradesh', 'Madhya Pradesh', 'Rajasthan', 'West Bengal', 'Kerala'].map(
-              (s) => guide(s, `neet-pg-counselling-${slugify(s)}`),
-            ),
-          ],
-        },
-        {
-          title: 'Others',
-          items: [
-            guide('Admit card', 'neet-pg-admit-card'),
-            guide('Syllabus', 'neet-pg-syllabus'),
-            guide('Answer key', 'neet-pg-answer-key'),
-            guide('Previous year papers', 'neet-pg-previous-year-papers'),
-          ],
-        },
-      ],
-      mobileItems: [
-        guide('NEET PG 2026 exam', 'neet-pg-2026'),
-        guide('Exam date', 'neet-pg-exam-date'),
-        guide('Exam pattern', 'neet-pg-exam-pattern'),
-        guide('Result', 'neet-pg-result'),
-        guide('MCC NEET PG counselling', 'mcc-neet-pg-counselling'),
-        guide('Maharashtra', 'neet-pg-counselling-maharashtra'),
-        guide('Bihar', 'neet-pg-counselling-bihar'),
-        guide('Karnataka', 'neet-pg-counselling-karnataka'),
-        guide('Admit card', 'neet-pg-admit-card'),
-        guide('Syllabus', 'neet-pg-syllabus'),
-        guide('Answer key', 'neet-pg-answer-key'),
-        guide('Previous year papers', 'neet-pg-previous-year-papers'),
-      ],
-      seeAll: guide('See all', 'neet-pg'),
-    },
-    {
-      id: 'exams',
-      label: 'Exams',
-      title: 'Exams',
-      intro: 'The entrance exams before MBBS and the licensing exams after it, in plain words.',
-      primary: { ...contact, label: 'Talk to a counsellor' },
-      columns: [
-        {
-          title: 'After MBBS abroad',
-          items: [
-            guide('FMGE: the screening test', 'fmge'),
-            guide('FMGE dates and pass rates', 'fmge-dates-and-pass-rates'),
-            guide('NExT: what changes', 'next-exam'),
-            guide('Internship in India', 'internship-in-india'),
-          ],
-        },
-        {
-          title: 'Entrance exams',
-          items: [guide('NEET UG', 'neet-ug'), guide('NEET PG', 'neet-pg'), guide('INI-CET', 'ini-cet')],
-        },
-        {
-          title: 'Help',
-          items: [
-            guide('How to prepare', 'how-to-prepare'),
-            guide('Mock tests', 'mock-tests'),
-            guide('Previous year papers', 'previous-year-papers'),
-          ],
-        },
-      ],
-      mobileItems: [
-        guide('FMGE: the screening test', 'fmge'),
-        guide('FMGE dates and pass rates', 'fmge-dates-and-pass-rates'),
-        guide('NExT: what changes', 'next-exam'),
-        guide('Internship in India', 'internship-in-india'),
-        guide('NEET UG', 'neet-ug'),
-        guide('NEET PG', 'neet-pg'),
-        guide('INI-CET', 'ini-cet'),
-        guide('How to prepare', 'how-to-prepare'),
-        guide('Mock tests', 'mock-tests'),
-        guide('Previous year papers', 'previous-year-papers'),
-      ],
-      seeAll: guide('See all', 'exams'),
-    },
-  ],
+    tools: [
+      { icon: 'chart', item: rankPredictor },
+      { icon: 'college', item: collegeFinder },
+      { icon: 'scale', item: compare },
+      { icon: 'book', item: guides },
+    ],
+    about,
+    contact,
+    counsellingCall: { ...contact, label: 'Free counselling call' },
+    whatsappExpert: { ...contact, label: 'WhatsApp an expert' },
 
-  tools: [
-    { icon: 'chart', item: rankPredictor },
-    { icon: 'college', item: collegeFinder },
-    { icon: 'scale', item: compare },
-    { icon: 'book', item: guides },
-  ],
-  about,
-  contact,
-  counsellingCall: { ...contact, label: 'Free counselling call' },
-  whatsappExpert: { ...contact, label: 'WhatsApp an expert' },
+    footer: [
+      {
+        title: 'Tools',
+        items: [{ ...rankPredictor, label: 'NEET Rank Predictor' }, collegeFinder, compare],
+      },
+      {
+        title: 'Study MBBS',
+        items: [
+          ...countryPages.slice(0, FOOTER_COUNTRIES).map(countryPage),
+          item('NEET counselling by state', '/neet-counselling'),
+          news,
+          item('All countries', '/mbbs-abroad'),
+        ],
+      },
+      {
+        title: 'About',
+        items: [
+          { ...about, label: 'About us' },
+          item('How we check colleges', '/about#how-we-check'),
+          contact,
+          item('Privacy policy', '/privacy'),
+          item('Terms', '/terms'),
+          item('Grievance officer', '/contact#grievance'),
+        ],
+      },
+    ],
 
-  footer: [
-    {
-      title: 'Tools',
-      items: [{ ...rankPredictor, label: 'NEET Rank Predictor' }, collegeFinder, compare],
-    },
-    {
-      title: 'Study MBBS',
-      items: [
-        country('Russia'),
-        country('Kazakhstan'),
-        country('Georgia'),
-        item('NEET counselling by state', '/neet-counselling'),
-        news,
-        item('All countries', '/mbbs-abroad'),
-      ],
-    },
-    {
-      title: 'About',
-      items: [
-        { ...about, label: 'About us' },
-        item('How we check colleges', '/about#how-we-check'),
-        contact,
-        item('Privacy policy', '/privacy'),
-        item('Terms', '/terms'),
-        item('Grievance officer', '/contact#grievance'),
-      ],
-    },
-  ],
-
-  tabs: [
-    { icon: 'chart', label: 'Rank', item: rankPredictor },
-    { icon: 'college', label: 'Colleges', item: collegeFinder },
-    { icon: 'book', label: 'Guides', item: guides },
-    { icon: 'doc', label: 'News', item: news },
-    { icon: 'chat', label: 'Talk to us', item: contact, talk: true },
-  ],
+    tabs: [
+      { icon: 'chart', label: 'Rank', item: rankPredictor },
+      { icon: 'college', label: 'Colleges', item: collegeFinder },
+      { icon: 'book', label: 'Guides', item: guides },
+      { icon: 'doc', label: 'News', item: news },
+      { icon: 'chat', label: 'Talk to us', item: contact, talk: true },
+    ],
+  }
 }
 
 /** Navigation before launch: no menus, tabs or footer columns, because the pages they list are not open yet. */
 export const CLOSED_NAVIGATION: Navigation = {
-  ...SAMPLE_NAVIGATION,
-  explore: { ...SAMPLE_NAVIGATION.explore, countries: [], nextCountries: [], indiaColleges: [], states: [] },
+  ...buildNavigation(null),
   dropdowns: [],
   tools: [],
   footer: [],
@@ -444,9 +390,8 @@ export const CLOSED_NAVIGATION: Navigation = {
 type Explore = Navigation['explore']
 
 /**
- * "Study abroad" has something to show: a live abroad college, or a published country page.
- * While PLACE_PAGES_LIVE is off no country page is published, so the whole block (heading,
- * WDOMS line, "Coming next") is shown only when at least one abroad college is listed.
+ * "Study abroad" has something to show: a live country with a page or with a listed college. The
+ * whole block (heading, WDOMS line, "Coming next") is shown only then.
  */
 export const hasAbroad = (explore: Explore) =>
   explore.countries.some((c) => c.published || c.colleges.some((college) => college.published))
@@ -482,8 +427,6 @@ export function publishedOnly(nav: Navigation): Navigation {
     explore: {
       ...nav.explore,
       countries,
-      // "Coming next" names countries whose pages are not open, so it waits for PLACE_PAGES_LIVE.
-      nextCountries: PLACE_PAGES_LIVE ? nav.explore.nextCountries : [],
       indiaColleges: published(nav.explore.indiaColleges),
       states: nav.explore.states.filter((s) => s.published),
     },

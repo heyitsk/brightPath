@@ -99,3 +99,6 @@ export function formatRate(rate: number): string {
   const decimals = trimmed.split('.')[1]?.length ?? 0
   return `₹${decimals >= 2 ? trimmed : rate.toFixed(2)}`
 }
+
+/** True when a text field (Markdown or plain) has something to show. */
+export const hasText = (text: string | null | undefined): text is string => Boolean(text && text.trim())

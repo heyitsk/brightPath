@@ -31,3 +31,24 @@ export function collegePlace(c: CollegeCard): string {
   const where = c.kind === 'INDIA' ? [c.city, c.state?.name].filter(Boolean).join(', ') : c.city
   return c.ownership ? `${where} · ${OWNERSHIP[c.kind][c.ownership]}` : where
 }
+
+const PURPOSE_TITLE: Record<string, string> = {
+  WDOMS: 'WDOMS entry',
+  FEE_NOTICE: 'College fee notice',
+  NMC_NOTICES: 'NMC public notices page',
+  NMC_RECOGNITION: 'NMC recognition list',
+  SEAT_LIST: 'Seat list',
+  COUNSELLING: 'Counselling notice',
+  COLLEGE_WEBSITE: 'College website',
+}
+
+/** A college's sources for the shared "Sources and dates" list; untitled ones are named by purpose. */
+export const collegeSources = (college: CollegePage) =>
+  college.sources.map((s) => ({
+    title: s.title || PURPOSE_TITLE[s.purpose] || s.purpose,
+    url: s.url ?? null,
+    checkedAt: s.checkedAt ?? null,
+  }))
+
+/** Under a college's sources. */
+export const COLLEGE_SOURCES_NOTE = "Spotted something out of date? Tell us and we'll check it. The form is not connected yet."

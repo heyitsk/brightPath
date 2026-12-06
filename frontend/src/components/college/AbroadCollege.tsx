@@ -1,18 +1,18 @@
 import { Fragment, type CSSProperties } from 'react'
-import { collegeLink, isLive } from '../../data/navigation'
+import { collegeLink } from '../../data/navigation'
 import { COMPARE_LIVE } from '../../features'
 import type { AbroadCollegePage, CollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { TalkToCounsellor } from '../site/TalkToCounsellor'
-import { useDisclaimer } from '../site/config'
+import { useDisclaimer, usePlaceLink } from '../site/config'
 import { MissingDisclaimer } from '../site/MissingDisclaimer'
 import { Crumbs } from '../shared/Crumbs'
 import { HOME } from '../shared/home'
 import { Estimate } from '../shared/Estimate'
 import { FaqList } from '../shared/FaqList'
-import { feesChecked, sortedFees } from './college-data'
-import { SourcesList } from './SourcesList'
+import { collegeSources, COLLEGE_SOURCES_NOTE, feesChecked, sortedFees } from './college-data'
+import { SourcesList } from '../shared/SourcesList'
 import {
   checkedOn,
   courseLength,
@@ -47,9 +47,8 @@ const neetRule = (p: AbroadCollegePage['abroad']) => p.eligibility?.[NEET_KEY] ?
 
 
 export function AbroadCollege({ college }: Props) {
-  const countryHref = `/mbbs-abroad/${college.country?.slug ?? ''}`
   const countryName = college.country?.name
-  const country = { label: countryName ? `MBBS in ${countryName}` : 'MBBS abroad', href: countryHref, published: isLive(countryHref) }
+  const country = usePlaceLink().country(college.country?.slug ?? '', countryName ? `MBBS in ${countryName}` : 'MBBS abroad')
   const asideTitle = !countryName || college.nearby.every((r) => r.city === college.city) ? college.city : countryName
   return (
     <>
@@ -66,7 +65,7 @@ export function AbroadCollege({ college }: Props) {
           <Recognition college={college} />
           <Eligibility college={college} />
           <FaqList faqs={college.faqs} />
-          <SourcesList sources={college.sources} />
+          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} />
         </article>
         <aside>
           <div className="visa security sticky-cta">
