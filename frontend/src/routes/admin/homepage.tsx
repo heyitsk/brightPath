@@ -28,6 +28,7 @@ import { PageHead } from '../../components/admin/staff/common'
 import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import { HERO_DEFAULT } from '../../components/shared/home'
 import type { Route } from './+types/homepage'
+import { resetForm } from '../../components/shared/reset-form'
 
 export { SectionError as ErrorBoundary }
 export const handle = { admin: true }
@@ -134,7 +135,7 @@ export default function HomepageAdmin({ loaderData, actionData }: Route.Componen
   const formRef = useRef<HTMLFormElement>(null)
   const doneAt = done?.at
   useEffect(() => {
-    if (doneAt !== undefined) formRef.current?.reset()
+    if (doneAt !== undefined) resetForm(formRef.current)
   }, [doneAt])
 
   return (

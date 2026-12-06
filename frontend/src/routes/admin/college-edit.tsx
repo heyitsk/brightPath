@@ -50,6 +50,7 @@ import { canWrite } from '../../components/admin/sections'
 import { failure as errorToast, failureMessage, success, useResultToast } from '../../components/admin/toast/toast'
 import type { Route } from './+types/college-edit'
 import type { clientLoader as layoutLoader } from './layout'
+import { resetForm } from '../../components/shared/reset-form'
 
 export { SectionError as ErrorBoundary }
 export const handle = { admin: true }
@@ -408,14 +409,14 @@ function DetailsForm(props: { college: College; places: Opt[]; failure?: Failed 
   const row = college as unknown as Row
   const errors = failure?.fieldErrors ?? {}
   const fields = [...commonFields(college.kind), ...(college.kind === 'INDIA' ? INDIA_FIELDS : [...ABROAD_FIELDS, ...ABROAD_MORE_FIELDS])]
-  // The saved values. When they change (a successful save), put them back in the inputs:
-  // React has already moved each input's default to the new value, so reset() shows it. Status
+  // The saved values. When they change (a successful save), put them back in the inputs with
+  // resetForm(), which also gets the dropdowns right (a plain reset() did not). Status
   // actions and failed saves leave this unchanged, so anything still being typed is kept.
   // Not done with a `key` on the form: remounting duplicated it in the DOM.
   const saved = JSON.stringify([fields.map((f) => initialValue(f, row)), college.abroad?.intakeMonths ?? []])
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [saved])
   const input = (f: FieldDef) => (
     <FieldInput

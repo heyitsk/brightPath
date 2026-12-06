@@ -3,12 +3,14 @@ import { apiFor } from '../api/client.server'
 import { safeCall } from '../api/errors'
 import type { components } from '../api/schema'
 import { DataSources } from '../components/rank/DataSources'
-import { isValidScore, PATH, type Category, type DataSourceYear, type RankError } from '../components/rank/labels'
+import { CATEGORIES, isValidScore, PATH, type Category, type DataSourceYear, type RankError } from '../components/rank/labels'
 import { RankForm, type RankQuery } from '../components/rank/RankForm'
 import { RankResult } from '../components/rank/RankResult'
 import { Crumbs } from '../components/shared/Crumbs'
 import { HOME } from '../components/shared/home'
 import { PageError } from '../components/shared/PageError'
+import type { EnquiryContext } from '../components/site/enquiry'
+import { TalkToCounsellor } from '../components/site/TalkToCounsellor'
 import rankStyles from '../styles/pages/rank.css?url'
 import type { Route } from './+types/rank-predictor'
 
@@ -156,8 +158,17 @@ export default function RankPredictor({ loaderData }: Route.ComponentProps) {
 
       <hr className="perf" />
       <DataSources years={years} error={sourcesError} />
+      {/* After a result, so the counsellor gets the score the student just looked up. */}
+      {rank && <TalkToCounsellor source="PREDICTOR" context={enquiryContext(query)} />}
     </>
   )
+}
+
+/** The score and category of the shown result for the enquiry. The server works out the rank itself. */
+function enquiryContext(query: RankQuery): EnquiryContext {
+  // The same default as the lookup above: no category means General.
+  const category = CATEGORIES.find((c) => c.value === (query.category || 'GENERAL'))?.value
+  return { score: query.score, ...(category ? { category } : {}), ...(query.pwd ? { pwd: true } : {}) }
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

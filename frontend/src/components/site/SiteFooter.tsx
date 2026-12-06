@@ -72,6 +72,12 @@ export function SiteFooter() {
           {notGuaranteed ? <p>{notGuaranteed}</p> : <MissingDisclaimer name="NOT_GUARANTEED" />}
           {foreignColleges ? <p>{foreignColleges}</p> : <MissingDisclaimer name="FOREIGN_COLLEGES_NMC" />}
           <p>{companyLine}</p>
+          <p>
+            Designed and maintained by{' '}
+            <a href="https://click72.com/" target="_blank" rel="noopener">
+              Click 72
+            </a>
+          </p>
         </div>
       </div>
     </footer>

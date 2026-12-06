@@ -299,6 +299,7 @@ export function SourceRows({ saved, options, errors }: { saved: PageSource[]; op
                 id={selectId}
                 name={`${p}.sourceId`}
                 value={v.sourceId}
+                data-reset-to={v.sourceId}
                 onChange={(e) => list.set(r.key, { ...v, sourceId: e.target.value })}
                 aria-invalid={errors[`${p}.sourceId`] ? true : undefined}
               >

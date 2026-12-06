@@ -6,11 +6,19 @@ import type { SiteConfig } from './root'
 */
 
 /** The ONE list of public pages open before launch. The coming soon page shows each note and link. */
-export const OPEN_BEFORE_LAUNCH: { path: string; label: string; note: string }[] = [
+/** `asLink`: a small text link instead of a button (vermilion is only for the one primary action). */
+export const OPEN_BEFORE_LAUNCH: { path: string; label: string; note: string; asLink?: boolean }[] = [
   {
     path: '/neet-rank-predictor',
     label: 'NEET Rank Predictor',
     note: 'Meanwhile, check your likely NEET rank with our free predictor.',
+  },
+  {
+    // Open because the predictor's call-back form links to it.
+    path: '/privacy',
+    label: 'Privacy policy',
+    note: 'How we handle your details:',
+    asLink: true,
   },
 ]
 

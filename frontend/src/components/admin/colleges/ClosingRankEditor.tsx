@@ -9,6 +9,7 @@ import type { Opt } from '../crud/types'
 import { showDate } from '../crud/util'
 import { Messages } from '../neet/common'
 import { asRow, CHECKED_FIELD, RANK_FIELDS, type ClosingRank, type RankList, type SourceMode } from './closing-ranks'
+import { resetForm } from '../../shared/reset-form'
 
 /** What the last closing-rank action left behind; `rankId` says which row it was about. */
 export type RankDone = { intent: 'rank-add' | 'rank-update' | 'rank-delete'; message: string; warnings?: string[]; rankId?: string }
@@ -266,16 +267,16 @@ function RankForm(props: {
   const formRef = useRef<HTMLFormElement>(null)
   const [mode, setMode] = useState<SourceMode>('existing')
 
-  // Start again after a save or when another row is chosen: React has already moved each input's
-  // default to the new value, so reset() shows it. Not done with a `key`: remounting duplicated forms
-  // in the DOM. Failed saves leave `resetOn` unchanged, so what was typed is kept.
+  // Start again after a save or when another row is chosen: resetForm() shows each field's new
+  // default (dropdowns included). Not done with a `key`: remounting duplicated forms in the DOM.
+  // Failed saves leave `resetOn` unchanged, so what was typed is kept.
   const [seenReset, setSeenReset] = useState(resetOn)
   if (resetOn !== seenReset) {
     setSeenReset(resetOn)
     setMode('existing')
   }
   useEffect(() => {
-    formRef.current?.reset()
+    resetForm(formRef.current)
   }, [resetOn])
 
   const id = (name: string) => `${idPrefix}-${name}`
@@ -320,6 +321,7 @@ function RankForm(props: {
               id={id('sourceId')}
               name="sourceId"
               defaultValue={row?.source.id ?? ''}
+              data-reset-to={row?.source.id ?? ''}
               aria-invalid={errors.sourceId ? true : undefined}
             >
               <option value="">Choose…</option>

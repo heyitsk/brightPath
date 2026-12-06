@@ -74,7 +74,8 @@ export function FieldInput(props: {
     return (
       <div className={cls}>
         <Label f={f} id={id} />
-        <select className="select" name={f.name} defaultValue={String(value)} required={f.required} {...common}>
+        {/* data-reset-to: see resetForm(); a select's default is not updated after the first render. */}
+        <select className="select" name={f.name} defaultValue={String(value)} data-reset-to={String(value)} required={f.required} {...common}>
           {(!f.required || value === '') && <option value="">{f.emptyLabel ?? (f.required ? 'Choose…' : 'None')}</option>}
           {(options ?? []).map((o) => (
             <option key={o.value} value={o.value} disabled={f.disabledOptions?.includes(o.value)}>

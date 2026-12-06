@@ -100,7 +100,7 @@ export function AbroadCollege({ college }: Props) {
           </div>
         </aside>
       </div>
-      <TalkToCounsellor />
+      <TalkToCounsellor source="COLLEGE_PAGE" context={{ collegeSlugs: [college.slug] }} />
     </>
   )
 }
