@@ -89,6 +89,13 @@ describe("POST /enquiries", () => {
     expect(await enquiryQueue().getJob(deliveryJobId(out.enquiryId, "GOOGLE_SHEET"))).toBeTruthy();
   });
 
+  test("the home page form is saved with source HOME", async () => {
+    const res = await send(form({ source: "HOME", pageUrl: "/" }));
+    expect(res.status).toBe(201);
+    const row = await prisma.enquiry.findUniqueOrThrow({ where: { id: body(res).enquiryId } });
+    expect(row.source).toBe("HOME");
+  });
+
   test("every problem comes back at once, in plain words", async () => {
     const res = await send(form({ name: " A ", phone: "12345", city: "x", consent: false }));
     expect(res.status).toBe(422);

@@ -11,6 +11,7 @@ enum EnquirySource {
   HEADER_CTA
   COUNTRY_PAGE
   STATE_PAGE
+  HOME
 }
 
 enum EnquiryStatus {

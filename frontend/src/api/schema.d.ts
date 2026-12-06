@@ -2055,6 +2055,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/staff-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff to assign enquiries to
+         * @description Active staff accounts (id, name, role), by name, for the enquiry assignee dropdown. No emails or other account details; the full staff list (`/admin/users`) stays ADMIN only. For COUNSELLOR and ADMIN (EDITOR gets 403). Writes need the `X-BP-Admin: 1` header.
+         */
+        get: operations["getAdminStaff-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/enquiries": {
         parameters: {
             query?: never;
@@ -4676,7 +4696,7 @@ export interface operations {
                     /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
                     consent: boolean;
                     /** @enum {string} */
-                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                     /** @description Contact page only: the student's message, at most 1000 characters */
                     message?: string;
                     /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
@@ -4715,7 +4735,7 @@ export interface operations {
                     /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
                     consent: boolean;
                     /** @enum {string} */
-                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                     /** @description Contact page only: the student's message, at most 1000 characters */
                     message?: string;
                     /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
@@ -4754,7 +4774,7 @@ export interface operations {
                     /** @description The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true */
                     consent: boolean;
                     /** @enum {string} */
-                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                    source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                     /** @description Contact page only: the student's message, at most 1000 characters */
                     message?: string;
                     /** @description The page the form was on: a path such as `/colleges/xyz` or a full https:// address. Ignored if it is neither */
@@ -26524,11 +26544,89 @@ export interface operations {
             };
         };
     };
+    "getAdminStaff-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "ADMIN" | "EDITOR" | "COUNSELLOR";
+                        }[];
+                    };
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Logged in but not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getAdminEnquiries: {
         parameters: {
             query?: {
                 status?: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
-                source?: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                source?: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                 assignee?: string;
                 from?: string;
                 to?: string;
@@ -26562,7 +26660,7 @@ export interface operations {
                             phoneMasked: string | null;
                             city: string | null;
                             /** @enum {string} */
-                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                             /** @enum {string} */
                             status: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
                             assignedTo: {
@@ -26699,7 +26797,7 @@ export interface operations {
                             /** @description Contact page only */
                             message: string | null;
                             /** @enum {string} */
-                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                             /** @enum {string} */
                             status: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
                             assignedTo: {
@@ -26764,7 +26862,7 @@ export interface operations {
                                 /** Format: date-time */
                                 receivedAt: string;
                                 /** @enum {string} */
-                                source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                                source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                                 /** @enum {string} */
                                 status: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
                             }[];
@@ -26936,7 +27034,7 @@ export interface operations {
                             /** @description Contact page only */
                             message: string | null;
                             /** @enum {string} */
-                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                            source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                             /** @enum {string} */
                             status: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
                             assignedTo: {
@@ -27001,7 +27099,7 @@ export interface operations {
                                 /** Format: date-time */
                                 receivedAt: string;
                                 /** @enum {string} */
-                                source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE";
+                                source: "FINDER_UNLOCK" | "PREDICTOR" | "COLLEGE_PAGE" | "COMPARE" | "CONTACT" | "HEADER_CTA" | "COUNTRY_PAGE" | "STATE_PAGE" | "HOME";
                                 /** @enum {string} */
                                 status: "NEW" | "CONTACTED" | "CALLBACK_SCHEDULED" | "CLOSED_WON" | "CLOSED_LOST" | "SPAM";
                             }[];

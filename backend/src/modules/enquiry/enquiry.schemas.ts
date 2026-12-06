@@ -16,8 +16,9 @@ export const EnquirySourceSchema = t.Union(
     t.Literal("HEADER_CTA"),
     t.Literal("COUNTRY_PAGE"),
     t.Literal("STATE_PAGE"),
+    t.Literal("HOME"),
   ],
-  { description: "Where on the site the form was sent from. FINDER_UNLOCK is the College Finder's \"see all results\" form" },
+  { description: "Where on the site the form was sent from. FINDER_UNLOCK is the College Finder's \"see all results\" form; HOME is the form on the home page; HEADER_CTA is the \"Talk to a counsellor\" button in the header" },
 );
 
 const slugList = (what: string) =>

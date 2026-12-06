@@ -1,6 +1,6 @@
-# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6)
+# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6) and the enquiry follow-ups (API 0.25.0)
 
-*Last updated 2026-12-02.* API version went from **0.16.3** to **0.24.1**. PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+*Last updated 2026-12-06.* API version went from **0.16.3** to **0.25.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
@@ -194,7 +194,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 `POST /enquiries` connects "Talk to a counsellor" (`components/site/TalkToCounsellor.tsx`), the Contact page and, later, the Finder's unlock form. Counsellor alerts (Sheet + email) are sent in the background by the worker (Phase 6b); the form doesn't wait for them.
 
 **Body:** `name`, `phone`, `city`, `consent` (the `ENQUIRY_CONSENT` checkbox), `source`, plus optional `message`, `pageUrl`, `context` and `website`.
-- `source`: where the form is. One of `HEADER_CTA`, `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK`.
+- `source`: where the form is. One of `HOME` (the form on the home page, new in 0.25.0), `HEADER_CTA` (the "Talk to a counsellor" button in the header), `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK`.
 - `message`: Contact page only.
 - `pageUrl`: the current path.
 - `context`: what the student was doing. Fill in what you have:
@@ -253,7 +253,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 - Opening the page is logged (`enquiry.view`), so don't prefetch details for every row in the list.
 
 **Working an enquiry:**
-- `PATCH /admin/enquiries/{id}` with `{ status }` and/or `{ assignedToId }` (`null` = nobody). Fill the assignee dropdown from the staff list. Assigning is for information only: every counsellor sees every enquiry.
+- `PATCH /admin/enquiries/{id}` with `{ status }` and/or `{ assignedToId }` (`null` = nobody). Fill the assignee dropdown from **`GET /admin/staff-options`** (section 11), which counsellors can read; `/admin/users` is ADMIN only. Assigning is for information only: every counsellor sees every enquiry.
 - `POST /admin/enquiries/{id}/notes` with `{ body }` (1–2000 characters) returns 201 with the note. Notes cannot be edited or deleted, so say so near the box.
 - Statuses: `NEW`, `CONTACTED`, `CALLBACK_SCHEDULED`, `CLOSED_WON`, `CLOSED_LOST`, `SPAM`.
 
@@ -286,6 +286,23 @@ Optional hints near the relevant screens:
 - On the enquiry list, when `channels[]` shows EMAIL not ready because of missing addresses: "Add counsellor addresses in Settings → enquiry.alertEmails".
 
 No public route changed in 0.23.0 or 0.24.1.
+
+---
+
+## 11. Enquiry follow-ups (API 0.25.0, 2026-12-06)
+Two small additions asked for after the enquiry screens (PR #48).
+
+**Staff list for the assignee dropdown:** `GET /admin/staff-options`
+- **Who:** COUNSELLOR and ADMIN (an EDITOR gets 403, like every enquiry route).
+- **Returns:** `{ items: [{ id, name, role }] }`: active staff only, sorted by name. No emails or account details.
+- **Use:** fill the "Assigned to" dropdown on the enquiry detail page and the assignee filter on the list, then send the chosen `id` as `assignedToId`. A counsellor can now assign an enquiry to a colleague; before this only an ADMIN could load names, through `/admin/users`.
+
+**New enquiry source `HOME`:**
+- The callback form on the home page should send `source: "HOME"` instead of `HEADER_CTA`. Keep `HEADER_CTA` for the "Talk to a counsellor" button in the header.
+- Enquiries sent before this change stay `HEADER_CTA`.
+- The Sheet and the alert email show it as "Home page". The admin label `HOME: 'Home page'` was already added to `SOURCE_LABEL` in `components/admin/enquiries/data.ts` so `tsc` passes. Only the form's `source` value is left to change.
+
+No other route changed in 0.25.0.
 
 ---
 

@@ -1,8 +1,10 @@
 import { Elysia, t } from "elysia";
 import { AppError, errorResponses } from "../../lib/errors";
+import { prisma } from "../../lib/prisma";
 import { staffGuard } from "../../plugins/auth";
 import { anonymiseEnquiries, samePhoneIds } from "./enquiry.anonymise";
 import { addNote, enquiryStats, getEnquiry, listDeliveries, listEnquiries, retryDelivery, retryFailed, updateEnquiry } from "./enquiry.admin.service";
+import { StaffRoleSchema } from "../staff/staff.schemas";
 import { EnquirySourceSchema } from "./enquiry.schemas";
 
 // The admin enquiry screens (plan step 6c). Counsellors work enquiries; EDITORs (content staff)
@@ -100,6 +102,22 @@ export const enquiryAdminRoutes = new Elysia({ tags: ["Admin · Enquiries"] })
       ...errorResponses(401, 403),
     },
   })
+  .get(
+    "/admin/staff-options",
+    async () => ({
+      items: await prisma.staffUser.findMany({ where: { isActive: true }, select: { id: true, name: true, role: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    }),
+    {
+      detail: {
+        summary: "Staff to assign enquiries to",
+        description: "Active staff accounts (id, name, role), by name, for the enquiry assignee dropdown. No emails or other account details; the full staff list (`/admin/users`) stays ADMIN only." + note,
+      },
+      response: {
+        200: t.Object({ items: t.Array(t.Object({ id: uuid, name: t.String(), role: StaffRoleSchema })) }),
+        ...errorResponses(401, 403),
+      },
+    },
+  )
   .get("/admin/enquiries", ({ staff, query }) => listEnquiries(staff, query), {
     query: t.Object({
       status: t.Optional(StatusSchema),

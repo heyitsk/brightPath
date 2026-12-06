@@ -422,6 +422,13 @@ Phase 6 is delivered in 4 steps with 4 PRs (plan approved by the owner 2026-12-0
 - Also: Postgres and Redis passwords rotated the same day (ALTER ROLE + new .env + redeploy; no auth errors, data intact) because the first `.env` was printed in a chat.
 - Not done yet: D4 backups (on hold until the owner activates Cloudflare R2; steps in backendPlan.md §8 Phase 8), D5 monitoring, D6 checklist.
 
+### Enquiry follow-ups for the frontend (2026-12-06)
+Asked by the frontend developer after PR #48 (enquiry form and admin screens).
+- **D-266 — `GET /admin/staff-options` for the assignee dropdown.** COUNSELLOR and ADMIN (same guard as the enquiry routes; an EDITOR gets 403). Returns only active staff as `{ id, name, role }`, by name: no email, login or lock details. `/admin/users` stays ADMIN only. Placed with the enquiry routes because its only use is assigning enquiries. *Done.*
+- **D-267 — Enquiry source `HOME`** for the form on the home page (it was sent as `HEADER_CTA`, which now means only the header button). Migration `20261206120000_enquiry_source_home` (`ALTER TYPE ... ADD VALUE`, no data change; older home-page enquiries stay `HEADER_CTA`). Label "Home page" in the Sheet and email. *Done.*
+- **D-268 — One-line frontend edit, an exception to "never edit hand-written frontend code".** The new enum value made `SOURCE_LABEL` in `frontend/src/components/admin/enquiries/data.ts` fail `tsc` (it must list every source), so `HOME: 'Home page'` was added there to keep `main` building. The form itself still sends `HEADER_CTA` until the frontend developer switches it to `HOME`.
+- Result: API 0.25.0; one migration; 644 tests pass (2 new: staff options role matrix and fields, HOME saved). Frontend types regenerated; frontend `tsc` passes. The migration runs on the VPS at the next `deploy.sh`.
+
 ## Discussions and findings
 ### 2026-11-06 — Planning session
 - Read `MBBS-Website-What-We-Build-First.pdf` (4 pages, text) and `MBBS-Previews-v3-Passport.pdf` (18 pages, images only). For the UI PDF I viewed the screens for the menus, rank predictor, college finder, compare, abroad and India college pages, state counselling and enquiry form to extract the data fields. I only skimmed the home, country, guide, about and contact sheets, so their data needs are inferred and should be checked.
