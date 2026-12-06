@@ -1,4 +1,5 @@
 import type { paths } from '../../../api/schema'
+import { countName, diffBody, splitErrors, text, textOrNull } from '../page-editor/body'
 
 type ContentPath = paths['/admin/countries/{id}/content']
 /** `GET /admin/countries/{id}/content`: the page, `missing[]` and `faqs[]`. */
@@ -61,16 +62,6 @@ export function sectionOf(field: string): ContentSection | undefined {
   return CONTENT_SECTIONS.find((s) => (SECTION_FIELDS[s] as string[]).includes(top))
 }
 
-export const MARKDOWN_HINT = 'Markdown, no HTML.'
-
-/** Input id of a content field; the "ready to publish" list links to `#cp-<field>`. */
-export const cpId = (name: string) => `cp-${name}`
-
-/** Hidden input that carries the row count of a list, so empty trailing rows are still read. */
-export const countName = (list: string) => `_n.${list}`
-
-const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim()
-const textOrNull = (form: FormData, name: string) => text(form, name) || null
 
 /** "12,50,000" or "1250000" -> 1250000. Empty -> null. Anything else -> NaN. */
 function wholeNumber(raw: string): number | null {
@@ -211,31 +202,11 @@ export function sectionSnapshot(section: ContentSection, stored: Required<PutBod
 
 /** Only the fields of `read` that differ from what is stored, or null when nothing changed. */
 export function diffContent(read: PutBody, stored: Content): { body: PutBody; count: number } | null {
-  const before = storedBody(stored) as Record<string, unknown>
-  const body: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(read)) {
-    if (JSON.stringify(value) !== JSON.stringify(before[name])) body[name] = value
-  }
-  const count = Object.keys(body).length
-  return count === 0 ? null : { body: body as PutBody, count }
+  return diffBody(read, storedBody(stored) as Record<string, unknown>)
 }
 
-/**
- * API field paths (`/costRows/1/label`, `typicalFeeRange.minInr`) -> the editor's input names. Paths
- * that belong to another section, or to no input, go to `rest` for the section's message.
- */
+/** API field paths -> this section's input names; the rest goes to the toast. */
 export function splitContentErrors(fieldErrors: Record<string, string>, section: ContentSection, inputs: Set<string>) {
-  const byField: Record<string, string> = {}
-  const rest: string[] = []
-  for (const [path, message] of Object.entries(fieldErrors)) {
-    let name = path.replace(/^\//, '').replace(/\//g, '.')
-    if (name === 'typicalFeeRange' || name.startsWith('typicalFeeRange.')) name = 'typicalFeeMinInr'
-    const top = name.split('.')[0]
-    if (sectionOf(name) === section && (inputs.has(name) || (SECTION_FIELDS[section] as string[]).includes(top))) {
-      // A list-level problem ("at most 12") is shown under the list itself.
-      const key = inputs.has(name) ? name : top
-      byField[key] = byField[key] ? `${byField[key]} ${message}` : message
-    } else rest.push(message)
-  }
-  return { byField, rest }
+  const rename = (name: string) => (name === 'typicalFeeRange' || name.startsWith('typicalFeeRange.') ? 'typicalFeeMinInr' : name)
+  return splitErrors(fieldErrors, SECTION_FIELDS[section] as string[], inputs, rename)
 }

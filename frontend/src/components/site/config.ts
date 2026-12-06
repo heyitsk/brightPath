@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import type { PublicRootData } from '../../root'
+import { countryHref, stateHref, type NavItem } from '../../data/navigation'
 
 /** The official name, only for the admin, which loads no site config. Public pages use brand.name. */
 export const ADMIN_BRAND_NAME = 'MBBS Path Finder'
@@ -36,4 +37,22 @@ export function mailHref(email: string | null) {
 /** Disclaimer text by key from /site/config. Never fall back to a typed copy. */
 export function useDisclaimer(key: string) {
   return useSiteConfig().disclaimers[key]?.text ?? null
+}
+
+/**
+ * Links to country and state pages in page bodies (breadcrumbs, "NEET counselling: UP"…). They
+ * link only when the page exists, as GET /navigation/explore reports it; otherwise MenuLink shows
+ * plain text.
+ */
+export function usePlaceLink() {
+  const { pages } = useRootData().navigation
+  return {
+    country: (slug: string, label: string): NavItem => ({ label, href: countryHref(slug), published: pages.countries.includes(slug) }),
+    state: (slug: string, label: string): NavItem => ({ label, href: stateHref(slug), published: pages.states.includes(slug) }),
+  }
+}
+
+/** True once any country is live on the site (with a page or a listed college). */
+export function useHasAbroad() {
+  return useRootData().navigation.explore.countries.length > 0
 }

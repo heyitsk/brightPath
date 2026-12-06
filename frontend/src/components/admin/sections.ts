@@ -20,7 +20,8 @@ const SECTIONS: (AdminSection & { roles: Role[]; readRoles?: Role[] })[] = [
   { label: 'Colleges', href: '/admin/colleges', roles: ['EDITOR'] },
   { label: 'Exchange rates', href: '/admin/fx-rates', roles: ['EDITOR'] },
   { label: 'Bulk upload', href: '/admin/imports', roles: ['EDITOR'] },
-  { label: 'States', href: '/admin/states', roles: ['EDITOR'] },
+  // A COUNSELLOR may read the states and their counselling pages, not change them.
+  { label: 'States', href: '/admin/states', roles: ['EDITOR'], readRoles: ['COUNSELLOR'] },
   { label: 'Countries', href: '/admin/countries', roles: ['EDITOR'] },
   { label: 'Sources', href: '/admin/sources', roles: ['EDITOR'] },
   { label: 'NMC notices', href: '/admin/nmc-notices', roles: ['EDITOR'] },

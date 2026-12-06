@@ -4,20 +4,13 @@ import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall, type ApiFailure } from '../../api/errors'
 import { MonthChecks } from '../../components/admin/colleges/components'
 import { loadSourceOptions } from '../../components/admin/colleges/data'
-import {
-  ContentField,
-  ContentStatusBadge,
-  CostRows,
-  ListEditor,
-  PublishPanel,
-  RuleRows,
-  SourceRows,
-} from '../../components/admin/countries/components'
+import { CostRows, ListEditor, RuleRows } from '../../components/admin/countries/components'
 import {
   CONTENT_SECTIONS,
   diffContent,
   LIMITS,
   readSection,
+  sectionOf,
   sectionSnapshot,
   splitContentErrors,
   storedBody,
@@ -25,6 +18,10 @@ import {
   type CountryPage,
 } from '../../components/admin/countries/content-body'
 import { FieldInput } from '../../components/admin/crud/fields'
+import { cpId, fieldsOf } from '../../components/admin/page-editor/body'
+import { ContentField, StatusBadge } from '../../components/admin/page-editor/fields'
+import { PublishPanel } from '../../components/admin/page-editor/PublishPanel'
+import { SourceRows } from '../../components/admin/page-editor/rows'
 import { buildBody, initialValue } from '../../components/admin/crud/form-data'
 import { RequireSection } from '../../components/admin/crud/RequireSection'
 import { loadOrThrow, loadRecord } from '../../components/admin/crud/runtime'
@@ -69,9 +66,6 @@ const SAVED: Record<ContentSection, string> = {
   sources: 'Sources saved.',
   meta: 'Authors, image and SEO saved.',
 }
-
-const fieldsOf = (error: unknown) =>
-  (error as { error?: { fields?: { path: string; message: string }[] } } | undefined)?.error?.fields ?? []
 
 /** Every button names its intent; content forms also name their section, so only that part is sent. */
 export async function clientAction({ params, request }: Route.ClientActionArgs): Promise<Done | Failed> {
@@ -173,7 +167,7 @@ export default function CountryEdit({ loaderData, actionData }: Route.ComponentP
       <h1 style={{ marginTop: 0 }}>{name}</h1>
       <Facts
         rows={[
-          ['Country page', <ContentStatusBadge key="s" status={content.status} />],
+          ['Country page', <StatusBadge key="s" status={content.status} />],
           ['Country', page.country.status === 'LIVE' ? 'Live' : 'Coming soon'],
           ['Public address', `/mbbs-abroad/${page.country.slug}`],
           ['Published', showDate(content.publishedAt)],
@@ -183,7 +177,18 @@ export default function CountryEdit({ loaderData, actionData }: Route.ComponentP
       {readOnly && <p className="hint">Your role can see this page but not change it.</p>}
 
       <h2>Ready to publish</h2>
-      <PublishPanel page={page} readOnly={readOnly} />
+      <PublishPanel
+        status={content.status}
+        missing={page.missing}
+        anchorOf={(field) => (sectionOf(field) ? cpId(field === 'typicalFeeRange' ? 'typicalFeeMinInr' : field.split('.')[0]) : undefined)}
+        notLiveNote={
+          page.country.status === 'LIVE'
+            ? undefined
+            : `${page.country.name} is Coming soon, so the page stays off the site even when published. It shows once the country is set to Live under Country details.`
+        }
+        previewHref={`/mbbs-abroad/${page.country.slug}`}
+        readOnly={readOnly}
+      />
 
       <h2 style={{ marginTop: 32 }}>Country details</h2>
       <DetailsForm row={row} failure={failFor('details')} readOnly={readOnly} />
@@ -233,7 +238,7 @@ export default function CountryEdit({ loaderData, actionData }: Route.ComponentP
       <ContentForm section="sources" page={page} failure={failFor('sources')} readOnly={readOnly}>
         {(err, v) => (
           <>
-            <SourceRows saved={page.content.sources} options={sources} errors={err} />
+            <SourceRows saved={page.content.sources} options={sources} errors={err} max={LIMITS.sources} />
             <ContentField name="lastCheckedAt" label="Whole page last checked on" type="date" max={today()} value={v.lastCheckedAt ?? ''} error={err.lastCheckedAt} hint="When the whole page was last checked against its sources. Not in the future." />
           </>
         )}

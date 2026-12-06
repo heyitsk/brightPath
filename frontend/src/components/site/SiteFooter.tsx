@@ -1,13 +1,11 @@
-import { PLACE_PAGES_LIVE } from '../../features'
 import { Icon } from '../Icon'
 import { MenuLink } from './MenuLink'
-import { mailHref, telHref, useDisclaimer, useRootData } from './config'
+import { mailHref, telHref, useDisclaimer, useHasAbroad, useRootData } from './config'
 import { MissingDisclaimer } from './MissingDisclaimer'
 
-/** India only while the country and state pages are hidden (PLACE_PAGES_LIVE in features.ts). */
-const FOOTER_BLURB = PLACE_PAGES_LIVE
-  ? 'Counselling for MBBS admission in India and abroad. We show where every number comes from and when we last checked it.'
-  : 'Counselling for MBBS admission in India. We show where every number comes from and when we last checked it.'
+/** India only until a country is live on the site (GET /navigation/explore). */
+const blurb = (abroad: boolean) =>
+  `Counselling for MBBS admission in ${abroad ? 'India and abroad' : 'India'}. We show where every number comes from and when we last checked it.`
 
 export function SiteFooter() {
   const { siteConfig, navigation, year } = useRootData()
@@ -17,6 +15,7 @@ export function SiteFooter() {
   const companyLine = [legalName ? `© ${year} ${legalName}` : `© ${year}`, registrationDetails].filter(Boolean).join(' · ')
   const notGuaranteed = useDisclaimer('NOT_GUARANTEED')
   const foreignColleges = useDisclaimer('FOREIGN_COLLEGES_NMC')
+  const abroad = useHasAbroad()
 
   return (
     <footer className="foot">
@@ -28,7 +27,7 @@ export function SiteFooter() {
                 {brand}
               </p>
             )}
-            <p style={{ color: 'var(--cover-muted)' }}>{FOOTER_BLURB}</p>
+            <p style={{ color: 'var(--cover-muted)' }}>{blurb(abroad)}</p>
             <ul>
               {phone && (
                 <li>

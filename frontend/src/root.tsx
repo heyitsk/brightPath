@@ -23,7 +23,6 @@ import { tabBarItems } from './components/site/tabs'
 import { SampleBand, TopBar } from './components/site/TopBar'
 import { CLOSED_NAVIGATION } from './data/navigation'
 import { getNavigation } from './data/navigation.server'
-import { isHiddenPlacePage } from './features'
 import { COMING_SOON, isAdminPath, isOpenBeforeLaunch, type ComingSoonData } from './launch'
 import stylesheet from './styles/app.css?url'
 import archivoLatin from './styles/fonts/archivo-latin.woff2?url'
@@ -67,15 +66,7 @@ const launchGate: Route.MiddlewareFunction = async ({ request, url, context }) =
   throw data(page, { status: 200 })
 }
 
-/**
- * Country and state pages answer the normal 404 page while PLACE_PAGES_LIVE is off (features.ts).
- * After the gate, so before launch they still show coming soon like every other closed page.
- */
-const hiddenPlacePages: Route.MiddlewareFunction = ({ url }) => {
-  if (isHiddenPlacePage(url.pathname)) throw data(null, { status: 404 })
-}
-
-export const middleware: Route.MiddlewareFunction[] = [noStoreBeforeLaunch, launchGate, hiddenPlacePages]
+export const middleware: Route.MiddlewareFunction[] = [noStoreBeforeLaunch, launchGate]
 
 /** The coming soon page's content when that is what the gate threw, else null. */
 function comingSoonFrom(error: unknown): ComingSoonData | null {
@@ -97,8 +88,8 @@ export const meta: Route.MetaFunction = ({ error }) => {
 /**
  * Site config (brand, contact slots, finder gate size, disclaimer texts) and menu data
  * for every page. Disclaimer and regulator wording must come from /site/config, never be
- * typed into the frontend. Navigation labels are SAMPLE until GET /navigation/explore exists;
- * getNavigation() never throws, so only a /site/config failure stops the page.
+ * typed into the frontend. Menus come from GET /navigation/explore; getNavigation() never
+ * throws, so only a /site/config failure stops the page.
  */
 export async function loader({ request, url, context }: Route.LoaderArgs) {
   // The admin area is client-only and must keep working when the site API is down.

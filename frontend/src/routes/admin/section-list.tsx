@@ -26,7 +26,7 @@ export default function SectionList({ params, loaderData }: Route.ComponentProps
   const cfg = getResource(params.section)
   const role = useRouteLoaderData<typeof layoutLoader>('routes/admin/layout')?.user.role
   const href = `/admin/${cfg.key}`
-  // The States list is open to every role in the API (for the news filters); the page is not.
+  // Who may open the list is decided in sections.ts (a COUNSELLOR may read States, for example).
   return (
     <RequireSection href={href}>
       <ResourceList

@@ -1,8 +1,8 @@
-import { isLive } from '../../data/navigation'
 import { COMPARE_LIVE } from '../../features'
 import type { ClosingRanks as Ranks, ClosingRanksQuery, CollegePage, IndiaCollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
+import { usePlaceLink } from '../site/config'
 import { TalkToCounsellor } from '../site/TalkToCounsellor'
 import { Crumbs } from '../shared/Crumbs'
 import { HOME } from '../shared/home'
@@ -10,8 +10,8 @@ import { Estimate } from '../shared/Estimate'
 import { FaqList } from '../shared/FaqList'
 import { About } from './AbroadCollege'
 import { ClosingRanks } from './ClosingRanks'
-import { feesChecked, sortedFees } from './college-data'
-import { SourcesList } from './SourcesList'
+import { collegeSources, COLLEGE_SOURCES_NOTE, feesChecked, sortedFees } from './college-data'
+import { SourcesList } from '../shared/SourcesList'
 import { checkedOn, formatDate, formatInr, formatInrShort, NO_DATE, NOT_RECORDED } from '../shared/format'
 
 type Props = { college: IndiaCollegePage }
@@ -21,9 +21,10 @@ const OWNERSHIP = { GOVERNMENT: 'Government', PRIVATE: 'Private', DEEMED: 'Deeme
 /** The source with this purpose, e.g. SEAT_LIST or COUNSELLING. */
 const source = (college: CollegePage, purpose: string) => college.sources.find((s) => s.purpose === purpose)
 
-const counsellingLink = (college: IndiaCollegePage, label: string) => {
-  const href = `/neet-counselling/${college.state?.slug ?? ''}`
-  return { label, href, published: isLive(href) }
+/** The state's counselling page; a plain label while that page does not exist. */
+function useCounsellingLink(college: IndiaCollegePage, label: string) {
+  const place = usePlaceLink()
+  return place.state(college.state?.slug ?? '', label)
 }
 
 const seats = (p: IndiaCollegePage['india']) => (p.mbbsSeats != null ? Number(p.mbbsSeats) : NOT_RECORDED)
@@ -57,7 +58,7 @@ function bondText(bond: IndiaCollegePage['india']['serviceBond']): { short: stri
 export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: ClosingRanksQuery | null }) {
   const { college, ranks, filters } = props
   const place = college.state?.name ?? college.country?.name
-  const counselling = counsellingLink(college, place ? `NEET counselling: ${place}` : 'NEET counselling')
+  const counselling = useCounsellingLink(college, place ? `NEET counselling: ${place}` : 'NEET counselling')
   return (
     <>
       <div className="wrap">
@@ -80,7 +81,7 @@ export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: Clos
           <SeatRoute college={college} />
           {college.description && !fitsHeader(college.description) && <About text={college.description} />}
           <FaqList faqs={college.faqs} />
-          <SourcesList sources={college.sources} />
+          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} />
         </div>
       </div>
       <TalkToCounsellor source="COLLEGE_PAGE" context={{ collegeSlugs: [college.slug] }} />
@@ -300,7 +301,7 @@ function HospitalAndTraining({ college }: Props) {
 function SeatRoute({ college }: Props) {
   const p = college.india
   const checked = source(college, 'COUNSELLING')?.checkedAt ?? null
-  const guide = counsellingLink(college, `How ${college.state?.name ?? 'state'} counselling works`)
+  const guide = useCounsellingLink(college, `How ${college.state?.name ?? 'state'} counselling works`)
   return (
     <>
       <h2>How to get a seat here</h2>
