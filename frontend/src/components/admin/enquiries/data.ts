@@ -1,7 +1,7 @@
 import { adminApi } from '../../../api/client.browser'
 import { safeCall } from '../../../api/errors'
 import type { Opt } from '../crud/types'
-import type { ChannelName, DeliveryStatus, EnquirySource, EnquiryStatus, StaffList } from './types'
+import type { ChannelName, DeliveryStatus, EnquirySource, EnquiryStatus, StaffOptions } from './types'
 
 /** Whole numbers arrive as string | number. */
 export const n = (v: string | number | null | undefined) => Number(v ?? 0)
@@ -35,22 +35,22 @@ export const DELIVERY_LABEL: Record<DeliveryStatus, string> = { PENDING: 'waitin
 
 /* ---------------------------------------------------------------------------------------------
    Who an enquiry can be assigned to. The ONE source for the detail page's dropdown and the
-   list's "Assigned to" filter. Today only an ADMIN can read the staff list (/admin/users); a
-   COUNSELLOR gets 403 there and is offered Nobody, Me and the current assignee. When the API
-   gives counsellors a staff list, change loadAssignableStaff() and nothing else.
+   list's "Assigned to" filter. GET /admin/staff-options (API 0.25.0) gives COUNSELLOR and ADMIN
+   every active staff member. If it cannot be read (a failed call), the choices fall back to
+   Nobody, Me and the current assignee.
    --------------------------------------------------------------------------------------------- */
 
 type Person = { id: string; name: string }
 
-/** Active staff who can be assigned, or null when this role cannot read the staff list. */
+/** Active staff who can be assigned (the API lists only active accounts), or null when the list could not be read. */
 export async function loadAssignableStaff(): Promise<Opt[] | null> {
-  const result = await safeCall(adminApi.GET('/admin/users'))
-  const data = (result as { data?: StaffList }).data
+  const result = await safeCall(adminApi.GET('/admin/staff-options'))
+  const data = (result as { data?: StaffOptions }).data
   if (!result.response.ok || !data) return null
-  return data.items.filter((u) => u.isActive).map((u) => ({ value: u.id, label: u.name }))
+  return data.items.map((u) => ({ value: u.id, label: u.name }))
 }
 
-/** The fallback when the staff list is not readable: me, and whoever has it now. */
+/** The fallback when the staff list could not be read: me, and whoever has it now. */
 function knownPeople(me: Person, current: Person | null): Opt[] {
   const people = [{ value: me.id, label: `${me.name} (me)` }]
   if (current && current.id !== me.id) people.push({ value: current.id, label: current.name })

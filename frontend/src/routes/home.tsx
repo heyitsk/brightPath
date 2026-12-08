@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { CollegeMarks, CollegeRecord } from '../components/college/CollegeRecord'
 import { collegePlace, feesChecked, isIndia } from '../components/college/college-data'
 import { isValidScore, num, PATH } from '../components/rank/labels'
+import { GuideList } from '../components/pages/GuideList'
 import { MenuLink } from '../components/site/MenuLink'
 import { HERO_DEFAULT } from '../components/shared/home'
 import { checkedOn, formatDate, formatInrShort, formatNumber } from '../components/shared/format'
@@ -17,6 +18,8 @@ import { TalkToCounsellor } from '../components/site/TalkToCounsellor'
 import { getCollege, type CollegeCard } from '../data/colleges'
 import { collegeLink } from '../data/navigation'
 import { latestNews, type NewsCard } from '../data/news'
+import { GUIDES_PATH } from '../data/page-paths'
+import type { GuideCard } from '../data/pages.server'
 import homeStyles from '../styles/pages/home.css?url'
 import type { Route } from './+types/home'
 
@@ -33,6 +36,8 @@ export const meta: Route.MetaFunction = () => [
 
 /** College cards on the home page. */
 const COLLEGES_SHOWN = 6
+/** Guides on the home page, the first ones in the staff's order. */
+const GUIDES_SHOWN = 6
 /** The numbers strip shows a count only once it is big enough to mean something to a parent. */
 const MIN_COLLEGES_SHOWN = 50
 const MIN_NOTICES_SHOWN = 20
@@ -77,16 +82,19 @@ async function stampFacts(api: ServerApi, slug: string): Promise<StampFacts | nu
  * - College cards: the admin's featured colleges (Indian only, as only Indian college pages are
  *   public), else the first ready Indian colleges. The first one is also the hero record and the
  *   stamp example.
+ * - The first published guides, in the staff's order.
  * No call can break the page: a failure only hides its section.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const api = apiFor(request)
   const featured = (context.get(siteConfigContext)?.data?.featured.colleges ?? []).filter((c) => c.kind === 'INDIA')
-  const [sources, news, ready] = await Promise.all([
+  const [sources, news, ready, guideList] = await Promise.all([
     safeCall(api.GET('/neet/data-sources')),
     latestNews(api),
     safeCall(api.GET('/colleges/', { params: { query: { kind: 'INDIA', pageSize: COLLEGES_SHOWN } } })),
+    safeCall(api.GET('/guides')),
   ])
+  const guides: GuideCard[] = 'data' in guideList && guideList.data ? guideList.data.items.slice(0, GUIDES_SHOWN) : []
   const years = 'data' in sources && sources.data ? sources.data.years.map((y) => String(num(y.year))) : []
   const readyList = 'data' in ready && ready.data ? ready.data : null
   const colleges: CollegeCard[] = (featured.length ? featured : (readyList?.items ?? [])).slice(0, COLLEGES_SHOWN)
@@ -98,13 +106,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     collegeTotal: readyList ? Number(readyList.total) : 0,
     colleges,
     stamps,
+    guides,
   }
 }
 
 const rot = (deg: string) => ({ '--rot': deg }) as CSSProperties
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { years, notices, noticeTotal, collegeTotal, colleges, stamps } = loaderData
+  const { years, notices, noticeTotal, collegeTotal, colleges, stamps, guides } = loaderData
 
   // Sections below the hero, only those with data. Backgrounds alternate over the ones shown,
   // so a hidden section never leaves two bands of the same colour side by side.
@@ -113,10 +122,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     ...(colleges.length ? [{ key: 'colleges', render: (band: boolean) => <FeaturedColleges band={band} colleges={colleges} /> }] : []),
     ...(stamps ? [{ key: 'stamps', render: (band: boolean) => <StampExplainer band={band} facts={stamps} /> }] : []),
     /*
-      MBBS abroad / MBBS in India destinations and NEET guides come back here once the country,
-      state and guide pages are live: GET /countries + /site/config featured.countries,
-      GET /counselling/states and GET /guides (docs/frontend-handoff-2026-12.md, sections 3 to 5).
+      MBBS abroad / MBBS in India destinations come back here once the country and state pages
+      are live: GET /countries + /site/config featured.countries and GET /counselling/states
+      (docs/frontend-handoff-2026-12.md, sections 3 and 4).
     */
+    ...(guides.length ? [{ key: 'guides', render: (band: boolean) => <Guides band={band} guides={guides} /> }] : []),
     ...(notices.length ? [{ key: 'notices', render: (band: boolean) => <LatestNotices band={band} notices={notices} /> }] : []),
   ]
 
@@ -407,6 +417,26 @@ function StampExplainer({ band, facts }: { band: boolean; facts: StampFacts }) {
             </div>
           )}
         </div>
+      </div>
+    </section>
+  )
+}
+
+/** The first published guides from GET /guides. Only rendered when there is at least one. */
+function Guides({ band, guides }: { band: boolean; guides: GuideCard[] }) {
+  return (
+    <section className={sectionClass(band)}>
+      <div className="wrap">
+        <div className="section-head">
+          <h2>NEET guides in plain words</h2>
+          <p>Written by our counsellors, checked against the official notice, with the date of the last check.</p>
+        </div>
+        <GuideList guides={guides} />
+        <p style={{ marginTop: 20 }}>
+          <Link className="link-arrow" to={GUIDES_PATH}>
+            All guides <Icon name="arrow" size={16} />
+          </Link>
+        </p>
       </div>
     </section>
   )

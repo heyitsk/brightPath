@@ -9,10 +9,10 @@ export type EnquiryContext = NonNullable<EnquiryBody['context']>
 export type EnquiryReceived = Post['responses'][201]['content']['application/json']
 
 /**
- * The source the home page's form sends. The API has no HOME value yet; change this one line
- * to 'HOME' once it does.
+ * The source the home page's form sends (API 0.25.0). HEADER_CTA is kept for a "Talk to a
+ * counsellor" form opened from the header; enquiries sent before 0.25.0 stay HEADER_CTA.
  */
-export const HOME_SOURCE: EnquirySource = 'HEADER_CTA'
+export const HOME_SOURCE: EnquirySource = 'HOME'
 
 export type EnquiryResult =
   | { kind: 'ok'; data: EnquiryReceived }

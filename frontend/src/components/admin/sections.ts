@@ -23,6 +23,8 @@ const SECTIONS: (AdminSection & { roles: Role[]; readRoles?: Role[] })[] = [
   // A COUNSELLOR may read the states and their counselling pages, not change them.
   { label: 'States', href: '/admin/states', roles: ['EDITOR'], readRoles: ['COUNSELLOR'] },
   { label: 'Countries', href: '/admin/countries', roles: ['EDITOR'] },
+  // The API lets every staff role read pages; this screen is for writers only.
+  { label: 'Pages & guides', href: '/admin/pages', roles: ['EDITOR'] },
   { label: 'Sources', href: '/admin/sources', roles: ['EDITOR'] },
   { label: 'NMC notices', href: '/admin/nmc-notices', roles: ['EDITOR'] },
   { label: 'Counselling bodies', href: '/admin/counselling-bodies', roles: ['EDITOR'], readRoles: ['COUNSELLOR'] },

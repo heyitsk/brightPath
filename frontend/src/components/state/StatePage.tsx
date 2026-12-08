@@ -117,7 +117,7 @@ export function StatePage({ page }: Props) {
         <CollegeTable page={page} />
         <Steps page={page} />
         <FaqList title={`Questions about ${state.name} counselling`} faqs={page.faqs} />
-        <SourcesList sources={page.sources} />
+        <SourcesList sources={page.sources} layout="columns" />
         <p className="small muted" style={{ marginTop: 24 }}>
           {page.meta.disclaimer.text}
         </p>

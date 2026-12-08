@@ -1,4 +1,5 @@
-import type { ServerApi } from '../api/client.server'
+import { createContext, type RouterContextProvider } from 'react-router'
+import { apiFor, type ServerApi } from '../api/client.server'
 import { listColleges } from './colleges'
 import { buildNavigation, collegeLink, publishedOnly, type ExploreResponse, type Navigation, type NavItem } from './navigation'
 
@@ -11,10 +12,32 @@ import { buildNavigation, collegeLink, publishedOnly, type ExploreResponse, type
  * Never throws: if a call fails, its part is left out (no countries, states or place-page links,
  * or no Indian colleges) and the rest of the site keeps working.
  */
-export async function getNavigation(api: ServerApi): Promise<Navigation> {
-  const [explore, india] = await Promise.all([loadExplore(api), loadIndiaColleges(api)])
-  return publishedOnly(buildNavigation(explore, india))
+export async function getNavigation(api: ServerApi, explore: ExploreLoader): Promise<Navigation> {
+  const [data, india] = await Promise.all([explore(), loadIndiaColleges(api)])
+  return publishedOnly(buildNavigation(data, india))
 }
+
+/** GET /navigation/explore for this request, fetched at most once; null when it failed. */
+export type ExploreLoader = () => Promise<ExploreResponse | null>
+
+/**
+ * This request's explore loader. The root middleware sets it; the root loader (menus) and page
+ * loaders that need to know which pages exist (About, Contact, How we check) share its one call.
+ */
+export const exploreContext = createContext<ExploreLoader | null>(null)
+
+export function lazyExplore(api: ServerApi): ExploreLoader {
+  let call: Promise<ExploreResponse | null> | undefined
+  return () => (call ??= loadExplore(api))
+}
+
+/** This request's shared explore loader (a fresh one if the middleware did not set it). */
+export function exploreLoaderFor(request: Request, context: Readonly<RouterContextProvider>): ExploreLoader {
+  return context.get(exploreContext) ?? lazyExplore(apiFor(request))
+}
+
+/** The explore data for a page loader, from the request's one shared call. */
+export const exploreFor = (request: Request, context: Readonly<RouterContextProvider>) => exploreLoaderFor(request, context)()
 
 async function loadExplore(api: ServerApi): Promise<ExploreResponse | null> {
   try {
