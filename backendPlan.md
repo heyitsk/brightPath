@@ -345,6 +345,11 @@ Scope: the India half of `POST /finder/search`, the plain-words parser (`GET /fi
 
 **5. Tests.** Visibility (BASIC on page and Finder, absent from directory/sitemap/nearby/navigation, `indexable` false); quota and category eligibility, including the UP private rule and minority exclusion; the Round 1-3 maximum ignoring stray rounds; fit-band boundaries; budget with unknown fees; ordering stability; gating (locked items absent from the payload; a valid token shows all); parser corpus.
 
+**6. Decisions that can be changed later (owner, 2026-12-09).** All three live in `backend/src/modules/finder/finder.service.ts` and are small changes; each is recorded in history.md.
+- **Order within LIKELY (D-282):** lowest closing rank first, i.e. the most sought-after college the student can still get. Replaced the plan's "most room first", which on the real data put colleges whose last seat went at rank ~11.9 lakh at the top for a rank-6,500 student and wasted the 2 free results. To change: the `shown.sort(...)` line.
+- **Order within CLOSE (D-285, owner chose to keep it):** also lowest closing rank first, which within CLOSE is the *riskiest* close call first (e.g. range 18,000-22,000: closing 18,500 ≈ 1 in 8 chance comes before closing 21,800 ≈ 19 in 20). Kept because CLOSE results follow all LIKELY ones, each says "close call: keep it as a backup", CLOSE is rare (score ranges are narrow; a typed rank never gives CLOSE), and it matches "fill choices best first". Alternative: safest first (highest closing rank first), a one-line change in the same sort. STRETCH stays nearest miss first.
+- **Name/city search words (D-283):** every leftover word must appear (case-insensitive, part of a word is enough) in the college's name, short name or city, checked in memory on the candidates already loaded. Not typo-tolerant ("manipaal" finds nothing) and abbreviations need the short name. Alternative: `pg_trgm` similarity (the extension is already enabled since Phase 0); add it if real searches show typos are common. Only the matching step changes, not the endpoints.
+
 **Done when:** a 2026 score returns the loaded MCC deemed and UP colleges in the right bands with the row they were compared on; BASIC colleges open on their own page and appear nowhere else; the free/locked split matches the UI.
 
 ### Phase 6 — Enquiries (Sheets + Resend)
