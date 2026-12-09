@@ -6,7 +6,7 @@ import { AppError } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
 import { fail } from "../college/college.service";
-import { publicWhere } from "../college/college.public.service";
+import { pageWhere } from "../college/college.public.service";
 import { getRank } from "../neet/neet.service";
 import { getActiveDisclaimers } from "../site/site.service";
 import { enqueueDeliveries, type DeliveryChannelName } from "./enquiry.queue";
@@ -90,7 +90,7 @@ const unique = (xs: string[] | undefined) => [...new Set((xs ?? []).map((x) => x
 async function buildContext(ctx: Body["context"]) {
   const c = ctx ?? {};
   const [colleges, countries, state] = await Promise.all([
-    unique(c.collegeSlugs).length ? prisma.college.findMany({ where: { ...publicWhere, slug: { in: unique(c.collegeSlugs) } }, select: { slug: true } }) : [],
+    unique(c.collegeSlugs).length ? prisma.college.findMany({ where: { AND: [pageWhere, { slug: { in: unique(c.collegeSlugs) } }] }, select: { slug: true } }) : [],
     unique(c.countrySlugs).length ? prisma.country.findMany({ where: { slug: { in: unique(c.countrySlugs) } }, select: { slug: true } }) : [],
     c.homeStateSlug ? prisma.state.findUnique({ where: { slug: c.homeStateSlug.trim().toLowerCase() }, select: { slug: true } }) : null,
   ]);

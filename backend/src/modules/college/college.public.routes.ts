@@ -43,7 +43,8 @@ export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Col
         description:
           "Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. Fees are year by year with the rupee conversion; show `feeRatesAsOf` beside converted amounts. " +
           "`nmc` carries the red alert state and notices; `sources` is the \"Sources and dates\" block. " +
-          "404 for a college that does not exist, is not ready, or is a foreign college whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.",
+          "`detailLevel` BASIC (with `indexable: false`) is an Indian college shown before staff have checked its details: it has a name, place, ownership and closing ranks, and the rest is empty. " +
+          "404 for a college that does not exist, is a draft without closing ranks, or is a foreign college that is not ready or whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.",
       },
       response: { 200: t.Object({ college: CollegePageSchema }), ...errorResponses(404, 422, 429) },
     },
@@ -65,7 +66,7 @@ export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Col
         description:
           "The closing ranks of past counselling rounds: the last All-India Rank that got a seat, per year, counselling body, quota, category, PwD and round, each with its official source and check date. " +
           "Lower is harder. `category` is null for a state category that is not one of the 5 national ones: show `categoryLabel`. Show `definition` and `meta.disclaimer` with the table. " +
-          "404 for a college that does not exist, is not ready, or is a foreign college. Supports `ETag` / `If-None-Match`.",
+          "Also answers for BASIC colleges (see `GET /colleges/{slug}`). 404 for a college that does not exist, has no page, or is a foreign college. Supports `ETag` / `If-None-Match`.",
       },
       response: { 200: PublicClosingRanksSchema, ...errorResponses(404, 422, 429) },
     },

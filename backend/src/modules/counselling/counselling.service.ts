@@ -3,7 +3,7 @@ import { audit, type AuditActor } from "../../lib/audit";
 import { AppError, type FieldError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { fail } from "../college/college.service";
-import { publicWhere } from "../college/college.public.service";
+import { pageWhere } from "../college/college.public.service";
 import { parsePastDate } from "../reference/reference.schemas";
 import { getPublicSiteConfig } from "../site/site.service";
 import {
@@ -321,7 +321,7 @@ export async function deleteClosingRank(actor: AuditActor, id: string) {
 export const CLOSING_RANK_DEFINITION = "The closing rank is the last All-India Rank that got a seat in that round. Lower is harder.";
 
 export async function getPublicClosingRanks(slug: string, q: { year?: number; quota?: Quota; category?: Category; round?: Round; pwd?: boolean } = {}) {
-  const college = await prisma.college.findFirst({ where: { AND: [publicWhere, { slug: slug.toLowerCase(), kind: "INDIA" }] }, select: { id: true, slug: true, name: true } });
+  const college = await prisma.college.findFirst({ where: { AND: [pageWhere, { slug: slug.toLowerCase(), kind: "INDIA" }] }, select: { id: true, slug: true, name: true } });
   if (!college) throw AppError.notFound("We could not find that college.");
   const [rows, years, config] = await Promise.all([
     prisma.closingRank.findMany({

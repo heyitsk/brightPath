@@ -94,6 +94,11 @@ export const CollegePageSchema = t.Object(
     name: t.String(),
     shortName: nullable(t.String()),
     city: t.String(),
+    detailLevel: t.Union([t.Literal("FULL"), t.Literal("BASIC")], {
+      description:
+        "FULL = staff have checked the college and marked it ready. BASIC = an Indian college shown before its details are checked (name, place, ownership and closing ranks only); show a \"details being checked\" note. Missing details come back empty or null.",
+    }),
+    indexable: t.Boolean({ description: "false for BASIC pages: add `noindex` so search engines skip them until the details are checked" }),
     country: nullable(t.Object({ slug: t.String(), name: t.String(), typicalFlightFromDelhi: nullable(t.String()) })),
     state: nullable(StateRef),
     ownership: nullable(PublicOwnershipSchema),
