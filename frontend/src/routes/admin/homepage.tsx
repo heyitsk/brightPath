@@ -17,10 +17,14 @@ import {
   statusOf,
   toLocalInput,
   type Homepage,
+  type FaqIntent,
+  type FeaturedIntent,
   type HomepageDone,
   type HomepageFailed,
   type HomepageIntent,
 } from '../../components/admin/homepage/body'
+import { FaqEditor } from '../../components/admin/faqs/FaqEditor'
+import { saveFaqs, type AdminFaq, type FaqScope } from '../../components/admin/faqs/faq-body'
 import { loadLiveColleges, loadLiveCountries } from '../../components/admin/homepage/data'
 import { FeaturedPicker } from '../../components/admin/homepage/FeaturedPicker'
 import { requireAdmin } from '../../components/admin/staff/access'
@@ -37,13 +41,33 @@ export const meta: Route.MetaFunction = () => [
   { name: 'robots', content: 'noindex, nofollow' },
 ]
 
+/** Each site-wide FAQ block on this page: its API scope (no refId), title and where the site shows it. */
+const FAQ_BLOCKS: Record<FaqIntent, { scope: FaqScope; title: string; where: string }> = {
+  'faqs-global': { scope: 'GLOBAL', title: 'Home page FAQs', where: 'the home page' },
+  'faqs-predictor': { scope: 'RANK_PREDICTOR', title: 'Rank predictor FAQs', where: 'the NEET Rank Predictor page' },
+}
+const FAQ_INTENTS = Object.keys(FAQ_BLOCKS) as FaqIntent[]
+
+const loadFaqs = (scope: FaqScope) =>
+  loadOrThrow<{ items: AdminFaq[] }>(adminApi.GET('/admin/faqs', { params: { query: { scope } } })).then((r) => r.items)
+
 export async function clientLoader() {
   await requireAdmin()
-  const [page, countries] = await Promise.all([loadOrThrow<Homepage>(adminApi.GET('/admin/site/homepage')), loadLiveCountries()])
-  return { page, countryOptions: countries.options, collegeOptions: await loadLiveColleges(countries.ids) }
+  const [page, countries, globalFaqs, predictorFaqs] = await Promise.all([
+    loadOrThrow<Homepage>(adminApi.GET('/admin/site/homepage')),
+    loadLiveCountries(),
+    loadFaqs('GLOBAL'),
+    loadFaqs('RANK_PREDICTOR'),
+  ])
+  return {
+    page,
+    countryOptions: countries.options,
+    collegeOptions: await loadLiveColleges(countries.ids),
+    faqs: { 'faqs-global': globalFaqs, 'faqs-predictor': predictorFaqs } satisfies Record<FaqIntent, AdminFaq[]>,
+  }
 }
 
-const INTENTS: HomepageIntent[] = ['hero', 'featured-countries', 'featured-colleges']
+const INTENTS: HomepageIntent[] = ['hero', 'featured-countries', 'featured-colleges', ...FAQ_INTENTS]
 
 /**
  * Each form names its intent. Every save sends only what differs from a fresh copy of what is stored
@@ -55,6 +79,14 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
   const form = await request.formData()
   const intent = INTENTS.find((i) => i === form.get('intent')) ?? 'hero'
   const fail = (p: Partial<HomepageFailed>): HomepageFailed => ({ ok: false, intent, fieldErrors: {}, at, ...p })
+  if (isFaqIntent(intent)) {
+    const { scope, where } = FAQ_BLOCKS[intent]
+    // The PUT replaces the whole ordered list of this scope.
+    const result = await safeCall(saveFaqs(scope, undefined, form))
+    if (result.response.ok) return { ok: true, intent, message: `FAQs saved. Questions set to show appear on ${where}.`, at }
+    const failure = handleApiError(result)
+    return fail({ formError: failure.formError, fieldErrors: failure.fieldErrors })
+  }
   if (intent !== 'hero') return saveFeatured(intent, form, fail)
 
   const read = readForm(form)
@@ -79,8 +111,10 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
 }
 
 /** One featured list: checked here (at most 8, no repeats), then PATCHed alone. Row errors are keyed "0", "1"…. */
+const isFaqIntent = (intent: HomepageIntent): intent is FaqIntent => FAQ_INTENTS.includes(intent as FaqIntent)
+
 async function saveFeatured(
-  intent: Exclude<HomepageIntent, 'hero'>,
+  intent: FeaturedIntent,
   form: FormData,
   fail: (p: Partial<HomepageFailed>) => HomepageFailed,
 ): Promise<HomepageDone | HomepageFailed> {
@@ -109,7 +143,7 @@ async function saveFeatured(
 }
 
 export default function HomepageAdmin({ loaderData, actionData }: Route.ComponentProps) {
-  const { page, countryOptions, collegeOptions } = loaderData
+  const { page, countryOptions, collegeOptions, faqs } = loaderData
   const { hero, announcement: a } = page
   const busy = useNavigation().state !== 'idle'
   const doneFor = (intent: HomepageIntent) => (actionData?.ok && actionData.intent === intent ? actionData : undefined)
@@ -125,7 +159,11 @@ export default function HomepageAdmin({ loaderData, actionData }: Route.Componen
       (actionData.ok
         ? success(actionData.message)
         : errorToast(
-            failureMessage(actionData, actionData.notes, actionData.intent === 'hero' ? undefined : ['item', 'items']),
+            failureMessage(
+              actionData,
+              actionData.notes,
+              actionData.intent === 'hero' || isFaqIntent(actionData.intent) ? undefined : ['item', 'items'],
+            ),
           )),
   )
 
@@ -265,6 +303,28 @@ export default function HomepageAdmin({ loaderData, actionData }: Route.Componen
         options={collegeOptions}
         rowErrors={failFor('featured-colleges')?.fieldErrors ?? {}}
       />
+
+      {FAQ_INTENTS.map((intent) => {
+        const { title, where } = FAQ_BLOCKS[intent]
+        const failed = failFor(intent)
+        return (
+          <section key={intent} aria-labelledby={`${intent}-title`}>
+            <h2 id={`${intent}-title`} style={{ marginTop: 40 }}>
+              {title}
+            </h2>
+            <p className="hint">
+              Questions and answers shown on {where}, in this order. Answers use Markdown. With no question set to show,
+              the site leaves the block out.
+            </p>
+            <FaqEditor
+              faqs={faqs[intent]}
+              intent={intent}
+              failure={failed && { status: 422, formError: failed.formError ?? '', fieldErrors: failed.fieldErrors }}
+              readOnly={false}
+            />
+          </section>
+        )
+      })}
     </>
   )
 }

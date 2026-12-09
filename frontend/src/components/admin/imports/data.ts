@@ -24,7 +24,7 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
   {
     value: 'CLOSING_RANKS',
     label: 'Closing ranks',
-    hint: 'Indian colleges only. One row per college, year, counselling body, quota, category, PwD and round. A row replaces the stored rank for the same combination.',
+    hint: 'Indian colleges only. One row per college, year, counselling body, quota, category, PwD and round. A row replaces the stored rank for the same combination. Category may be left empty for seats open to all; the round may be "Special stray".',
   },
 ]
 

@@ -7,6 +7,7 @@ import { CATEGORIES, isValidScore, PATH, type Category, type DataSourceYear, typ
 import { RankForm, type RankQuery } from '../components/rank/RankForm'
 import { RankResult } from '../components/rank/RankResult'
 import { Crumbs } from '../components/shared/Crumbs'
+import { FaqList } from '../components/shared/FaqList'
 import { HOME } from '../components/shared/home'
 import { PageError } from '../components/shared/PageError'
 import type { EnquiryContext } from '../components/site/enquiry'
@@ -92,7 +93,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       )
     : null
 
-  const [sources, rank] = await Promise.all([sourcesCall, rankCall])
+  // Site-wide questions about the predictor; a failure only leaves the block out.
+  const faqCall = safeCall(api.GET('/faqs', { params: { query: { scope: 'RANK_PREDICTOR' } } }))
+
+  const [sources, rank, faqList] = await Promise.all([sourcesCall, rankCall, faqCall])
+  const faqs = 'data' in faqList && faqList.data ? faqList.data.items : []
 
   let years: DataSourceYear[] = []
   let sourcesError: string | null = null
@@ -110,11 +115,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     else rankError = toRankError(rank.response.status, rank.error, query)
   }
 
-  return { query, years, sourcesError, rank: rankData, rankError }
+  return { query, years, sourcesError, rank: rankData, rankError, faqs }
 }
 
 export default function RankPredictor({ loaderData }: Route.ComponentProps) {
-  const { query, years, sourcesError, rank, rankError } = loaderData
+  const { query, years, sourcesError, rank, rankError, faqs } = loaderData
   const navigation = useNavigation()
   const busy = navigation.state === 'loading' && navigation.location.pathname === PATH
 
@@ -158,6 +163,14 @@ export default function RankPredictor({ loaderData }: Route.ComponentProps) {
 
       <hr className="perf" />
       <DataSources years={years} error={sourcesError} />
+      {faqs.length > 0 && (
+        // band-2: the data sources section above it is a plain band.
+        <section className="section band-2">
+          <div className="wrap">
+            <FaqList id="faq" title="Questions about the rank predictor" faqs={faqs} />
+          </div>
+        </section>
+      )}
       {/* After a result, so the counsellor gets the score the student just looked up. */}
       {rank && <TalkToCounsellor source="PREDICTOR" context={enquiryContext(query)} />}
     </>
