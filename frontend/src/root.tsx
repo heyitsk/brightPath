@@ -22,7 +22,7 @@ import { TabBar } from './components/site/TabBar'
 import { tabBarItems } from './components/site/tabs'
 import { SampleBand, TopBar } from './components/site/TopBar'
 import { CLOSED_NAVIGATION } from './data/navigation'
-import { getNavigation } from './data/navigation.server'
+import { exploreContext, exploreLoaderFor, getNavigation, lazyExplore } from './data/navigation.server'
 import { COMING_SOON, isAdminPath, isOpenBeforeLaunch, type ComingSoonData } from './launch'
 import stylesheet from './styles/app.css?url'
 import archivoLatin from './styles/fonts/archivo-latin.woff2?url'
@@ -59,6 +59,8 @@ const launchGate: Route.MiddlewareFunction = async ({ request, url, context }) =
   if (isAdminPath(url.pathname)) return
   const result = await fetchSiteConfig(request)
   context.set(siteConfigContext, result)
+  // Not fetched yet: only when the menus or a page loader first ask for it.
+  context.set(exploreContext, lazyExplore(apiFor(request)))
   // A failed call is not handled here: the root loader turns it into the error page.
   const config = result?.data
   if (!config || config.site.publicLaunched || isOpenBeforeLaunch(url.pathname)) return
@@ -107,7 +109,9 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
   return {
     admin: false as const,
     siteConfig,
-    navigation: siteConfig.site.publicLaunched ? await getNavigation(apiFor(request)) : CLOSED_NAVIGATION,
+    navigation: siteConfig.site.publicLaunched
+      ? await getNavigation(apiFor(request), exploreLoaderFor(request, context))
+      : CLOSED_NAVIGATION,
     // Year for the footer copyright line, fixed on the server so hydration matches.
     year,
   }

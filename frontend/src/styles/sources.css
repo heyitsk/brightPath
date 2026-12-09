@@ -1,0 +1,26 @@
+/*
+  "Sources and dates" (components/shared/SourcesList.tsx, the default `inline` layout) on the
+  country page and the staff-written pages (NEET guides, About, Contact, How we check, legal).
+  The v3 `.srcs` rules live only in the college and state page CSS, which keep that right-hand
+  date column (`layout="columns"`); without them the link and its date ran together. Here: the
+  source, then "· checked 8 Dec 2026" in muted mono. On a narrow screen the date moves to the next
+  line whole, never split. Tokens only; row lines and type follow the v3 `.srcs` style.
+*/
+@layer components {
+  .src-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .prose .src-list { padding-left: 0; max-width: none; }
+  ul.src-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+    margin: 0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .src-list .src-name { min-width: 0; overflow-wrap: anywhere; }
+  .src-list .src-name svg { display: inline; vertical-align: -2px; margin-left: 4px; }
+  .src-list .when { font-family: var(--mono); font-size: .8125rem; color: var(--muted); white-space: nowrap; }
+  .src-list .sep { margin-right: 8px; }
+}

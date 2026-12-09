@@ -81,7 +81,7 @@ export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: Clos
           <SeatRoute college={college} />
           {college.description && !fitsHeader(college.description) && <About text={college.description} />}
           <FaqList faqs={college.faqs} />
-          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} />
+          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} layout="columns" />
         </div>
       </div>
       <TalkToCounsellor source="COLLEGE_PAGE" context={{ collegeSlugs: [college.slug] }} />

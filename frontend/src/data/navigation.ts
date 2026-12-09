@@ -5,12 +5,15 @@
 
   Every item carries its real URL and a `published` flag. A fixed page is published when it is in
   FIXED_PAGES; a country or state page when the API says it has one (`hasPage`), which means staff
-  published it and the country or state is live. getNavigation() passes the result through
-  publishedOnly(), so the menus, footer and tab bar never show an item whose page does not exist.
+  published it and the country or state is live; a guide or site page (About, Contact, How we
+  check, legal pages) when explore lists it in `guides[]` or `pages[]`; their addresses come from
+  page-paths.ts. getNavigation() passes the result through publishedOnly(), so the menus, footer
+  and tab bar never show an item whose page does not exist.
 */
 
 import type { paths } from '../api/schema'
 import type { CollegeCard } from './colleges'
+import { GUIDES_PATH, legalSlugClash, pagePath, type FixedKind } from './page-paths'
 
 /** GET /navigation/explore. */
 export type ExploreResponse = paths['/navigation/explore']['get']['responses'][200]['content']['application/json']
@@ -74,7 +77,7 @@ export type Navigation = {
 
 /* Fixed pages that are open to the public. Everything else with a fixed address stays unpublished.
    College pages are not listed here: a college from the API always has a page (collegeLink()).
-   Country and state pages are not listed either: they exist when the API says so. */
+   Country, state, guide and site pages are not listed either: they exist when the API says so. */
 const FIXED_PAGES = new Set<string>(['/', '/neet-rank-predictor', '/news', '/privacy'])
 
 /** True when the fixed page at this path exists, so links to it may be followed. */
@@ -99,7 +102,6 @@ function slugify(label: string) {
 }
 
 const item = (label: string, href: string): NavItem => ({ label, href, published: FIXED_PAGES.has(href) })
-const guide = (label: string, slug = slugify(label)) => item(label, `/neet/${slug}`)
 
 /** Columns of the "MBBS Destination" menu. A country not named here goes in the last column. */
 const REGIONS: { title: string; slugs: string[] }[] = [
@@ -118,10 +120,7 @@ const FOOTER_COUNTRIES = 3
 const rankPredictor = item('Rank Predictor', '/neet-rank-predictor')
 const collegeFinder = item('College Finder', '/college-finder')
 const compare = item('Compare colleges', '/compare')
-const guides = item('NEET guides', '/neet')
-const about = item('About', '/about')
 const news = item('News', '/news')
-const contact = item('Contact', '/contact')
 
 const NO_EXPLORE: ExploreResponse = { countries: [], comingSoon: [], states: [], guides: [], pages: [] }
 
@@ -133,6 +132,22 @@ export function buildNavigation(data: ExploreResponse | null, indiaColleges: Nav
   const explore = data ?? NO_EXPLORE
   const countryPages = explore.countries.filter((c) => c.hasPage)
   const statePages = explore.states.filter((s) => s.hasPage)
+
+  // Guides and site pages: published exactly when explore lists them.
+  const guideSlugs = new Set(explore.guides.map((g) => g.slug))
+  const guide = (label: string, slug: string): NavItem => ({ label, href: pagePath('GUIDE', slug), published: guideSlugs.has(slug) })
+  const sitePage = (kind: FixedKind, label: string): NavItem => ({
+    label,
+    href: pagePath(kind, ''),
+    published: explore.pages.some((p) => p.kind === kind),
+  })
+  const guides: NavItem = { label: 'NEET guides', href: GUIDES_PATH, published: guideSlugs.size > 0 }
+  const about = sitePage('ABOUT', 'About')
+  const contact = sitePage('CONTACT', 'Contact')
+  /** Published legal pages under their own titles, in staff order. Our own /privacy route wins over a "privacy" page. */
+  const legalPages = explore.pages
+    .filter((p) => p.kind === 'LEGAL' && legalSlugClash(p.slug) === null)
+    .map((p): NavItem => ({ label: p.title, href: pagePath('LEGAL', p.slug), published: true }))
 
   const countryPage = (c: { slug: string; name: string }): NavItem => ({
     label: `MBBS in ${c.name}`,
@@ -359,11 +374,10 @@ export function buildNavigation(data: ExploreResponse | null, indiaColleges: Nav
         title: 'About',
         items: [
           { ...about, label: 'About us' },
-          item('How we check colleges', '/about#how-we-check'),
+          sitePage('HOW_WE_CHECK', 'How we check colleges'),
           contact,
           item('Privacy policy', '/privacy'),
-          item('Terms', '/terms'),
-          item('Grievance officer', '/contact#grievance'),
+          ...legalPages,
         ],
       },
     ],

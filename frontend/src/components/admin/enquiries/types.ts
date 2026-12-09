@@ -15,4 +15,5 @@ export type DeliveryStatus = Enquiry['deliveries'][number]['status']
 export type EnquiryPatch = NonNullable<
   paths['/admin/enquiries/{id}']['patch']['requestBody']
 >['content']['application/json']
-export type StaffList = Json<paths['/admin/users']['get']['responses'][200]>
+/** GET /admin/staff-options: active staff (id, name, role) by name, for the assignee choices. */
+export type StaffOptions = Json<paths['/admin/staff-options']['get']['responses'][200]>

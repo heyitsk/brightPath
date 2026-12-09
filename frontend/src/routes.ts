@@ -9,6 +9,14 @@ export default [
   route('news', 'routes/news.tsx'),
   route('news/:slug', 'routes/news-item.tsx'),
   route('privacy', 'routes/privacy.tsx'),
+  // Staff-written pages and guides; addresses from src/data/page-paths.ts.
+  route('about', 'routes/about.tsx'),
+  route('contact', 'routes/contact.tsx'),
+  route('how-we-check', 'routes/how-we-check.tsx'),
+  route('neet', 'routes/guides.tsx'),
+  route('neet/:slug', 'routes/guide.tsx'),
+  // A legal page (terms, grievance officer…). Every fixed address above and below ranks before it.
+  route(':slug', 'routes/legal-page.tsx'),
   // Admin: client-only (clientLoader/clientAction), never server rendered beyond the fallback.
   route('admin/login', 'routes/admin/login.tsx'),
   route('admin/logout', 'routes/admin/logout.tsx'),
@@ -57,6 +65,11 @@ export default [
     route('countries/:id', 'routes/admin/country-edit.tsx'),
     // A state's counselling page and its FAQs (any staff may read; EDITOR and ADMIN may change it).
     route('states/:id/page', 'routes/admin/state-page.tsx'),
+    // Site pages and NEET guides (EDITOR and ADMIN). Above ':section'.
+    route('pages', 'routes/admin/pages.tsx'),
+    route('pages/new', 'routes/admin/pages-new.tsx'),
+    route('pages/:id', 'routes/admin/page-edit.tsx'),
+    route('pages/:id/delete', 'routes/admin/page-delete.tsx'),
     // One set of pages for every CRUD section (states, countries, sources, nmc-notices).
     route(':section', 'routes/admin/section-list.tsx'),
     route(':section/new', 'routes/admin/section-new.tsx'),

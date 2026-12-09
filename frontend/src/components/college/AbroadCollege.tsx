@@ -65,7 +65,7 @@ export function AbroadCollege({ college }: Props) {
           <Recognition college={college} />
           <Eligibility college={college} />
           <FaqList faqs={college.faqs} />
-          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} />
+          <SourcesList sources={collegeSources(college)} footnote={COLLEGE_SOURCES_NOTE} layout="columns" />
         </article>
         <aside>
           <div className="visa security sticky-cta">
