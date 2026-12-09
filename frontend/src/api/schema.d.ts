@@ -3199,8 +3199,8 @@ export interface operations {
             query?: {
                 year?: string | number;
                 quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
-                category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
-                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN";
+                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                 pwd?: boolean;
             };
             header?: never;
@@ -3239,12 +3239,12 @@ export interface operations {
                              * @description null = a state category that is not one of the 5 national ones; show `categoryLabel`
                              * @enum {string|null}
                              */
-                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
                             /** @description The category as the official list shows it */
                             categoryLabel: string;
                             isPwd: boolean;
                             /** @enum {string} */
-                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                             /** @description All-India Rank of the last seat allotted. Lower = harder. */
                             closingRank: string | number;
                             closingScore: (string | number) | null;
@@ -12451,7 +12451,7 @@ export interface operations {
             query?: {
                 year?: string | number;
                 quota?: "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
-                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
             };
             header?: never;
             path: {
@@ -12489,11 +12489,11 @@ export interface operations {
                              * @description null = not one of the 5 national categories
                              * @enum {string|null}
                              */
-                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
                             categoryLabel: string;
                             isPwd: boolean;
                             /** @enum {string} */
-                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                             /** @description All-India Rank of the last seat allotted */
                             closingRank: string | number;
                             closingScore: (string | number) | null;
@@ -12643,13 +12643,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -12684,13 +12684,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -12725,13 +12725,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -12784,11 +12784,11 @@ export interface operations {
                              * @description null = not one of the 5 national categories
                              * @enum {string|null}
                              */
-                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
                             categoryLabel: string;
                             isPwd: boolean;
                             /** @enum {string} */
-                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                             /** @description All-India Rank of the last seat allotted */
                             closingRank: string | number;
                             closingScore: (string | number) | null;
@@ -17634,13 +17634,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel?: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank?: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -17675,13 +17675,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel?: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank?: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -17716,13 +17716,13 @@ export interface operations {
                      * @description Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).
                      * @enum {string|null}
                      */
-                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
-                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent. */
+                    category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
+                    /** @description The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent. */
                     categoryLabel?: string;
                     /** @description Seat reserved for persons with disabilities */
                     isPwd?: boolean;
                     /** @enum {string} */
-                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                    round?: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                     /** @description All-India Rank of the last seat allotted (required) */
                     closingRank?: string | number;
                     /** @description NEET marks of that last seat, if the list gives them */
@@ -17775,11 +17775,11 @@ export interface operations {
                              * @description null = not one of the 5 national categories
                              * @enum {string|null}
                              */
-                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | null;
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN" | null;
                             categoryLabel: string;
                             isPwd: boolean;
                             /** @enum {string} */
-                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+                            round: "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
                             /** @description All-India Rank of the last seat allotted */
                             closingRank: string | number;
                             closingScore: (string | number) | null;

@@ -21,8 +21,16 @@ describe("parseCategory", () => {
     ["MBC/DNC", null, "MBC/DNC", false],
     ["2A", null, "2A", false],
     ["BCM", null, "BCM", false],
+    ["Open to all", "OPEN", "Open to all", false],
+    ["All categories", "OPEN", "All categories", false],
+    ["(not given)", "OPEN", "(not given)", false],
   ] as const)("%p -> %p", (raw, category, label, pwd) => {
     expect(parseCategory(raw)).toEqual({ category, label, pwd });
+  });
+
+  test("no category means the seat is open to all students (D-269)", () => {
+    expect(parseCategory("")).toEqual({ category: "OPEN", label: "Open to all", pwd: false });
+    expect(parseCategory("   ")).toEqual({ category: "OPEN", label: "Open to all", pwd: false });
   });
 
   test("a bare PwD is a label, not an empty category", () => {
@@ -57,6 +65,7 @@ describe("parseRound", () => {
   test.each([
     ["1", "ROUND_1"], ["R1", "ROUND_1"], ["Round 1", "ROUND_1"], ["round-2", "ROUND_2"], ["2nd", "ROUND_2"], ["Third round", "ROUND_3"], ["3", "ROUND_3"],
     ["Mop-up", "MOP_UP"], ["mop up round", "MOP_UP"], ["MOP_UP", "MOP_UP"], ["Stray", "STRAY"], ["Stray vacancy", "STRAY"],
+    ["Special stray", "SPECIAL_STRAY"], ["Special Stray Vacancy Round", "SPECIAL_STRAY"], ["SPECIAL_STRAY", "SPECIAL_STRAY"],
     ["4", null], ["final", null], ["", null],
   ] as const)("%p -> %p", (raw, round) => {
     expect(parseRound(raw)).toBe(round);

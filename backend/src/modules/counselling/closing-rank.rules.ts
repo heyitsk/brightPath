@@ -1,17 +1,18 @@
 // Rules shared by the closing-rank admin API and the bulk upload (Phase 5b, history.md D-211 onwards).
 // Pure functions only: parsing what counselling lists publish, and the checks that do not need the database.
 
-export type Category = "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+/** OPEN = the seat has no category and is open to every student (D-269). */
+export type Category = "GENERAL" | "EWS" | "OBC" | "SC" | "ST" | "OPEN";
 export type Quota = "ALL_INDIA" | "STATE" | "MANAGEMENT" | "NRI" | "DEEMED" | "CENTRAL_INSTITUTE" | "ESIC" | "OTHER";
-export type Round = "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY";
+export type Round = "ROUND_1" | "ROUND_2" | "ROUND_3" | "MOP_UP" | "STRAY" | "SPECIAL_STRAY";
 export type Level = "CENTRAL" | "STATE";
 
-export const CATEGORIES: readonly Category[] = ["GENERAL", "EWS", "OBC", "SC", "ST"];
+export const CATEGORIES: readonly Category[] = ["GENERAL", "EWS", "OBC", "SC", "ST", "OPEN"];
 export const QUOTAS: readonly Quota[] = ["ALL_INDIA", "STATE", "MANAGEMENT", "NRI", "DEEMED", "CENTRAL_INSTITUTE", "ESIC", "OTHER"];
-export const ROUNDS: readonly Round[] = ["ROUND_1", "ROUND_2", "ROUND_3", "MOP_UP", "STRAY"];
+export const ROUNDS: readonly Round[] = ["ROUND_1", "ROUND_2", "ROUND_3", "MOP_UP", "STRAY", "SPECIAL_STRAY"];
 
 /** Order used when listing rows: earlier rounds first. */
-export const ROUND_ORDER: Record<Round, number> = { ROUND_1: 1, ROUND_2: 2, ROUND_3: 3, MOP_UP: 4, STRAY: 5 };
+export const ROUND_ORDER: Record<Round, number> = { ROUND_1: 1, ROUND_2: 2, ROUND_3: 3, MOP_UP: 4, STRAY: 5, SPECIAL_STRAY: 6 };
 export const QUOTA_ORDER: Record<Quota, number> = { ALL_INDIA: 1, STATE: 2, CENTRAL_INSTITUTE: 3, DEEMED: 4, ESIC: 5, MANAGEMENT: 6, NRI: 7, OTHER: 8 };
 
 export const RANK_MAX = 5_000_000;
@@ -29,10 +30,16 @@ const CATEGORY_ALIASES: Record<string, Category> = {
   obc: "OBC", "obc-ncl": "OBC", "obc ncl": "OBC", bc: "OBC", "other backward class": "OBC", "other backward classes": "OBC",
   sc: "SC", "scheduled caste": "SC",
   st: "ST", "scheduled tribe": "ST",
+  // No category on the seat: open to every student (D-269). Plain "open" stays GENERAL: state lists use it for the general merit seat.
+  "open to all": "OPEN", "open to all students": "OPEN", "all": "OPEN", "all categories": "OPEN", "any": "OPEN", "any category": "OPEN",
+  "no category": "OPEN", "none": "OPEN", "not given": "OPEN", "(not given)": "OPEN",
 };
 
+/** The label stored when a list gives no category for the seat (deemed and private seats). */
+export const OPEN_LABEL = "Open to all";
+
 export interface ParsedCategory {
-  /** One of the 5 national categories, or null when the list's category does not map to one. */
+  /** One of the 5 national categories or OPEN, or null when the list's category does not map to one. */
   category: Category | null;
   /** The label as published, cleaned of a PwD marker and extra spaces. */
   label: string;
@@ -42,9 +49,10 @@ export interface ParsedCategory {
 
 const PWD_SUFFIX = /[\s\-/(]*(pwd|ph|pwbd|divyang)\)?$/i;
 
-/** "OBC-NCL" -> OBC; "SC PwD" -> SC + pwd; "MBC/DNC" -> null (kept as the label). */
+/** "OBC-NCL" -> OBC; "SC PwD" -> SC + pwd; "MBC/DNC" -> null (kept as the label); "" -> OPEN ("Open to all"). */
 export function parseCategory(raw: string): ParsedCategory {
   let label = raw.trim().replace(/\s+/g, " ");
+  if (!label) return { category: "OPEN", label: OPEN_LABEL, pwd: false };
   let pwd = false;
   if (PWD_SUFFIX.test(label) && label.replace(PWD_SUFFIX, "").trim()) {
     label = label.replace(PWD_SUFFIX, "").trim();
@@ -54,7 +62,7 @@ export function parseCategory(raw: string): ParsedCategory {
 }
 
 export const UNMAPPED_CATEGORY_WARNING = (label: string) =>
-  `Category "${label}" is not one of the 5 national categories (General, EWS, OBC, SC, ST). It will be shown on the college page but not used by the College Finder. Pick the matching national category if there is one.`;
+  `Category "${label}" is not one of the 5 national categories (General, EWS, OBC, SC, ST). It will be shown on the college page but not used by the College Finder. Pick the matching national category if there is one, or "Open to all" if the seat has no category.`;
 
 // ---- quota -------------------------------------------------------------------------------------
 
@@ -97,11 +105,12 @@ export function parseRound(raw: string): Round | null {
     return null;
   }
   if (/^mop[\s-]?up( round)?$/.test(n)) return "MOP_UP";
+  if (/^special stray( vacancy)?( round)?$/.test(n)) return "SPECIAL_STRAY";
   if (/^stray( vacancy| round| vacancy round)?$/.test(n)) return "STRAY";
   return null;
 }
 
-export const ROUND_HINT = 'Use 1, 2, 3, "Mop-up" or "Stray".';
+export const ROUND_HINT = 'Use 1, 2, 3, "Mop-up", "Stray" or "Special stray".';
 
 // ---- consistency ---------------------------------------------------------------------------------
 
@@ -158,4 +167,4 @@ export function roundDropWarning(row: RoundPoint, others: readonly RoundPoint[])
   return null;
 }
 
-export const roundName = (r: Round) => ({ ROUND_1: "round 1", ROUND_2: "round 2", ROUND_3: "round 3", MOP_UP: "mop-up round", STRAY: "stray round" })[r];
+export const roundName = (r: Round) => ({ ROUND_1: "round 1", ROUND_2: "round 2", ROUND_3: "round 3", MOP_UP: "mop-up round", STRAY: "stray round", SPECIAL_STRAY: "special stray round" })[r];

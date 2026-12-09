@@ -39,8 +39,8 @@ export const CLOSING_SPEC: Spec<ClosingField> = {
   checked: ["checked on", "checked at", "checked", "date checked", "as of"],
 };
 export const closingHeaderOk = (found: ReadonlySet<ClosingField>) =>
-  (found.has("college") || found.has("slug")) && found.has("body") && found.has("year") && found.has("quota") && found.has("category") && found.has("round") && found.has("closingRank");
-export const CLOSING_NEEDS = 'the columns "College" (or "Slug"), "Counselling body", "Year", "Quota", "Category", "Round" and "Closing rank"';
+  (found.has("college") || found.has("slug")) && found.has("body") && found.has("year") && found.has("quota") && found.has("round") && found.has("closingRank");
+export const CLOSING_NEEDS = 'the columns "College" (or "Slug"), "Counselling body", "Year", "Quota", "Round" and "Closing rank" (a missing or empty "Category" means the seat is open to all students)';
 
 export type ClosingRow = { line: number; v: Partial<Record<ClosingField, string>> };
 
@@ -136,10 +136,10 @@ export async function planClosingRows(rows: ClosingRow[]): Promise<Plan<ClosingA
     const quotaP = v.quota?.trim() ? parseQuota(v.quota) : null;
     if (!quotaP) problems.push("Quota is empty.");
 
-    const catP = v.category?.trim() ? parseCategory(v.category) : null;
-    if (!catP || !catP.label) problems.push("Category is empty.");
+    // An empty category means the seat has none: open to every student (D-269).
+    const catP = parseCategory(v.category ?? "");
 
-    let isPwd = catP?.pwd ?? false;
+    let isPwd = catP.pwd;
     if (v.pwd !== undefined && v.pwd.trim() !== "") {
       if (yes(v.pwd)) isPwd = true;
       else if (no(v.pwd)) isPwd = isPwd || false;
@@ -184,13 +184,13 @@ export async function planClosingRows(rows: ClosingRow[]): Promise<Plan<ClosingA
     else if (v.sourceTitle) return { ...base, action: "ERROR", message: `Source "${v.sourceTitle}" is not in the sources list. Add it under Sources, or give its Source URL so it can be added when you save.` };
     else return { ...base, action: "ERROR", message: "Every closing rank needs its source. Add a Source URL (the official allotment list) or a Source title from the sources list." };
 
-    const key: ClosingApply["key"] = { collegeId: c.id, year, counsellingBodyId: body!.id, quota: quotaP!.quota, categoryLabel: catP!.label, isPwd, round: round! };
+    const key: ClosingApply["key"] = { collegeId: c.id, year, counsellingBodyId: body!.id, quota: quotaP!.quota, categoryLabel: catP.label, isPwd, round: round! };
     const k = keyOf(key);
     const dupLine = seen.get(k);
     if (dupLine !== undefined) return { ...base, action: "ERROR", message: `This row repeats row ${dupLine} (same college, year, body, quota, category, PwD and round). Remove one of them.` };
     seen.set(k, line);
 
-    if (!catP!.category) warnings.push(UNMAPPED_CATEGORY_WARNING(catP!.label));
+    if (!catP.category) warnings.push(UNMAPPED_CATEGORY_WARNING(catP.label));
     const aw = appearedWarning(closingRank, year, appeared.get(year));
     if (aw) warnings.push(aw);
     const group = [c.id, year, body!.id, key.quota, key.categoryLabel.toLowerCase(), isPwd].join("|");
@@ -200,11 +200,11 @@ export async function planClosingRows(rows: ClosingRow[]): Promise<Plan<ClosingA
     roundsOf.set(group, [...(roundsOf.get(group) ?? []).filter((p) => p.round !== key.round), { round: key.round, closingRank, line }]);
 
     const a: ClosingApply = {
-      key, quotaLabel: quotaP!.label, category: catP!.category, closingRank,
+      key, quotaLabel: quotaP!.label, category: catP.category, closingRank,
       closingScore: scoreP.ok ? scoreP.value : null, stateRank: stateRankP.ok ? stateRankP.value : null, seats: seatsP.ok ? seatsP.value : null,
       sourceId, newSource, checkedAt: checkedP && checkedP.ok ? checkedP.value : null,
     };
-    const detail = `${year} ${body!.code}, ${quotaP!.label ?? key.quota.replace(/_/g, " ").toLowerCase()}, ${catP!.label}${isPwd ? " PwD" : ""}, ${roundName(key.round)}: AIR ${closingRank.toLocaleString("en-IN")}`;
+    const detail = `${year} ${body!.code}, ${quotaP!.label ?? key.quota.replace(/_/g, " ").toLowerCase()}, ${catP.label}${isPwd ? " PwD" : ""}, ${roundName(key.round)}: AIR ${closingRank.toLocaleString("en-IN")}`;
     const ready = { ...base, label: `${c.name}, ${year} ${roundName(key.round)}`, detail, warnings, apply: a };
 
     const old = stored.get(k);

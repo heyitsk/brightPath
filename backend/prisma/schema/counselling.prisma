@@ -26,13 +26,15 @@ enum ClosingQuota {
   OTHER
 }
 
-/// The 5 national categories the Finder compares against. A list's own sub-category that does not map is stored as null.
+/// The 5 national categories the Finder compares against, plus OPEN. A list's own sub-category that does not map is stored as null.
 enum ReservationCategory {
   GENERAL
   EWS
   OBC
   SC
   ST
+  /// The seat has no category: open to every student whatever their category (deemed and private seats). D-269.
+  OPEN
 }
 
 enum CounsellingRound {
@@ -41,6 +43,8 @@ enum CounsellingRound {
   ROUND_3
   MOP_UP
   STRAY
+  /// MCC's special stray vacancy round, held after the stray round. D-269.
+  SPECIAL_STRAY
 }
 
 model CounsellingBody {
