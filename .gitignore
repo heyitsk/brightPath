@@ -30,3 +30,6 @@ logs/
 
 # Source spreadsheets used to seed data (kept local, not committed)
 College-List-by-Country*.xlsx
+
+# Client-supplied cutoff lists (real data, kept local, not committed)
+cutofflists and resources/

@@ -240,6 +240,26 @@ describe("closing ranks: bulk upload", () => {
     expect(msg(8)).toContain("repeats row 7");
   });
 
+  test("an empty category is saved as open to all; special stray is a round (D-269)", async () => {
+    const h = await as();
+    const c = await indiaCollege({ name: "Pune Sample Medical College" });
+    const file = [
+      header,
+      `${c.name},Maharashtra,MCC,2026,Deemed,,No,Special stray,401792,,https://mcc.nic.in/r5.pdf,MCC 2026 R5,2026-12-03`,
+      `${c.name},Maharashtra,MCC,2026,Deemed,,No,Stray,300000,,https://mcc.nic.in/r4.pdf,MCC 2026 R4,2026-12-03`,
+    ].join("\n");
+    const up = await upload(h, file);
+    const p = body(up).preview;
+    expect(p.counts).toMatchObject({ CREATE: 2, ERROR: 0 });
+    expect(p.items.find((i: any) => i.line === 2).warnings).toEqual([]);
+    await commit(h, body(up).batch.id);
+    const rows = await prisma.closingRank.findMany({ orderBy: { closingRank: "asc" } });
+    expect(rows.map((r) => [r.categoryLabel, r.category, r.round])).toEqual([
+      ["Open to all", "OPEN", "STRAY"],
+      ["Open to all", "OPEN", "SPECIAL_STRAY"],
+    ]);
+  });
+
   test("the template downloads", async () => {
     const h = await as();
     const t = await call("/admin/imports/templates/CLOSING_RANKS", { headers: h });

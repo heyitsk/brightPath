@@ -26,6 +26,7 @@ export const ROUND_LABEL: Record<Round, string> = {
   ROUND_3: 'Round 3',
   MOP_UP: 'Mop-up round',
   STRAY: 'Stray vacancy round',
+  SPECIAL_STRAY: 'Special stray round',
 }
 
 export const CATEGORY_LABEL: Record<Category, string> = {
@@ -34,6 +35,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   OBC: 'OBC',
   SC: 'SC',
   ST: 'ST',
+  OPEN: 'Open to all',
 }
 
 export const QUOTAS = Object.keys(QUOTA_LABEL) as Quota[]

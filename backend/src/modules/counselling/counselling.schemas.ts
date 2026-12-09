@@ -12,11 +12,13 @@ export const QuotaSchema = t.Union(
   { description: "ALL_INDIA = 15% All-India quota (MCC). STATE = 85% state quota. CENTRAL_INSTITUTE = AIIMS, JIPMER, central universities. ESIC = insured-persons quota. OTHER = see `quotaLabel`." },
 );
 
-export const CategorySchema = t.Union([t.Literal("GENERAL"), t.Literal("EWS"), t.Literal("OBC"), t.Literal("SC"), t.Literal("ST")], {
-  description: "One of the 5 national categories, the ones the College Finder compares against",
+export const CategorySchema = t.Union([t.Literal("GENERAL"), t.Literal("EWS"), t.Literal("OBC"), t.Literal("SC"), t.Literal("ST"), t.Literal("OPEN")], {
+  description: "One of the 5 national categories, the ones the College Finder compares against, or OPEN: the seat has no category and is open to every student (deemed and private seats)",
 });
 
-export const RoundSchema = t.Union([t.Literal("ROUND_1"), t.Literal("ROUND_2"), t.Literal("ROUND_3"), t.Literal("MOP_UP"), t.Literal("STRAY")]);
+export const RoundSchema = t.Union([t.Literal("ROUND_1"), t.Literal("ROUND_2"), t.Literal("ROUND_3"), t.Literal("MOP_UP"), t.Literal("STRAY"), t.Literal("SPECIAL_STRAY")], {
+  description: "SPECIAL_STRAY = MCC's special stray vacancy round, after the stray round",
+});
 
 // ---- counselling bodies ----
 
@@ -62,7 +64,7 @@ const rankFields = {
   quota: QuotaSchema,
   quotaLabel: t.Optional(nullable(t.String({ maxLength: 120 }), "The list's own name for the quota. Required when quota is OTHER.")),
   category: t.Optional(nullable(CategorySchema, "Leave out to work it out from `categoryLabel`. null = not one of the 5 national categories (shown on the page, skipped by the Finder).")),
-  categoryLabel: t.String({ minLength: 1, maxLength: 60, description: 'The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD". A PwD marker sets `isPwd` unless `isPwd` is sent.' }),
+  categoryLabel: t.String({ minLength: 1, maxLength: 60, description: 'The category exactly as the list shows it, e.g. "OBC", "UR", "MBC/DNC", "SC-PwD", or "Open to all" when the seat has no category. A PwD marker sets `isPwd` unless `isPwd` is sent.' }),
   isPwd: t.Optional(t.Boolean({ description: "Seat reserved for persons with disabilities" })),
   round: RoundSchema,
   closingRank: t.Integer({ minimum: 1, maximum: 5_000_000, description: "All-India Rank of the last seat allotted (required)" }),

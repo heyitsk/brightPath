@@ -1,6 +1,6 @@
-# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6) and the enquiry follow-ups (API 0.25.0)
+# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6), the enquiry follow-ups (API 0.25.0) and the real closing-rank data (API 0.26.0)
 
-*Last updated 2026-12-06.* API version went from **0.16.3** to **0.25.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+*Last updated 2026-12-09.* API version went from **0.16.3** to **0.26.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens; 0.26.0 = section 12, two new closing-rank values and the first real data). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
@@ -62,8 +62,8 @@
     - `years[]` (all years, newest first, not narrowed by the filters)
     - `rows[]`: year, `counsellingBody{code,name}`, `quota` + `quotaLabel`, `category` + `categoryLabel`, `isPwd`, `round`, `closingRank`, `closingScore?`, `stateRank?`, `seats?`, `source{title,url}`, `checkedAt`
     - `lastCheckedAt`, `definition` (one line to show above the table), `meta.disclaimer`
-  - **`category` can be null** (a state-only category such as "MBC/DNC"). Always display `categoryLabel`; use `category` only for filtering.
-  - `round` values: `ROUND_1`, `ROUND_2`, `ROUND_3`, `MOP_UP`, `STRAY`. `quota` values: `ALL_INDIA`, `STATE`, `MANAGEMENT`, `NRI`, `DEEMED`, `CENTRAL_INSTITUTE`, `ESIC`, `OTHER`; for `OTHER`, show `quotaLabel`.
+  - **`category` can be null** (a state-only category such as "MBC/DNC"). Always display `categoryLabel`; use `category` only for filtering. Since 0.26.0 it can also be `OPEN` (label "Open to all"): see section 12.
+  - `round` values: `ROUND_1`, `ROUND_2`, `ROUND_3`, `MOP_UP`, `STRAY`, `SPECIAL_STRAY` (0.26.0). `quota` values: `ALL_INDIA`, `STATE`, `MANAGEMENT`, `NRI`, `DEEMED`, `CENTRAL_INSTITUTE`, `ESIC`, `OTHER`; for `OTHER`, show `quotaLabel`.
 - **`GET /colleges/{slug}`** has a new `closingRanksSummary`: `{latestYear, rowCount}` or null. Show the closing-rank section only when it isn't null.
 
 ### Admin (college edit screen + a new section)
@@ -306,6 +306,24 @@ No other route changed in 0.25.0.
 
 ---
 
+## 12. Closing ranks: "Open to all", special stray round, real data (API 0.26.0, 2026-12-09)
+The client's 2026 cut-off lists are loaded (151 Indian colleges as **drafts**, 773 closing ranks: MCC deemed MBBS, UP government MBBS, UP private MBBS). Two enum values were added for them.
+
+**New `category` value `OPEN`** (label "Open to all"):
+- Deemed and private seats have no category: any student can take them, whatever their category. Those rows have `category: "OPEN"` and `categoryLabel: "Open to all"`.
+- Show it like any other category; the category filter on the public closing-rank table and the admin editor should offer it. `CATEGORY_LABEL` in `components/college/closing-rank-labels.ts` already has `OPEN: 'Open to all'`, so `tsc` passes.
+- In the admin closing-rank form, staff type "Open to all" as the category label for such a seat (the backend maps it to `OPEN`).
+
+**New `round` value `SPECIAL_STRAY`**: MCC's special stray vacancy round, held after the stray round. It sorts last. `ROUND_LABEL` already has `SPECIAL_STRAY: 'Special stray round'`.
+
+**Bulk upload:** in the `CLOSING_RANKS` upload the **Category column is now optional**; an empty cell is saved as "Open to all". If the upload screen shows the needed columns, drop "Category" from that list. The round cell accepts "Special stray".
+
+**What staff will see:** the 151 colleges are drafts (name, city, state, ownership only; no fees, seats or sources yet), so the public college pages and `GET /colleges/{slug}/closing-ranks` still return 404 for them until staff complete them and mark them ready. In the admin they appear in the college list and their closing ranks in the college edit screen, which is where staff will now fill in the rest.
+
+Nothing else changed in 0.26.0.
+
+---
+
 ## Suggested frontend order
 0. **Fix the `CLOSING_RANKS` label** in `admin/imports/data.ts` so `tsc` passes.
 1. **Coming-soon switch** (`site.publicLaunched`, section 1): needed before the VPS deploy.
@@ -316,6 +334,7 @@ No other route changed in 0.25.0.
    - featured lists on the homepage admin
 3. **Enquiry admin screens** (section 9): list, detail with notes, failed deliveries, anonymise, and the "not set up yet" banner. Counsellors need these as soon as the form is live.
 4. **Enquiry form** (section 8): connect "Talk to a counsellor" and the Contact page, sent **from the browser**.
+4a. **Closing ranks 0.26.0** (section 12): check that the admin closing-rank editor and the upload screen handle `OPEN` and `SPECIAL_STRAY` (labels are in place; filters and the upload's column hint may need a look).
 5. **Swap the sample data files for the real endpoints:**
    - `countries.ts` → `/countries/{slug}`
    - `states.ts` → `/counselling/states/{slug}`
