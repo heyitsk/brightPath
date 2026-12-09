@@ -1,6 +1,6 @@
-# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6), the enquiry follow-ups (API 0.25.0) and the real closing-rank data (API 0.26.0)
+# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6), the enquiry follow-ups (API 0.25.0), the real closing-rank data (API 0.26.0) and the College Finder (API 0.27.0)
 
-*Last updated 2026-12-09.* API version went from **0.16.3** to **0.26.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens; 0.26.0 = section 12, two new closing-rank values and the first real data). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+*Last updated 2026-12-09 (section 13).* API version went from **0.16.3** to **0.27.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens; 0.26.0 = section 12, two new closing-rank values and the first real data; 0.27.0 = section 13, the College Finder and BASIC college pages). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
@@ -19,24 +19,23 @@
 
 ---
 
-## Where the project stands (2026-12-02): read this first
+## Where the project stands (2026-12-09): read this first
 
-**Backend: everything that can be built is built.** The rest waits on the server, real data or the client's accounts. For the frontend this means:
+**Backend: everything that can be built is built, now including the College Finder for Indian colleges (section 13).** What's left in the backend (Compare, the abroad half of the Finder) waits on real foreign-college data. For the frontend this means:
 
 | Area | Backend | What the frontend should do |
 |---|---|---|
 | Coming-soon switch, admin login | Ready | **Build first.** The site goes on the VPS for staff data entry soon, with public pages hidden |
 | College, fee, closing-rank, country, state, guide and page admin; bulk upload | Ready | Build next: staff use these for weeks before launch |
 | Public pages (colleges, countries, states, guides, news, menus, sitemap) | Ready | Swap the sample data for the real endpoints |
-| NEET Rank Predictor | Ready, but no year is published yet | `GET /neet/rank` answers **404 `NOT_PUBLISHED_YET`** until staff publish a year. Show a friendly "coming soon" state for that code |
+| NEET Rank Predictor | Ready; 2024–2026 data is loaded and published on the development database | Connect it. Keep a friendly "coming soon" state for **404 `NOT_PUBLISHED_YET`** (what the API answers on a server where no year is published yet) |
 | Enquiry form | Ready (section 8) | Connect it |
 | Enquiry admin | Ready (section 9) | Build the screens |
 | Enquiry emails and Google Sheet | Built, **not switched on**: the client's Resend and Google accounts don't exist yet | Nothing extra. Enquiries are saved and wait, then go out once the accounts are added. `GET /admin/enquiries/stats` → `channels[]` says which channel isn't set up; show it as a banner |
 | News alert emails | Built, off until Resend is set up and `news.alertEmails` has addresses | No UI needed (section 10) |
-| College Finder, Compare | **Not built**: waiting for real college data | Don't build yet |
+| College Finder (India) | **Built** (section 13): 151 real Indian colleges with 2026 closing ranks | **Build next**: the Finder page and the BASIC variant of the college page |
+| Compare | **Not built** | Don't build yet |
 | Turnstile / CAPTCHA | Not built (off by decision Q-2) | Don't add one; the honeypot (section 8) is the spam check |
-
-**Known frontend issue:** `frontend/src/components/admin/imports/data.ts` has no label for the upload kind `CLOSING_RANKS`, added in 0.17.0, so `tsc` fails there. Add a label such as "Closing ranks". CI doesn't run the frontend `tsc` (it only checks that `schema.d.ts` is up to date), so this won't show up there.
 
 ---
 
@@ -214,7 +213,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 - **422**: `error.fields` lists every problem at once with `path` = `name`/`phone`/`city`/`consent`/`message`. Show each message under its field and `error.message` ("Please fix 2 things below.") at the top. The consent message is the one from the design: "Tick this box so we're allowed to call you."
 - **429**: more than 5 forms an hour from one visitor. Say "Please wait a little and try again" (`Retry-After` gives the seconds).
 
-**Unlock token:** the body has `unlockToken` and `unlockExpiresAt` (30 days). Keep them in `localStorage`. The College Finder (5c, not built yet) will read the token from the `X-Unlock-Token` header to show every result.
+**Unlock token:** the body has `unlockToken` and `unlockExpiresAt` (30 days). Keep them in `localStorage`. The College Finder reads it from the `X-Unlock-Token` header to show every result (section 13).
 
 **Send it from the browser, not from a server action.** The 5-per-hour limit is per visitor IP. If the website's server sent the form without forwarding the visitor's IP (section 7), every student would share one limit of 5 an hour. Posting straight from the browser to `https://api.<domain>/enquiries` avoids this. CORS already allows the site's own address.
 
@@ -318,14 +317,79 @@ The client's 2026 cut-off lists are loaded (151 Indian colleges as **drafts**, 7
 
 **Bulk upload:** in the `CLOSING_RANKS` upload the **Category column is now optional**; an empty cell is saved as "Open to all". If the upload screen shows the needed columns, drop "Category" from that list. The round cell accepts "Special stray".
 
-**What staff will see:** the 151 colleges are drafts (name, city, state, ownership only; no fees, seats or sources yet), so the public college pages and `GET /colleges/{slug}/closing-ranks` still return 404 for them until staff complete them and mark them ready. In the admin they appear in the college list and their closing ranks in the college edit screen, which is where staff will now fill in the rest.
+**What staff will see:** the 151 colleges are drafts (name, city, state, ownership only; no fees, seats or sources yet). In the admin they appear in the college list and their closing ranks in the college edit screen, which is where staff fill in the rest. **Since 0.27.0** they also have a public BASIC page and appear in the Finder (section 13); they become FULL pages once staff mark them ready.
 
 Nothing else changed in 0.26.0.
 
 ---
 
+## 13. College Finder and BASIC college pages (API 0.27.0, 2026-12-09)
+
+### The Finder: `POST /finder/search`
+**Body:**
+- `score` (NEET marks) **or** `rank` (All-India Rank). Exactly one; both or neither is 422 on `score`.
+- `category`: GENERAL, EWS, OBC, SC or ST. Optional `pwd`.
+- `homeStateSlug`: the student's home state (decides which state-quota seats count). An unknown slug is 422 on `homeStateSlug`; fill the dropdown from `GET /counselling/states`.
+- Optional filters: `budgetInr` (whole course, rupees), `ownership[]` (GOVERNMENT / PRIVATE / DEEMED), `stateSlugs[]`, `text` (the search box), `cursor` (next page).
+- Header `X-Unlock-Token`: the `unlockToken` saved from `POST /enquiries` (section 8). **Send it on every Finder call when you have it.**
+
+**Answer:**
+- `outcome`:
+  - `OK`
+  - `BELOW_CUTOFF`: the score is under the NEET qualifying cut-off. There are no results; say so.
+  - `NO_RANK_DATA`: no rank could be worked out for that score. Ask for the rank instead.
+- `student`: `rankRange {from, to}` (from = best likely rank), `basisYear` (the NEET data year used), `rankGiven`, `category`, `pwd`, `homeState`. Show "Your likely rank: from–to".
+- `india`:
+  - `items[]`, best fit first:
+    - `college`: `slug` (link to `/colleges/{slug}`), name, city, state, ownership, `detailLevel`, `totalCourseFeeInr` (null = "fees not checked yet"), `mbbsSeats`
+    - `fit`: `LIKELY` / `CLOSE` / `STRETCH`
+    - `compared`: the closing rank the fit is based on (year, counselling body, quota, category label, round, closing AIR)
+    - `reasons[]`: `{code, text}`. Show `text` as-is.
+  - `totalMatched`, `locked`, `nextCursor`, `closingRankYear`
+- `interpretedAs[]`: chips for the search box. `unparsed[]`: bits that could not be read. `notes[]`: e.g. "Colleges abroad are not in the College Finder yet". Show notes under the chips.
+- `meta.disclaimer`: show it with the results.
+
+**Gating (the "2 of 12" design):**
+- **Without a valid token:** only the first 2 results come back (setting `finder.freeResultsPerGroup`). `locked` says how many more there are; they are **not in the answer at all**. Show "Unlock N more" with the enquiry form (`source: "FINDER_UNLOCK"`). Then save the token and search again with it.
+- **With a valid token:** every result, 20 per page. Send `nextCursor` back as `cursor` for more.
+
+**Errors:** 404 `NOT_PUBLISHED_YET` when a score is sent and no NEET year is published: show the same "coming soon" as the rank predictor, or ask for the rank.
+
+**Fit labels (the design's wording):**
+- LIKELY: "Good chance": last year's closing rank was above your likely rank.
+- CLOSE: "Close call": keep it as a backup.
+- STRETCH: only sent when nothing else fits.
+
+**Order of results (already sorted; don't re-sort):** LIKELY first, then CLOSE. Within each, the most sought-after college first (the lowest closing rank), so the student sees the best colleges they can still get at the top, not colleges that admitted ranks far below theirs. STRETCH results come nearest miss first.
+
+**Search words:** words in `text` that aren't a budget, type, state etc. (e.g. "manipal") must all appear in the college's name, short name or city. Matching is exact (not typo-tolerant), so the chips from `/finder/parse` (type `WORDS`) are worth showing so the student can see what is being matched.
+
+**Abroad:** not in the Finder yet. If the search box finds abroad words, `notes` says so and the results are Indian colleges only. Hide the abroad tab or show "coming soon".
+
+### Search-box chips: `GET /finder/parse?q=`
+- Returns the same reading the search uses: `filters`, `words`, `interpretedAs[]` (chips with `type`, `label`, `text`), `unparsed[]`, `notes[]`.
+- Use it to show chips as the student types (debounce it). `POST /finder/search` reads `text` the same way, so this call is only for live chips.
+- Fields the student set explicitly (budget, ownership, states) win over what the text says.
+
+### BASIC college pages
+- `GET /colleges/{slug}` now has `detailLevel` (`FULL` or `BASIC`) and `indexable`.
+- **What BASIC means:** an Indian college that staff haven't checked yet. It has name, city, state, ownership and closing ranks; fees, seats, hospital, description and sources are empty or null. All 151 colleges from the client's cut-off lists are BASIC.
+- **On a BASIC page:**
+  - add `<meta name="robots" content="noindex">` when `indexable` is false
+  - show a "details being checked" note
+  - hide empty sections instead of showing blanks
+  - show the closing-rank table (`GET /colleges/{slug}/closing-ranks` works for BASIC colleges)
+- **Where BASIC colleges appear:** only on their own page and in the Finder. They are **not** in `GET /colleges`, the sitemap, menus, featured lists or "nearby" lists, so the website needs no change there.
+
+---
+
+## What to work on now (2026-12-09)
+The admin screens and data-entry work in the order below are still first, because staff use them before launch. **The new piece is the College Finder (step 5a below, section 13).** It is the first public tool backed by real data: 151 Indian colleges with 2026 closing ranks are in the database. Build:
+1. **The Finder page.** Form: score or rank, category, PwD, home state; optional budget, college type, states and the search box with chips. Results show the fit label, college name and place, the closing rank compared, and the `reasons` lines. Below them, "Unlock N more" opens the enquiry form; then search again with the token. Show `meta.disclaimer`.
+2. **The BASIC college page.** The same college page template when `detailLevel` is `BASIC`: `noindex`, a "details being checked" note, empty sections hidden, and the closing-rank table shown.
+3. **The rank predictor**, if not already connected: the Finder uses the same score-to-rank data.
+
 ## Suggested frontend order
-0. **Fix the `CLOSING_RANKS` label** in `admin/imports/data.ts` so `tsc` passes.
 1. **Coming-soon switch** (`site.publicLaunched`, section 1): needed before the VPS deploy.
 2. **Admin screens staff use first, for data entry:**
    - college edit with fees, sources and closing ranks, plus the closing-ranks upload kind and counselling bodies
@@ -341,9 +405,10 @@ Nothing else changed in 0.26.0.
    - `home.ts` guides and destinations → `/guides` + `/countries` + `featured`
    - `navigation.server.ts` → `/navigation/explore`
    - then the new routes `/neet/{slug}` and `/{about,contact,…}`, and the closing-rank table on India college pages
+5a. **College Finder page** (section 13): form, results with fit labels and reasons, locked count with the unlock form, search-box chips; and the BASIC variant of the college page (noindex, "details being checked", hide empty sections).
 6. **`sitemap.xml`** from `/sitemap`.
 7. **Before the public launch:** section 7 (forward the visitor's IP on server-side calls), and the `NOT_PUBLISHED_YET` state on the rank predictor.
 
 ## Not built yet (don't build UI for these)
-- **College Finder and Compare** (backend 5a/5c): waiting for real college data. The unlock token from the enquiry form (section 8) is already issued, so keep storing it.
+- **Compare** and the **abroad half of the Finder**: not built yet.
 - **Turnstile / CAPTCHA:** not planned for launch.

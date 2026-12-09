@@ -122,7 +122,7 @@ export interface paths {
         };
         /**
          * A college page
-         * @description Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. Fees are year by year with the rupee conversion; show `feeRatesAsOf` beside converted amounts. `nmc` carries the red alert state and notices; `sources` is the "Sources and dates" block. 404 for a college that does not exist, is not ready, or is a foreign college whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.
+         * @description Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. Fees are year by year with the rupee conversion; show `feeRatesAsOf` beside converted amounts. `nmc` carries the red alert state and notices; `sources` is the "Sources and dates" block. `detailLevel` BASIC (with `indexable: false`) is an Indian college shown before staff have checked its details: it has a name, place, ownership and closing ranks, and the rest is empty. 404 for a college that does not exist, is a draft without closing ranks, or is a foreign college that is not ready or whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.
          */
         get: operations["getCollegesBySlug"];
         put?: never;
@@ -142,7 +142,7 @@ export interface paths {
         };
         /**
          * Past closing ranks of an Indian college
-         * @description The closing ranks of past counselling rounds: the last All-India Rank that got a seat, per year, counselling body, quota, category, PwD and round, each with its official source and check date. Lower is harder. `category` is null for a state category that is not one of the 5 national ones: show `categoryLabel`. Show `definition` and `meta.disclaimer` with the table. 404 for a college that does not exist, is not ready, or is a foreign college. Supports `ETag` / `If-None-Match`.
+         * @description The closing ranks of past counselling rounds: the last All-India Rank that got a seat, per year, counselling body, quota, category, PwD and round, each with its official source and check date. Lower is harder. `category` is null for a state category that is not one of the 5 national ones: show `categoryLabel`. Show `definition` and `meta.disclaimer` with the table. Also answers for BASIC colleges (see `GET /colleges/{slug}`). 404 for a college that does not exist, has no page, or is a foreign college. Supports `ETag` / `If-None-Match`.
          */
         get: operations["getCollegesBySlugClosing-ranks"];
         put?: never;
@@ -407,6 +407,55 @@ export interface paths {
          * @description Saves a student's request for a counsellor to call, then alerts counsellors by email and adds a row to the enquiry Google Sheet in the background. **201** = a new enquiry; **200** = we already had it (same `Idempotency-Key`, the same phone within 10 minutes, or more than 3 from that phone in a day). Show the same "received" message for both. Every problem with the form comes back at once in `error.fields` (422), e.g. `phone`: "Enter a 10-digit Indian mobile number, such as 98765 43210." and `consent`: "Tick this box so we're allowed to call you." The rank is worked out on the server from `context.score` and `context.category`; never send a rank. Limited to 5 per hour per visitor (429). Send the form from the browser, or from the website's server with the visitor's IP forwarded (D-236). The response's `unlockToken` unlocks every College Finder result.
          */
         post: operations["postEnquiries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finder/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * College Finder (Indian colleges)
+         * @description Matches the student against past closing ranks. Send `score` (turned into an All-India rank range with the newest published NEET data on the same year as the closing ranks) or `rank`, plus `category`, `pwd` and `homeStateSlug`.
+         *
+         *     - **Seats counted:** All-India, deemed and central-institute seats for everyone; state-quota seats for home-state students, and for everyone at private colleges of states whose private seats are open to all (setting `finder.privateStateQuotaOpenStates`, UP for now). Minority, NRI, management and ESIC seats are not counted (shown on the college page).
+         *     - **Categories:** the student's own, General and Open to all; PwD seats only for PwD students.
+         *     - **Closing rank compared:** the highest in rounds 1-3 of the latest year; stray rounds are not used.
+         *     - **Colleges:** ready ones, and BASIC ones whose details are still being checked (`detailLevel`). Abroad results are not in the Finder yet.
+         *     - **Gating:** without a valid `X-Unlock-Token` only the first `finder.freeResultsPerGroup` results are sent and `locked` counts the rest; with it, every result in pages of 20 (`nextCursor`).
+         *     - `outcome` BELOW_CUTOFF / NO_RANK_DATA come with no results. 404 `NOT_PUBLISHED_YET` when a score is sent and no NEET year is published. 422 when neither or both of `score` and `rank` are sent, or the home state is unknown.
+         *
+         *     Show `meta.disclaimer` with the results.
+         */
+        post: operations["postFinderSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finder/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Finder's search box
+         * @description What the plain-words search understood, as chips for the search box: budget (lakh / crore / rupees), ownership, states, abroad words, language, course length, cheapest-first, and leftover name/city words. Keyword rules only, no AI. `POST /finder/search` applies the same reading to its `text`.
+         */
+        get: operations["getFinderParse"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2936,6 +2985,10 @@ export interface operations {
                             name: string;
                             shortName: string | null;
                             city: string;
+                            /** @enum {string} */
+                            detailLevel: "FULL" | "BASIC";
+                            /** @description false for BASIC pages: add `noindex` so search engines skip them until the details are checked */
+                            indexable: boolean;
                             country: {
                                 slug: string;
                                 name: string;
@@ -4905,6 +4958,374 @@ export interface operations {
                             /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
                             requestId: string;
                         };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postFinderSearch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-unlock-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description NEET (UG) score. Send `score` or `rank`, not both. */
+                    score?: string | number;
+                    /** @description All-India Rank, if the student already has it. Send `score` or `rank`, not both. */
+                    rank?: string | number;
+                    /** @enum {string} */
+                    category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                    /** @description true if the student has a benchmark disability (PwD). Default false. */
+                    pwd?: boolean;
+                    /** @description The student's home (domicile) state, e.g. `uttar-pradesh`. Decides which state-quota seats count. */
+                    homeStateSlug: string;
+                    /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
+                    budgetInr?: string | number;
+                    /** @description Only these kinds of college */
+                    ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
+                    /** @description Only colleges in these states */
+                    stateSlugs?: string[];
+                    /** @description The search box in plain words, e.g. "private in UP under 1 crore". Structured fields win over what is read from it. */
+                    text?: string;
+                    /** @description `india.nextCursor` from the previous answer (unlocked results only) */
+                    cursor?: string;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** @description NEET (UG) score. Send `score` or `rank`, not both. */
+                    score?: string | number;
+                    /** @description All-India Rank, if the student already has it. Send `score` or `rank`, not both. */
+                    rank?: string | number;
+                    /** @enum {string} */
+                    category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                    /** @description true if the student has a benchmark disability (PwD). Default false. */
+                    pwd?: boolean;
+                    /** @description The student's home (domicile) state, e.g. `uttar-pradesh`. Decides which state-quota seats count. */
+                    homeStateSlug: string;
+                    /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
+                    budgetInr?: string | number;
+                    /** @description Only these kinds of college */
+                    ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
+                    /** @description Only colleges in these states */
+                    stateSlugs?: string[];
+                    /** @description The search box in plain words, e.g. "private in UP under 1 crore". Structured fields win over what is read from it. */
+                    text?: string;
+                    /** @description `india.nextCursor` from the previous answer (unlocked results only) */
+                    cursor?: string;
+                };
+                "multipart/form-data": {
+                    /** @description NEET (UG) score. Send `score` or `rank`, not both. */
+                    score?: string | number;
+                    /** @description All-India Rank, if the student already has it. Send `score` or `rank`, not both. */
+                    rank?: string | number;
+                    /** @enum {string} */
+                    category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                    /** @description true if the student has a benchmark disability (PwD). Default false. */
+                    pwd?: boolean;
+                    /** @description The student's home (domicile) state, e.g. `uttar-pradesh`. Decides which state-quota seats count. */
+                    homeStateSlug: string;
+                    /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
+                    budgetInr?: string | number;
+                    /** @description Only these kinds of college */
+                    ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
+                    /** @description Only colleges in these states */
+                    stateSlugs?: string[];
+                    /** @description The search box in plain words, e.g. "private in UP under 1 crore". Structured fields win over what is read from it. */
+                    text?: string;
+                    /** @description `india.nextCursor` from the previous answer (unlocked results only) */
+                    cursor?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "OK" | "BELOW_CUTOFF" | "NO_RANK_DATA";
+                        student: {
+                            /** @description The All-India rank range used; from = best likely rank */
+                            rankRange: {
+                                from: string | number;
+                                to: string | number;
+                            } | null;
+                            /** @description NEET year whose data turned the score into a rank; null when a rank was given */
+                            basisYear: (string | number) | null;
+                            rankGiven: boolean;
+                            /** @enum {string} */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                            pwd: boolean;
+                            homeState: {
+                                slug: string;
+                                name: string;
+                            };
+                        };
+                        india: {
+                            /** @description LIKELY first, then CLOSE (STRETCH only when nothing else matches). Within LIKELY and CLOSE the most sought-after college first (lowest closing rank); within STRETCH the nearest miss first; then by name */
+                            items: {
+                                college: {
+                                    /** @description Link to `/colleges/{slug}` */
+                                    slug: string;
+                                    name: string;
+                                    shortName: string | null;
+                                    city: string;
+                                    state: {
+                                        slug: string;
+                                        name: string;
+                                    } | null;
+                                    /** @enum {string|null} */
+                                    ownership: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
+                                    /** @enum {string} */
+                                    detailLevel: "FULL" | "BASIC";
+                                    /** @description null = fees not checked yet */
+                                    totalCourseFeeInr: (string | number) | null;
+                                    mbbsSeats: (string | number) | null;
+                                };
+                                /** @enum {string} */
+                                fit: "LIKELY" | "CLOSE" | "STRETCH";
+                                /** @description The closing rank the fit is based on: the highest one in rounds 1-3 among the seats this student can take */
+                                compared: {
+                                    year: string | number;
+                                    counsellingBody: {
+                                        code: string;
+                                        name: string;
+                                    };
+                                    /** @description ALL_INDIA, DEEMED, CENTRAL_INSTITUTE or STATE */
+                                    quota: string;
+                                    quotaLabel: string | null;
+                                    /** @description GENERAL, EWS, OBC, SC, ST or OPEN */
+                                    category: string | null;
+                                    categoryLabel: string;
+                                    isPwd: boolean;
+                                    /** @description ROUND_1, ROUND_2 or ROUND_3: the Finder compares regular rounds only */
+                                    round: string;
+                                    /** @description All-India Rank of the last seat; lower is harder */
+                                    closingRank: string | number;
+                                };
+                                /** @description Fixed-template reasons; show `text` as-is */
+                                reasons: {
+                                    code: string;
+                                    text: string;
+                                }[];
+                            }[];
+                            totalMatched: string | number;
+                            /** @description Results not sent until the student leaves their details (enquiry form → unlock token) */
+                            locked: string | number;
+                            /** @description More unlocked results: send it back as `cursor` */
+                            nextCursor: string | null;
+                            /** @description The counselling year the closing ranks are from */
+                            closingRankYear: (string | number) | null;
+                        };
+                        /** @description One chip per thing understood, in the order found */
+                        interpretedAs: {
+                            /** @enum {string} */
+                            type: "BUDGET" | "OWNERSHIP" | "STATE" | "SCOPE" | "COUNTRY" | "NEAR_INDIA" | "LANGUAGE" | "COURSE_LENGTH" | "SORT" | "WORDS";
+                            /** @description Rupees for BUDGET; an enum value or slug otherwise */
+                            value: string | number;
+                            /** @description Plain words for the chip, e.g. "Budget up to ₹80 lakh" */
+                            label: string;
+                            /** @description The part of the search text it came from */
+                            text: string;
+                        }[];
+                        /** @description Bits that could not be used, e.g. a number with no unit */
+                        unparsed: string[];
+                        /** @description Plain-words notes to show under the chips, e.g. that abroad results are not in the Finder yet */
+                        notes: string[];
+                        meta: {
+                            disclaimer: {
+                                key: string;
+                                version: string | number;
+                                text: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getFinderParse: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filters: {
+                            budgetInr?: string | number;
+                            ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
+                            stateSlugs?: string[];
+                            /** @enum {string} */
+                            scope?: "INDIA" | "ABROAD";
+                            countrySlugs?: string[];
+                            nearIndia?: boolean;
+                            /** @constant */
+                            teachingLanguage?: "ENGLISH";
+                            courseYears?: string | number;
+                            /** @constant */
+                            sort?: "fee_asc";
+                        };
+                        /** @description Leftover words, matched against college names and cities */
+                        words: string[];
+                        /** @description One chip per thing understood, in the order found */
+                        interpretedAs: {
+                            /** @enum {string} */
+                            type: "BUDGET" | "OWNERSHIP" | "STATE" | "SCOPE" | "COUNTRY" | "NEAR_INDIA" | "LANGUAGE" | "COURSE_LENGTH" | "SORT" | "WORDS";
+                            /** @description Rupees for BUDGET; an enum value or slug otherwise */
+                            value: string | number;
+                            /** @description Plain words for the chip, e.g. "Budget up to ₹80 lakh" */
+                            label: string;
+                            /** @description The part of the search text it came from */
+                            text: string;
+                        }[];
+                        /** @description Bits that could not be used, e.g. a number with no unit */
+                        unparsed: string[];
+                        /** @description Plain-words notes to show under the chips, e.g. that abroad results are not in the Finder yet */
+                        notes: string[];
                     };
                 };
             };

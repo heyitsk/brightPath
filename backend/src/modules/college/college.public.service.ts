@@ -14,6 +14,24 @@ export const publicWhere: Prisma.CollegeWhereInput = {
   OR: [{ kind: "INDIA" }, { kind: "ABROAD", country: { is: { status: "LIVE" } } }],
 };
 
+/**
+ * BASIC Indian colleges (D-274, D-275): not ready yet, but with a name, city, state, ownership and at least one closing rank
+ * (every closing rank has a source). They are shown ONLY in the College Finder and on their own page (with their closing
+ * ranks), marked `detailLevel: BASIC` and not indexable. Everything else (directory, sitemap, nearby, featured, menus,
+ * counts) stays on `publicWhere`.
+ */
+export const basicIndiaWhere: Prisma.CollegeWhereInput = {
+  kind: "INDIA",
+  status: "DRAFT",
+  stateId: { not: null },
+  ownership: { not: null },
+  city: { not: "" },
+  closingRanks: { some: {} },
+};
+
+/** Who has a college page and a closing-rank page: READY colleges (as `publicWhere`) and BASIC Indian ones. */
+export const pageWhere: Prisma.CollegeWhereInput = { OR: [publicWhere, basicIndiaWhere] };
+
 const num = (d: { toString(): string }) => Number(d.toString());
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
@@ -181,7 +199,7 @@ async function facetsOf() {
 
 export async function getPublicCollege(slug: string) {
   const c = await prisma.college.findFirst({
-    where: { AND: [publicWhere, { slug: slug.toLowerCase() }] },
+    where: { AND: [pageWhere, { slug: slug.toLowerCase() }] },
     include: {
       ...cardInclude,
       country: { select: { id: true, slug: true, name: true, typicalFlightFromDelhi: true } },
@@ -221,6 +239,9 @@ export async function getPublicCollege(slug: string) {
 
   return {
     slug: c.slug, kind: c.kind, name: c.name, shortName: c.shortName, city: c.city,
+    // BASIC = shown before staff have checked its details (D-276); the website marks such pages noindex.
+    detailLevel: c.status === "READY" ? ("FULL" as const) : ("BASIC" as const),
+    indexable: c.status === "READY",
     country: c.country ? { slug: c.country.slug, name: c.country.name, typicalFlightFromDelhi: c.country.typicalFlightFromDelhi } : null,
     state: c.state, ownership: c.ownership, establishedYear: c.establishedYear, courseLengthMonths: c.courseLengthMonths,
     description: c.description, heroImageUrl: c.heroImageUrl, websiteUrl: c.websiteUrl, totalCourseFeeInr: c.totalCourseFeeInr,
