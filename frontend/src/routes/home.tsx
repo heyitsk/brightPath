@@ -2,6 +2,7 @@ import { Fragment, useState, type CSSProperties, type FormEvent, type ReactNode 
 import { Link } from 'react-router'
 import { apiFor, type ServerApi } from '../api/client.server'
 import { safeCall } from '../api/errors'
+import type { paths } from '../api/schema'
 import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
 import { CollegeMarks, CollegeRecord } from '../components/college/CollegeRecord'
@@ -9,6 +10,7 @@ import { collegePlace, feesChecked, isIndia } from '../components/college/colleg
 import { isValidScore, num, PATH } from '../components/rank/labels'
 import { GuideList } from '../components/pages/GuideList'
 import { MenuLink } from '../components/site/MenuLink'
+import { FaqList } from '../components/shared/FaqList'
 import { HERO_DEFAULT } from '../components/shared/home'
 import { checkedOn, formatDate, formatInrShort, formatNumber } from '../components/shared/format'
 import { placeName, publicDateLine } from '../components/shared/news'
@@ -16,7 +18,7 @@ import { useSiteConfig } from '../components/site/config'
 import { HOME_SOURCE } from '../components/site/enquiry'
 import { TalkToCounsellor } from '../components/site/TalkToCounsellor'
 import { getCollege, type CollegeCard } from '../data/colleges'
-import { collegeLink } from '../data/navigation'
+import { collegeLink, countryHref, stateHref } from '../data/navigation'
 import { latestNews, type NewsCard } from '../data/news'
 import { GUIDES_PATH } from '../data/page-paths'
 import type { GuideCard } from '../data/pages.server'
@@ -38,6 +40,8 @@ export const meta: Route.MetaFunction = () => [
 const COLLEGES_SHOWN = 6
 /** Guides on the home page, the first ones in the staff's order. */
 const GUIDES_SHOWN = 6
+/** Rows in each destination column (the admin can feature at most 8 countries). */
+const DESTINATIONS_SHOWN = 8
 /** The numbers strip shows a count only once it is big enough to mean something to a parent. */
 const MIN_COLLEGES_SHOWN = 50
 const MIN_NOTICES_SHOWN = 20
@@ -75,6 +79,58 @@ async function stampFacts(api: ServerApi, slug: string): Promise<StampFacts | nu
   return facts.recognisedOn || facts.fees || facts.nmc ? facts : null
 }
 
+/** One row of "MBBS abroad" or "MBBS in India": always a country or state that has a published page. */
+type Destination = {
+  href: string
+  code: string
+  name: string
+  /** Real facts only (college count, counselling body); empty parts are left out. */
+  meta: string[]
+  nmcAlert: boolean
+}
+
+type CountryItem = paths['/countries']['get']['responses'][200]['content']['application/json']['items'][number]
+type StateItem = paths['/counselling/states']['get']['responses'][200]['content']['application/json']['items'][number]
+
+const collegeCount = (n: number | string) => {
+  const count = Number(n)
+  if (!(count > 0)) return null
+  return count === 1 ? '1 college' : `${formatNumber(count)} colleges`
+}
+
+/**
+ * Countries with a published page: the admin's featured countries in their order, else the live
+ * countries in the staff's order. A country without a page is left out, as there is nowhere to
+ * link it. Without GET /countries nothing is listed, featured or not: we cannot check the page.
+ */
+function abroadDestinations(countries: CountryItem[] | null, featured: { slug: string }[]): Destination[] {
+  if (!countries) return []
+  const withPage = countries.filter((c) => c.status === 'LIVE' && c.hasPage)
+  const bySlug = new Map(withPage.map((c) => [c.slug, c]))
+  const picked = featured.flatMap((f) => bySlug.get(f.slug) ?? [])
+  return (picked.length ? picked : withPage).slice(0, DESTINATIONS_SHOWN).map((c) => ({
+    href: countryHref(c.slug),
+    code: c.isoCode,
+    name: c.name,
+    meta: [collegeCount(c.liveCollegeCount)].filter((m): m is string => !!m),
+    nmcAlert: c.nmcAlert,
+  }))
+}
+
+/** States with a published counselling page, in the staff's order. */
+function indiaDestinations(states: StateItem[] | null): Destination[] {
+  return (states ?? [])
+    .filter((s) => s.hasPage)
+    .slice(0, DESTINATIONS_SHOWN)
+    .map((s) => ({
+      href: stateHref(s.slug),
+      code: s.code,
+      name: s.name,
+      meta: [s.counsellingBody?.name, collegeCount(s.liveCollegeCount)].filter((m): m is string => !!m),
+      nmcAlert: false,
+    }))
+}
+
 /**
  * Everything on the home page comes from the API; a section with no data is left out.
  * - Published NEET years for the hero form and its stamp.
@@ -83,18 +139,30 @@ async function stampFacts(api: ServerApi, slug: string): Promise<StampFacts | nu
  *   public), else the first ready Indian colleges. The first one is also the hero record and the
  *   stamp example.
  * - The first published guides, in the staff's order.
+ * - Destinations: country and state pages (see abroadDestinations / indiaDestinations).
+ * - Site-wide questions (GET /faqs?scope=GLOBAL).
  * No call can break the page: a failure only hides its section.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const api = apiFor(request)
-  const featured = (context.get(siteConfigContext)?.data?.featured.colleges ?? []).filter((c) => c.kind === 'INDIA')
-  const [sources, news, ready, guideList] = await Promise.all([
+  const featuredConfig = context.get(siteConfigContext)?.data?.featured
+  const featured = (featuredConfig?.colleges ?? []).filter((c) => c.kind === 'INDIA')
+  const [sources, news, ready, guideList, countryList, stateList, faqList] = await Promise.all([
     safeCall(api.GET('/neet/data-sources')),
     latestNews(api),
     safeCall(api.GET('/colleges/', { params: { query: { kind: 'INDIA', pageSize: COLLEGES_SHOWN } } })),
     safeCall(api.GET('/guides')),
+    safeCall(api.GET('/countries')),
+    safeCall(api.GET('/counselling/states')),
+    safeCall(api.GET('/faqs', { params: { query: { scope: 'GLOBAL' } } })),
   ])
   const guides: GuideCard[] = 'data' in guideList && guideList.data ? guideList.data.items.slice(0, GUIDES_SHOWN) : []
+  const abroad = abroadDestinations(
+    'data' in countryList && countryList.data ? countryList.data.items : null,
+    featuredConfig?.countries ?? [],
+  )
+  const india = indiaDestinations('data' in stateList && stateList.data ? stateList.data.items : null)
+  const faqs = 'data' in faqList && faqList.data ? faqList.data.items : []
   const years = 'data' in sources && sources.data ? sources.data.years.map((y) => String(num(y.year))) : []
   const readyList = 'data' in ready && ready.data ? ready.data : null
   const colleges: CollegeCard[] = (featured.length ? featured : (readyList?.items ?? [])).slice(0, COLLEGES_SHOWN)
@@ -107,13 +175,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     colleges,
     stamps,
     guides,
+    abroad,
+    india,
+    faqs,
   }
 }
 
 const rot = (deg: string) => ({ '--rot': deg }) as CSSProperties
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { years, notices, noticeTotal, collegeTotal, colleges, stamps, guides } = loaderData
+  const { years, notices, noticeTotal, collegeTotal, colleges, stamps, guides, abroad, india, faqs } = loaderData
 
   // Sections below the hero, only those with data. Backgrounds alternate over the ones shown,
   // so a hidden section never leaves two bands of the same colour side by side.
@@ -121,12 +192,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     { key: 'how', render: (band) => <HowItWorks band={band} /> },
     ...(colleges.length ? [{ key: 'colleges', render: (band: boolean) => <FeaturedColleges band={band} colleges={colleges} /> }] : []),
     ...(stamps ? [{ key: 'stamps', render: (band: boolean) => <StampExplainer band={band} facts={stamps} /> }] : []),
-    /*
-      MBBS abroad / MBBS in India destinations come back here once the country and state pages
-      are live: GET /countries + /site/config featured.countries and GET /counselling/states
-      (docs/frontend-handoff-2026-12.md, sections 3 and 4).
-    */
+    ...(abroad.length || india.length
+      ? [{ key: 'dest', render: (band: boolean) => <Destinations band={band} abroad={abroad} india={india} /> }]
+      : []),
     ...(guides.length ? [{ key: 'guides', render: (band: boolean) => <Guides band={band} guides={guides} /> }] : []),
+    ...(faqs.length ? [{ key: 'faq', render: (band: boolean) => <SiteFaqs band={band} faqs={faqs} /> }] : []),
     ...(notices.length ? [{ key: 'notices', render: (band: boolean) => <LatestNotices band={band} notices={notices} /> }] : []),
   ]
 
@@ -417,6 +487,74 @@ function StampExplainer({ band, facts }: { band: boolean; facts: StampFacts }) {
             </div>
           )}
         </div>
+      </div>
+    </section>
+  )
+}
+
+function DestList({ items }: { items: Destination[] }) {
+  return (
+    <ul className="dest-list">
+      {items.map((d) => (
+        <li key={d.href}>
+          <Link to={d.href} prefetch="intent">
+            <span className="code">{d.code}</span>
+            <span>
+              <span className="name">{d.name}</span>
+              {d.nmcAlert && (
+                <>
+                  {' '}
+                  <span className="mark red">
+                    <Icon name="alert" size={12} /> NMC alert
+                  </span>
+                </>
+              )}
+              {d.meta.length > 0 && <span className="meta">{d.meta.join(' · ')}</span>}
+            </span>
+            <span className="go">
+              <Icon name="arrow" />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** "MBBS abroad" and "MBBS in India": only pages that exist. A column with none is left out. */
+function Destinations({ band, abroad, india }: { band: boolean; abroad: Destination[]; india: Destination[] }) {
+  return (
+    <section className={sectionClass(band)}>
+      <div className="wrap dest">
+        {abroad.length > 0 && (
+          <div>
+            <h2>MBBS abroad</h2>
+            <p className="muted" style={{ marginTop: 10 }}>
+              Country guides with fees, NMC rules and the colleges we have checked.
+            </p>
+            <DestList items={abroad} />
+          </div>
+        )}
+        {india.length > 0 && (
+          <div>
+            <h2>MBBS in India</h2>
+            <p className="muted" style={{ marginTop: 10 }}>
+              State counselling, seats, fees and past closing ranks for government and private colleges.
+            </p>
+            <DestList items={india} />
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** Site-wide questions from GET /faqs?scope=GLOBAL. Only rendered when there is at least one. */
+function SiteFaqs({ band, faqs }: { band: boolean; faqs: { question: string; answer: string }[] }) {
+  return (
+    <section className={sectionClass(band)}>
+      <div className="wrap">
+        <FaqList id="faq" title="Questions parents and students ask" faqs={faqs} />
       </div>
     </section>
   )

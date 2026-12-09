@@ -23,7 +23,7 @@ import { tabBarItems } from './components/site/tabs'
 import { SampleBand, TopBar } from './components/site/TopBar'
 import { CLOSED_NAVIGATION } from './data/navigation'
 import { exploreContext, exploreLoaderFor, getNavigation, lazyExplore } from './data/navigation.server'
-import { COMING_SOON, isAdminPath, isOpenBeforeLaunch, type ComingSoonData } from './launch'
+import { COMING_SOON, isAdminPath, isCrawlerFile, isOpenBeforeLaunch, type ComingSoonData } from './launch'
 import stylesheet from './styles/app.css?url'
 import archivoLatin from './styles/fonts/archivo-latin.woff2?url'
 import martianLatin from './styles/fonts/mm-latin.woff2?url'
@@ -63,7 +63,7 @@ const launchGate: Route.MiddlewareFunction = async ({ request, url, context }) =
   context.set(exploreContext, lazyExplore(apiFor(request)))
   // A failed call is not handled here: the root loader turns it into the error page.
   const config = result?.data
-  if (!config || config.site.publicLaunched || isOpenBeforeLaunch(url.pathname)) return
+  if (!config || config.site.publicLaunched || isOpenBeforeLaunch(url.pathname) || isCrawlerFile(url.pathname)) return
   const page: ComingSoonData = { code: COMING_SOON, siteConfig: config, year: new Date().getFullYear() }
   throw data(page, { status: 200 })
 }

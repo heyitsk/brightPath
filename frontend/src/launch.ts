@@ -31,6 +31,13 @@ export function isAdminPath(pathname: string) {
   return path === '/admin' || path.startsWith('/admin/')
 }
 
+/**
+ * sitemap.xml and robots.txt: never gated (the coming soon page is HTML, and robots.txt must say
+ * "Disallow: /" before launch). They read site.publicLaunched themselves. Exact paths, as routed.
+ */
+const CRAWLER_FILES = new Set(['/sitemap.xml', '/robots.txt'])
+export const isCrawlerFile = (pathname: string) => CRAWLER_FILES.has(pathname)
+
 export function isOpenBeforeLaunch(pathname: string) {
   const path = normalise(pathname)
   return OPEN_BEFORE_LAUNCH.some((page) => page.path === path)

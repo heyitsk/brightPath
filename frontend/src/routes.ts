@@ -15,6 +15,9 @@ export default [
   route('how-we-check', 'routes/how-we-check.tsx'),
   route('neet', 'routes/guides.tsx'),
   route('neet/:slug', 'routes/guide.tsx'),
+  // Files for search engines (resource routes, no page). Above ':slug', which would catch them.
+  route('sitemap.xml', 'routes/sitemap.tsx'),
+  route('robots.txt', 'routes/robots.tsx'),
   // A legal page (terms, grievance officer…). Every fixed address above and below ranks before it.
   route(':slug', 'routes/legal-page.tsx'),
   // Admin: client-only (clientLoader/clientAction), never server rendered beyond the fallback.

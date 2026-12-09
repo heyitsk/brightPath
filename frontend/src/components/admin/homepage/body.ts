@@ -5,7 +5,10 @@ export type PatchBody = paths['/admin/site/homepage']['patch']['requestBody']['c
 export type StripStatus = Homepage['announcement']['status']
 
 /** Each form on the page names its intent, so a result shows next to the form it came from. */
-export type HomepageIntent = 'hero' | 'featured-countries' | 'featured-colleges'
+export type FeaturedIntent = 'featured-countries' | 'featured-colleges'
+/** Site-wide FAQ lists edited on this page (scopes GLOBAL and RANK_PREDICTOR). */
+export type FaqIntent = 'faqs-global' | 'faqs-predictor'
+export type HomepageIntent = 'hero' | FeaturedIntent | FaqIntent
 export type HomepageDone = { ok: true; intent: HomepageIntent; message: string; at: number }
 export type HomepageFailed = {
   ok: false
@@ -21,7 +24,7 @@ export type FeaturedKey = 'featuredCountries' | 'featuredColleges'
 export type FeaturedItem = Homepage['featuredCountries'][number]
 /** The API takes at most 8 of each. */
 export const FEATURED_MAX = 8
-export const FEATURED_KEY: Record<Exclude<HomepageIntent, 'hero'>, FeaturedKey> = {
+export const FEATURED_KEY: Record<FeaturedIntent, FeaturedKey> = {
   'featured-countries': 'featuredCountries',
   'featured-colleges': 'featuredColleges',
 }
