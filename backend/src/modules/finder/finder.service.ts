@@ -22,7 +22,7 @@ const FIT_ORDER: Record<Fit, number> = { LIKELY: 0, CLOSE: 1, STRETCH: 2 };
 /** Regular rounds only: stray rounds fill leftover seats with fresh allotments and swing widely (D-279). */
 export const COMPARED_ROUNDS = ["ROUND_1", "ROUND_2", "ROUND_3"] as const;
 /** Quotas anyone in India can take through MCC. */
-const NATIONAL_QUOTAS = ["ALL_INDIA", "DEEMED", "CENTRAL_INSTITUTE"] as const;
+export const NATIONAL_QUOTAS = ["ALL_INDIA", "DEEMED", "CENTRAL_INSTITUTE"] as const;
 /** Ownerships whose state-quota seats a listed state opens to every student (D-277). */
 const OPEN_STATE_QUOTA_OWNERSHIP: ReadonlySet<CollegeOwnership> = new Set(["PRIVATE", "TRUST", "DEEMED"]);
 /** Unlocked results per page. */

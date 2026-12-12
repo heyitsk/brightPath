@@ -21,7 +21,7 @@
 
 ## Where the project stands (2026-12-09): read this first
 
-**Backend: everything that can be built is built, now including the College Finder for Indian colleges (section 13).** What's left in the backend (Compare, the abroad half of the Finder) waits on real foreign-college data. For the frontend this means:
+**Backend: everything that can be built is built, now including the College Finder for Indian colleges (section 13).** What's left in the backend (the abroad half of the Finder) waits on real foreign-college data. For the frontend this means:
 
 | Area | Backend | What the frontend should do |
 |---|---|---|
@@ -34,7 +34,7 @@
 | Enquiry emails and Google Sheet | Built, **not switched on**: the client's Resend and Google accounts don't exist yet | Nothing extra. Enquiries are saved and wait, then go out once the accounts are added. `GET /admin/enquiries/stats` → `channels[]` says which channel isn't set up; show it as a banner |
 | News alert emails | Built, off until Resend is set up and `news.alertEmails` has addresses | No UI needed (section 10) |
 | College Finder (India) | **Built** (section 13): 151 real Indian colleges with 2026 closing ranks | **Build next**: the Finder page and the BASIC variant of the college page |
-| Compare | **Not built** | Don't build yet |
+| Compare | **Built** (section 14, API 0.28.0) | Build the Compare page |
 | Turnstile / CAPTCHA | Not built (off by decision Q-2) | Don't add one; the honeypot (section 8) is the spam check |
 
 ---
@@ -381,6 +381,24 @@ Nothing else changed in 0.26.0.
   - show the closing-rank table (`GET /colleges/{slug}/closing-ranks` works for BASIC colleges)
 - **Where BASIC colleges appear:** only on their own page and in the Finder. They are **not** in `GET /colleges`, the sitemap, menus, featured lists or "nearby" lists, so the website needs no change there.
 
+## 14. Compare (API 0.28.0, 2026-12-12)
+
+`GET /compare?slugs=a,b,c&category=GENERAL`: the side-by-side table. The share link of a comparison is just the slugs, so the page can live at e.g. `/compare?slugs=a,b,c` and pass them straight through. Nothing is stored.
+
+- **Input:** `slugs` = 2 or 3 different college slugs, comma-separated (case does not matter, repeats are ignored; anything else is 422 on `slugs`). `category` (optional, default `GENERAL`) = whose closing ranks the two closing-rank rows show.
+- **Which colleges:** every college that has a page, i.e. ready ones and BASIC Indian ones, Indian and foreign mixed. A slug with no public page comes back in `notFound[]` and the table still answers while 2 or more are found (show a small note, e.g. "one college is no longer available"); fewer than 2 found is 404.
+- **Columns:** `colleges[]`, in the order requested: name, place, `kind`, `ownership`, `heroImageUrl`, `detailLevel` (`BASIC` = show "details being checked"), `indexable`, `nmcAlert` (red chip when not `NONE`), `dataCheckedAt` and `sources[]` for the "Sources and dates" block.
+- **Rows:** `rows[]` is the whole matrix in display order. Each row is `{ key, label, group, unit, appliesTo, values[], differs }`:
+  - `values` has one entry per college, in the same order as `colleges`. **`null` = not recorded yet, or the row does not apply to that college: show "Not available yet" or a dash, never 0 or "No".** (`serviceBondYears: 0` really means no bond.)
+  - `unit` tells how to format: `INR` rupees, `MONTHS`, `YEARS`, `COUNT`, `RANK` (All-India Rank, lower is harder), `YEAR`, `BOOLEAN`, `TEXT`, and `STATUS` (a code to map to a chip: `LISTED / NOT_LISTED / UNKNOWN`, `MEETS / DOES_NOT_MEET / UNKNOWN`, `NONE / ADVISORY / WARNING`, or an ownership such as `DEEMED`).
+  - `group` (`BASICS`, `FEES`, `COURSE`, `RECOGNITION`, `ADMISSION`) is for section headings.
+  - `differs` drives the highlight and the "Show only what's different" switch. Hide rows with `differs: false` when the switch is on. No comparing logic is needed on the website.
+  - A row appears only if it applies to at least one of the colleges (a comparison of two Indian colleges has no "Teaching language" row). A row about one kind does not light up just because a college of the other kind is in the table.
+- **Closing-rank rows:** `closingRankNational` ("All-India / deemed quota") and `closingRankState` ("State quota, home-state students only"), both for `closingRanks.year` (the newest year among the colleges; a college without it shows null). Show `closingRanks.note` under them and `meta.disclaimer` on the page.
+- **Fees:** `totalCourseFeeInr`, `year1TuitionInr` and `year1HostelInr` are in rupees at today's exchange rates (same figures as the college page). A BASIC college has none of these yet (null).
+- **Caching:** supports `ETag` / `If-None-Match` like the college page.
+- **Enquiry:** the Compare page's "Talk to a counsellor" form uses enquiry `source: COMPARE` and `collegeSlugs` (section 8).
+
 ---
 
 ## What to work on now (2026-12-09)
@@ -410,5 +428,5 @@ The admin screens and data-entry work in the order below are still first, becaus
 7. **Before the public launch:** section 7 (forward the visitor's IP on server-side calls), and the `NOT_PUBLISHED_YET` state on the rank predictor.
 
 ## Not built yet (don't build UI for these)
-- **Compare** and the **abroad half of the Finder**: not built yet.
+- The **abroad half of the Finder**: not built yet (Compare is built, section 14).
 - **Turnstile / CAPTCHA:** not planned for launch.

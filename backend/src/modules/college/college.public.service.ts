@@ -47,10 +47,10 @@ export const cardInclude = {
   sourceLinks: { select: { checkedAt: true } },
   feeLines: { select: { checkedAt: true, yearNumber: true, tuition: true, hostel: true, other: true, currency: true } },
 } satisfies Prisma.CollegeInclude;
-type CardRow = Prisma.CollegeGetPayload<{ include: typeof cardInclude }>;
+export type CardRow = Prisma.CollegeGetPayload<{ include: typeof cardInclude }>;
 
 /** The OLDEST check date among everything the page shows, so "checked on" never claims more than is true. */
-function oldestCheck(c: CardRow): Date | null {
+export function oldestCheck(c: CardRow): Date | null {
   const dates: Date[] = [
     ...c.sourceLinks.map((s) => s.checkedAt),
     ...c.feeLines.map((f) => f.checkedAt).filter((d): d is Date => d !== null),
@@ -73,7 +73,7 @@ interface Notice {
 }
 
 /** Active NMC notices for these colleges (their own, plus their country's), keyed by college id. */
-async function noticesFor(colleges: Array<{ id: string; countryId: string | null }>): Promise<Map<string, Notice[]>> {
+export async function noticesFor(colleges: Array<{ id: string; countryId: string | null }>): Promise<Map<string, Notice[]>> {
   const out = new Map<string, Notice[]>(colleges.map((c) => [c.id, []]));
   if (!colleges.length) return out;
   const countryIds = [...new Set(colleges.map((c) => c.countryId).filter((x): x is string => x !== null))];
@@ -87,7 +87,7 @@ async function noticesFor(colleges: Array<{ id: string; countryId: string | null
   return out;
 }
 
-const alertOf = (notices: Notice[]): Severity => notices.reduce<Severity>((hi, n) => (SEVERITY_RANK[n.severity] > SEVERITY_RANK[hi] ? n.severity : hi), "NONE");
+export const alertOf = (notices: Notice[]): Severity => notices.reduce<Severity>((hi, n) => (SEVERITY_RANK[n.severity] > SEVERITY_RANK[hi] ? n.severity : hi), "NONE");
 
 /** Year 1 fee in rupees at today's rates, or null when there is no year 1 row or its currency has no rate. */
 function firstYearFeeInr(c: CardRow, rates: ReadonlyMap<string, number>): number | null {
