@@ -462,6 +462,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/compare/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare 2 or 3 colleges
+         * @description A side-by-side table of 2 or 3 colleges: `colleges` are the columns, `rows` the lines, each with one value per college and `differs` so "Show only what's different" and the highlighting need no logic on the website. Indian and foreign colleges can be mixed; a row that does not apply to a college shows null for it (and is not highlighted because of it). null always means "not recorded yet" or "not applicable": never show it as 0 or "no". Colleges are the ones that have a page: ready ones, and BASIC Indian ones whose details are still being checked (`detailLevel`, fee and hospital cells empty). A foreign college needs a live country. The two closing-rank rows use the same rule as the College Finder (latest year, rounds 1-3, highest closing rank) for `category` (default GENERAL, plus General and Open to all seats); see `closingRanks.note`.
+         *
+         *     `slugs` must hold 2 or 3 different slugs (422 otherwise). Slugs with no public page come back in `notFound`; the comparison still answers while 2 or more are found, otherwise 404 (a draft and a college that does not exist look the same). Stateless: the share link is just the slugs. Show `meta.disclaimer`. Supports `ETag` / `If-None-Match`.
+         */
+        get: operations["getCompare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/auth/login": {
         parameters: {
             query?: never;
@@ -5326,6 +5348,179 @@ export interface operations {
                         unparsed: string[];
                         /** @description Plain-words notes to show under the chips, e.g. that abroad results are not in the Finder yet */
                         notes: string[];
+                    };
+                };
+            };
+            /** @description Validation failed. See `error.fields` for each problem */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Too many requests. See the `Retry-After` header */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCompare: {
+        parameters: {
+            query: {
+                slugs: string;
+                category?: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response for status 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description In the order requested */
+                        colleges: {
+                            /** @description The page is `/colleges/<slug>` */
+                            slug: string;
+                            /** @enum {string} */
+                            kind: "INDIA" | "ABROAD";
+                            name: string;
+                            shortName: string | null;
+                            city: string;
+                            state: {
+                                slug: string;
+                                name: string;
+                                code: string;
+                            } | null;
+                            country: {
+                                slug: string;
+                                name: string;
+                            } | null;
+                            /** @enum {string|null} */
+                            ownership: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
+                            heroImageUrl: string | null;
+                            /** @enum {string} */
+                            detailLevel: "FULL" | "BASIC";
+                            indexable: boolean;
+                            /** @enum {string} */
+                            nmcAlert: "NONE" | "ADVISORY" | "WARNING";
+                            /**
+                             * Format: date-time
+                             * @description The OLDEST check date among the facts shown for this college
+                             */
+                            dataCheckedAt: string | null;
+                            /** @description "Sources and dates" for this college */
+                            sources: {
+                                purpose: string;
+                                title: string;
+                                publisher: string | null;
+                                url: string | null;
+                                /** Format: date-time */
+                                checkedAt: string;
+                            }[];
+                        }[];
+                        /** @description Requested slugs that have no public page (they do not exist, or are drafts). The comparison still works while 2 or more colleges are found. */
+                        notFound: string[];
+                        rows: {
+                            /** @description Stable name of the row, e.g. `totalCourseFeeInr` */
+                            key: string;
+                            /** @description The row's heading in plain words */
+                            label: string;
+                            /** @enum {string} */
+                            group: "BASICS" | "FEES" | "COURSE" | "RECOGNITION" | "ADMISSION";
+                            /** @enum {string} */
+                            unit: "TEXT" | "INR" | "MONTHS" | "YEARS" | "COUNT" | "BOOLEAN" | "RANK" | "STATUS" | "YEAR";
+                            /** @enum {string} */
+                            appliesTo: "INDIA" | "ABROAD" | "BOTH";
+                            /** @description One value per college, in the same order as `colleges`. null = not recorded yet, or the row does not apply to that college. Show "Not available yet" for null; never read it as zero or "no". */
+                            values: (string | number | boolean | null)[];
+                            /** @description true when the colleges this row applies to do not all show the same value (a value next to null counts as different). Drives "Show only what's different" and the highlighting. */
+                            differs: boolean;
+                        }[];
+                        /** @description What the two closing-rank rows mean */
+                        closingRanks: {
+                            year: (string | number) | null;
+                            /** @enum {string} */
+                            category: "GENERAL" | "EWS" | "OBC" | "SC" | "ST";
+                            /** @description How to read the closing-rank rows. Show it with them. */
+                            note: string;
+                        };
+                        meta: {
+                            disclaimer: {
+                                key: string;
+                                version: string | number;
+                                text: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
+                            code: string;
+                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
+                            message: string;
+                            /** @description Per-field problems. Present for validation errors. */
+                            fields?: {
+                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
+                                path: string;
+                                /** @description Human-readable explanation, safe to show next to the field */
+                                message: string;
+                            }[];
+                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
+                            requestId: string;
+                        };
                     };
                 };
             };

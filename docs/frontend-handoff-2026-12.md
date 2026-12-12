@@ -1,6 +1,6 @@
-# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6), the enquiry follow-ups (API 0.25.0), the real closing-rank data (API 0.26.0) and the College Finder (API 0.27.0)
+# Frontend handoff: backend changes in PRs #24–#37 (Phases 5b, 7 and 6), the enquiry follow-ups (API 0.25.0), the real closing-rank data (API 0.26.0), the College Finder (API 0.27.0) and Compare (API 0.28.0)
 
-*Last updated 2026-12-09 (section 13).* API version went from **0.16.3** to **0.27.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens; 0.26.0 = section 12, two new closing-rank values and the first real data; 0.27.0 = section 13, the College Finder and BASIC college pages). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
+*Last updated 2026-12-12 (sections 12 and 14).* API version went from **0.16.3** to **0.28.0** (0.25.0 = section 11, the follow-ups asked for after the enquiry screens; 0.26.0 = section 12, two new closing-rank values and the first real data; 0.27.0 = section 13, the College Finder and BASIC college pages; 0.28.0 = section 14, Compare). PR #32 changed only deployment (website on the VPS, no Vercel), not the API. PRs #34–#37 are Phase 6 (enquiries and alert emails). All changes add new things; nothing existing was removed or renamed, apart from the `/site/config` and homepage-admin additions listed below. The types are already regenerated in `frontend/src/api/schema.d.ts`, and `docs/openapi.json` has the full field descriptions (open it in `/openapi` on a running backend).
 
 **Common rules for everything below**
 - **Markdown text:** long text fields (country intro, guide bodies, FAQ answers, state rules, step descriptions) are **Markdown strings**. Render them with a Markdown renderer with **HTML switched off**. The backend already refuses HTML when staff save.
@@ -19,9 +19,9 @@
 
 ---
 
-## Where the project stands (2026-12-09): read this first
+## Where the project stands (2026-12-12): read this first
 
-**Backend: everything that can be built is built, now including the College Finder for Indian colleges (section 13).** What's left in the backend (Compare, the abroad half of the Finder) waits on real foreign-college data. For the frontend this means:
+**Backend: everything that can be built is built, now including the College Finder for Indian colleges (section 13) and Compare (section 14).** What's left in the backend (the abroad half of the Finder) waits on real foreign-college data. For the frontend this means:
 
 | Area | Backend | What the frontend should do |
 |---|---|---|
@@ -34,7 +34,7 @@
 | Enquiry emails and Google Sheet | Built, **not switched on**: the client's Resend and Google accounts don't exist yet | Nothing extra. Enquiries are saved and wait, then go out once the accounts are added. `GET /admin/enquiries/stats` → `channels[]` says which channel isn't set up; show it as a banner |
 | News alert emails | Built, off until Resend is set up and `news.alertEmails` has addresses | No UI needed (section 10) |
 | College Finder (India) | **Built** (section 13): 151 real Indian colleges with 2026 closing ranks | **Build next**: the Finder page and the BASIC variant of the college page |
-| Compare | **Not built** | Don't build yet |
+| Compare | **Built** (section 14, API 0.28.0; on live once its PR is merged and deployed, until then use your local backend) | Build the Compare page |
 | Turnstile / CAPTCHA | Not built (off by decision Q-2) | Don't add one; the honeypot (section 8) is the spam check |
 
 ---
@@ -321,6 +321,17 @@ The client's 2026 cut-off lists are loaded (151 Indian colleges as **drafts**, 7
 
 Nothing else changed in 0.26.0.
 
+### Live data after the 2026-12-12 deploy, and what to do for the next uploads
+- **Live now runs 0.27.0** (so `OPEN`, `SPECIAL_STRAY` and the Finder exist there). The closing ranks uploaded earlier (944 rows, year 2025) stay as they are. **345 of them were changed on the server from "General" to "Open to all"** (`category` `OPEN`): the MCC deemed seats, the UP private and minority seats, and the Uttarakhand management and NRI seats, because their lists print no category. Those rows were fixed in place, so **do not upload them again**: the unique key includes the category label, so a second upload would add a duplicate row next to each fixed one.
+- **Local database:** if a rank search gives a 500 locally, run `bun run db:deploy` in `backend/`. It is missing the migration that adds `OPEN`.
+- **The 151 local draft colleges** (from the client's cut-off lists) are only for the local database. Do not load them to live: the colleges are already there under the panel's names.
+- **Upload rule for Andhra Pradesh, Punjab and every list after them:** look at what the source list prints for each seat.
+  - **The list prints no category** (the seat is open to every student, e.g. deemed, private, management and NRI seats): leave the **Category cell empty**, or type "Open to all". It is saved as `OPEN` / "Open to all".
+  - **The list prints categories** (General/UR, EWS, OBC, SC, ST, or a state's own such as MBC): use them exactly as printed, and keep "General" for the printed General seats. These are the government colleges' reserved-seat lists.
+  - **Never label an open seat "General".** "General" tells the student that OBC, SC, ST and EWS seats exist next to it. If the list has no such rows for that college and quota, the seat is "Open to all".
+  - **Special stray round:** type "Special stray" in the Round cell.
+  - **Check before saving:** in the upload preview, a college and quota that has only one row per round, with no OBC/SC/ST/EWS rows beside it, must be "Open to all", not "General". If a college has General **and** OBC/SC/ST/EWS rows for the same quota, the General rows are right.
+
 ---
 
 ## 13. College Finder and BASIC college pages (API 0.27.0, 2026-12-09)
@@ -383,11 +394,33 @@ Nothing else changed in 0.26.0.
 
 ---
 
-## What to work on now (2026-12-09)
-The admin screens and data-entry work in the order below are still first, because staff use them before launch. **The new piece is the College Finder (step 5a below, section 13).** It is the first public tool backed by real data: 151 Indian colleges with 2026 closing ranks are in the database. Build:
+## 14. Compare (API 0.28.0, 2026-12-12)
+
+`GET /compare?slugs=a,b,c&category=GENERAL`: the side-by-side table. The share link of a comparison is just the slugs, so the page can live at e.g. `/compare?slugs=a,b,c` and pass them straight through. Nothing is stored.
+
+- **Input:** `slugs` = 2 or 3 different college slugs, comma-separated (case does not matter, repeats are ignored; anything else is 422 on `slugs`). `category` (optional, default `GENERAL`) = whose closing ranks the two closing-rank rows show.
+- **Which colleges:** every college that has a page, i.e. ready ones and BASIC Indian ones, Indian and foreign mixed. A slug with no public page comes back in `notFound[]` and the table still answers while 2 or more are found (show a small note, e.g. "one college is no longer available"); fewer than 2 found is 404.
+- **Columns:** `colleges[]`, in the order requested: name, place, `kind`, `ownership`, `heroImageUrl`, `detailLevel` (`BASIC` = show "details being checked"), `indexable`, `nmcAlert` (red chip when not `NONE`), `dataCheckedAt` and `sources[]` for the "Sources and dates" block.
+- **Rows:** `rows[]` is the whole matrix in display order. Each row is `{ key, label, group, unit, appliesTo, values[], differs }`:
+  - `values` has one entry per college, in the same order as `colleges`. **`null` = not recorded yet, or the row does not apply to that college: show "Not available yet" or a dash, never 0 or "No".** (`serviceBondYears: 0` really means no bond.)
+  - `unit` tells how to format: `INR` rupees, `MONTHS`, `YEARS`, `COUNT`, `RANK` (All-India Rank, lower is harder), `YEAR`, `BOOLEAN`, `TEXT`, and `STATUS` (a code to map to a chip: `LISTED / NOT_LISTED / UNKNOWN`, `MEETS / DOES_NOT_MEET / UNKNOWN`, `NONE / ADVISORY / WARNING`, or an ownership such as `DEEMED`).
+  - `group` (`BASICS`, `FEES`, `COURSE`, `RECOGNITION`, `ADMISSION`) is for section headings.
+  - `differs` drives the highlight and the "Show only what's different" switch. Hide rows with `differs: false` when the switch is on. No comparing logic is needed on the website.
+  - A row appears only if it applies to at least one of the colleges (a comparison of two Indian colleges has no "Teaching language" row). A row about one kind does not light up just because a college of the other kind is in the table.
+- **Closing-rank rows:** `closingRankNational` ("All-India / deemed quota") and `closingRankState` ("State quota, home-state students only"), both for `closingRanks.year` (the newest year among the colleges; a college without it shows null). Show `closingRanks.note` under them and `meta.disclaimer` on the page.
+- **Fees:** `totalCourseFeeInr`, `year1TuitionInr` and `year1HostelInr` are in rupees at today's exchange rates (same figures as the college page). A BASIC college has none of these yet (null).
+- **Caching:** supports `ETag` / `If-None-Match` like the college page.
+- **Enquiry:** the Compare page's "Talk to a counsellor" form uses enquiry `source: COMPARE` and `collegeSlugs` (section 8).
+
+---
+
+## What to work on now (2026-12-12)
+The admin screens and data-entry work in the order below are still first, because staff use them before launch. **The new pieces are the College Finder (step 5a below, section 13) and Compare (step 5b, section 14).** It is the first public tool backed by real data: 151 Indian colleges with 2026 closing ranks are in the database. Build:
 1. **The Finder page.** Form: score or rank, category, PwD, home state; optional budget, college type, states and the search box with chips. Results show the fit label, college name and place, the closing rank compared, and the `reasons` lines. Below them, "Unlock N more" opens the enquiry form; then search again with the token. Show `meta.disclaimer`.
 2. **The BASIC college page.** The same college page template when `detailLevel` is `BASIC`: `noindex`, a "details being checked" note, empty sections hidden, and the closing-rank table shown.
-3. **The rank predictor**, if not already connected: the Finder uses the same score-to-rank data.
+3. **The Compare page** (section 14): `/compare?slugs=a,b,c`. Columns from `colleges[]`, rows from `rows[]` grouped by `group`, highlight and the "Show only what's different" switch from `differs`, null shown as "Not available yet", the closing-rank note and `meta.disclaimer` under the table, a note when `notFound` is not empty, and an "Add a college" picker limited to 3 (search it with `GET /colleges?q=`). A "Compare" button on college cards and pages that builds the link. Until Compare is deployed to live, develop against your local backend.
+4. **Upload Andhra Pradesh and Punjab** closing ranks with the rule in section 12 (open seats = empty category, never "General").
+5. **The rank predictor**, if not already connected: the Finder uses the same score-to-rank data.
 
 ## Suggested frontend order
 1. **Coming-soon switch** (`site.publicLaunched`, section 1): needed before the VPS deploy.
@@ -406,9 +439,10 @@ The admin screens and data-entry work in the order below are still first, becaus
    - `navigation.server.ts` → `/navigation/explore`
    - then the new routes `/neet/{slug}` and `/{about,contact,…}`, and the closing-rank table on India college pages
 5a. **College Finder page** (section 13): form, results with fit labels and reasons, locked count with the unlock form, search-box chips; and the BASIC variant of the college page (noindex, "details being checked", hide empty sections).
+5b. **Compare page** (section 14): the matrix, the "only what's different" switch, the add-a-college picker, share link = the slugs.
 6. **`sitemap.xml`** from `/sitemap`.
 7. **Before the public launch:** section 7 (forward the visitor's IP on server-side calls), and the `NOT_PUBLISHED_YET` state on the rank predictor.
 
 ## Not built yet (don't build UI for these)
-- **Compare** and the **abroad half of the Finder**: not built yet.
+- The **abroad half of the Finder**: not built yet (Compare is built, section 14).
 - **Turnstile / CAPTCHA:** not planned for launch.
