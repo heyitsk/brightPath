@@ -140,6 +140,33 @@ describe("closing ranks: admin", () => {
     expect((await call(`/admin/colleges/${c.id}/closing-ranks`, { method: "POST", headers: h, json: row({ round: "ROUND_2", closingRank: 13000 }) })).status).toBe(201);
   });
 
+  test("two OTHER lists at one college are two rows (the quota label is part of the key); the same label is a duplicate", async () => {
+    const h = await as();
+    const c = await indiaCollege();
+    const post = (over: Record<string, unknown>) => call(`/admin/colleges/${c.id}/closing-ranks`, { method: "POST", headers: h, json: row({ quota: "OTHER", categoryLabel: "Open to all", ...over }) });
+    const b1 = await post({ quotaLabel: "AP B1 (open to all India)", closingRank: 5000 });
+    expect(b1.status).toBe(201);
+    const b2 = await post({ quotaLabel: "AP B2 (AP local)", closingRank: 2000 });
+    expect(b2.status).toBe(201);
+    // Same list again, spelled in another case with extra spaces: the same row, so refused.
+    const dup = await post({ quotaLabel: "  ap b1  (OPEN to all india) ", closingRank: 6000 });
+    expect(dup.status).toBe(409);
+    // Moving B2's label onto B1's collides; a free label is fine.
+    const clash = await call(`/admin/closing-ranks/${body(b2).closingRank.id}`, { method: "PATCH", headers: h, json: { quotaLabel: "AP B1 (open to all India)" } });
+    expect(clash.status).toBe(409);
+    const ok = await call(`/admin/closing-ranks/${body(b2).closingRank.id}`, { method: "PATCH", headers: h, json: { quotaLabel: "AP B2 local" } });
+    expect(ok.status).toBe(200);
+    expect((await prisma.closingRank.findMany({ orderBy: { closingRank: "asc" } })).map((r) => [r.quotaLabel, r.quotaKey])).toEqual([
+      ["AP B2 local", "ap b2 local"],
+      ["AP B1 (open to all India)", "ap b1 (open to all india)"],
+    ]);
+    // Quotas other than OTHER keep an empty key, so a label there never splits a row.
+    const aiq = await call(`/admin/colleges/${c.id}/closing-ranks`, { method: "POST", headers: h, json: row({ quotaLabel: "anything" }) });
+    expect(aiq.status).toBe(201);
+    expect((await prisma.closingRank.findUniqueOrThrow({ where: { id: body(aiq).closingRank.id } })).quotaKey).toBe("");
+    expect((await call(`/admin/colleges/${c.id}/closing-ranks`, { method: "POST", headers: h, json: row({ quotaLabel: "another", closingRank: 1 }) })).status).toBe(409);
+  });
+
   test("warnings: rank above the candidates who appeared; later round much lower", async () => {
     const h = await as();
     const nta = await prisma.source.create({ data: { kind: "NTA", title: "NTA 2025 result" } });
@@ -238,6 +265,28 @@ describe("closing ranks: bulk upload", () => {
     expect(msg(5)).toContain('Round "final" is not recognised');
     expect(msg(6)).toContain("needs its source");
     expect(msg(8)).toContain("repeats row 7");
+  });
+
+  test("Andhra Pradesh B1 and B2 (both OTHER, open to all) are two rows; the same list twice is a repeat; re-upload is unchanged", async () => {
+    const h = await as();
+    const c = await indiaCollege({ name: "Pune Sample Medical College" });
+    const line = (quota: string, rank: number) => `${c.name},Maharashtra,MCC,2025,${quota},,No,1,${rank},,https://mcc.nic.in/ap.pdf,AP 2025,2026-12-01`;
+    const file = [header, line("AP B1 open to all India", 5000), line("AP B2 AP local", 2000), line("ap b1  OPEN to all india", 5100)].join("\n");
+    const p = body(await upload(h, file)).preview;
+    expect(p.counts).toMatchObject({ CREATE: 2, ERROR: 1 });
+    expect(p.items.find((i: any) => i.line === 4).message).toContain("repeats row 2");
+    const clean = [header, line("AP B1 open to all India", 5000), line("AP B2 AP local", 2000)].join("\n");
+    const up = await upload(h, clean);
+    expect(body(up).preview.counts).toMatchObject({ CREATE: 2, ERROR: 0 });
+    await commit(h, body(up).batch.id);
+    const rows = await prisma.closingRank.findMany({ orderBy: { closingRank: "asc" } });
+    expect(rows.map((r) => [r.quota, r.quotaLabel, r.quotaKey, r.category, r.closingRank])).toEqual([
+      ["OTHER", "AP B2 AP local", "ap b2 ap local", "OPEN", 2000],
+      ["OTHER", "AP B1 open to all India", "ap b1 open to all india", "OPEN", 5000],
+    ]);
+    expect(body(await upload(h, clean)).preview.counts).toMatchObject({ UNCHANGED: 2, CREATE: 0 });
+    const changed = await upload(h, clean.replace(",2000,", ",2200,"));
+    expect(body(changed).preview.items.find((i: any) => i.action === "UPDATE").changes).toEqual([{ field: "closing rank", current: "2000", uploaded: "2200" }]);
   });
 
   test("an empty category is saved as open to all; special stray is a round (D-269)", async () => {

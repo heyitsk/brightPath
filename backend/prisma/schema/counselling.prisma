@@ -77,6 +77,8 @@ model ClosingRank {
   quota             ClosingQuota
   /// The list's own words for the quota, e.g. "AIIMS" or "Muslim minority". Required when quota is OTHER.
   quotaLabel        String?
+  /// Part of the unique key. For quota OTHER: the quota label lower-cased and trimmed (so "AP B1" and "AP B2" are two rows); "" for every other quota.
+  quotaKey          String               @default("")
   /// null = the list's category is not one of the 5 national ones (shown on the page, skipped by the Finder).
   category          ReservationCategory?
   /// The category exactly as published, e.g. "OBC", "MBC/DNC", "GM". Part of the unique key.
@@ -97,7 +99,7 @@ model ClosingRank {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
-  @@unique([collegeId, year, counsellingBodyId, quota, categoryLabel, isPwd, round])
+  @@unique([collegeId, year, counsellingBodyId, quota, quotaKey, categoryLabel, isPwd, round])
   @@index([collegeId, year])
   @@index([counsellingBodyId])
   @@index([sourceId])

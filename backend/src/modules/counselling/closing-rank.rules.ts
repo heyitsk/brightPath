@@ -90,6 +90,10 @@ export function parseQuota(raw: string): ParsedQuota {
   return { quota: "OTHER", label: raw.trim() };
 }
 
+/** The quota part of a row's unique key: the label for OTHER (so two "other" lists at one college stay two rows), "" for every other quota. */
+export const quotaKeyOf = (quota: Quota, label: string | null | undefined): string =>
+  quota === "OTHER" ? (label ?? "").trim().replace(/\s+/g, " ").toLowerCase() : "";
+
 // ---- round -------------------------------------------------------------------------------------
 
 export function parseRound(raw: string): Round | null {

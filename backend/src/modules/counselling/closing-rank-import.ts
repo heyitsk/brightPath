@@ -11,7 +11,7 @@ import { slugify } from "../../lib/slug";
 import { blankItem, buildPlan, type Plan, type PlanChange, type PlanItem } from "../imports/plan";
 import { parseCheckedDate, parseHttpUrl, parseWholeNumber, type Spec } from "../imports/table";
 import {
-  appearedWarning, parseCategory, parseQuota, parseRound, quotaBodyCheck, RANK_MAX, ROUND_HINT, roundDropWarning, roundName,
+  appearedWarning, parseCategory, parseQuota, parseRound, quotaBodyCheck, quotaKeyOf, RANK_MAX, ROUND_HINT, roundDropWarning, roundName,
   UNMAPPED_CATEGORY_WARNING, YEAR_MIN, yearMax, type Category, type Quota, type Round,
 } from "./closing-rank.rules";
 
@@ -45,7 +45,7 @@ export const CLOSING_NEEDS = 'the columns "College" (or "Slug"), "Counselling bo
 export type ClosingRow = { line: number; v: Partial<Record<ClosingField, string>> };
 
 export interface ClosingApply {
-  key: { collegeId: string; year: number; counsellingBodyId: string; quota: Quota; categoryLabel: string; isPwd: boolean; round: Round };
+  key: { collegeId: string; year: number; counsellingBodyId: string; quota: Quota; quotaKey: string; categoryLabel: string; isPwd: boolean; round: Round };
   quotaLabel: string | null;
   category: Category | null;
   closingRank: number;
@@ -62,7 +62,7 @@ const normUrl = (u: string) => {
   try { return new URL(u).toString(); } catch { return u; }
 };
 const sameDay = (a: Date | null, b: Date | null) => (a && b ? a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10) : false);
-const keyOf = (k: ClosingApply["key"]) => [k.collegeId, k.year, k.counsellingBodyId, k.quota, k.categoryLabel.toLowerCase(), k.isPwd, k.round].join("|");
+const keyOf = (k: ClosingApply["key"]) => [k.collegeId, k.year, k.counsellingBodyId, k.quota, k.quotaKey, k.categoryLabel.toLowerCase(), k.isPwd, k.round].join("|");
 const yes = (s: string) => /^(y|yes|true|1|pwd|ph)$/i.test(s.trim());
 const no = (s: string) => /^(n|no|false|0|-|)$/i.test(s.trim());
 const intText = (s: string) => s.replace(/[,\s]/g, "");
@@ -96,7 +96,7 @@ export async function planClosingRows(rows: ClosingRow[]): Promise<Plan<ClosingA
   // Ranks per (college, year, body, quota, category, PwD) from the file and the database, for the round-drop check.
   const roundsOf = new Map<string, Array<{ round: Round; closingRank: number; line?: number }>>();
   for (const r of existing) {
-    const g = [r.collegeId, r.year, r.counsellingBodyId, r.quota, r.categoryLabel.toLowerCase(), r.isPwd].join("|");
+    const g = [r.collegeId, r.year, r.counsellingBodyId, r.quota, r.quotaKey, r.categoryLabel.toLowerCase(), r.isPwd].join("|");
     roundsOf.set(g, [...(roundsOf.get(g) ?? []), { round: r.round as Round, closingRank: r.closingRank }]);
   }
   const knownCodes = bodies.map((b) => b.code).sort().join(", ");
@@ -184,16 +184,16 @@ export async function planClosingRows(rows: ClosingRow[]): Promise<Plan<ClosingA
     else if (v.sourceTitle) return { ...base, action: "ERROR", message: `Source "${v.sourceTitle}" is not in the sources list. Add it under Sources, or give its Source URL so it can be added when you save.` };
     else return { ...base, action: "ERROR", message: "Every closing rank needs its source. Add a Source URL (the official allotment list) or a Source title from the sources list." };
 
-    const key: ClosingApply["key"] = { collegeId: c.id, year, counsellingBodyId: body!.id, quota: quotaP!.quota, categoryLabel: catP.label, isPwd, round: round! };
+    const key: ClosingApply["key"] = { collegeId: c.id, year, counsellingBodyId: body!.id, quota: quotaP!.quota, quotaKey: quotaKeyOf(quotaP!.quota, quotaP!.label), categoryLabel: catP.label, isPwd, round: round! };
     const k = keyOf(key);
     const dupLine = seen.get(k);
-    if (dupLine !== undefined) return { ...base, action: "ERROR", message: `This row repeats row ${dupLine} (same college, year, body, quota, category, PwD and round). Remove one of them.` };
+    if (dupLine !== undefined) return { ...base, action: "ERROR", message: `This row repeats row ${dupLine} (same college, year, body, quota and quota label, category, PwD and round). Remove one of them.` };
     seen.set(k, line);
 
     if (!catP.category) warnings.push(UNMAPPED_CATEGORY_WARNING(catP.label));
     const aw = appearedWarning(closingRank, year, appeared.get(year));
     if (aw) warnings.push(aw);
-    const group = [c.id, year, body!.id, key.quota, key.categoryLabel.toLowerCase(), isPwd].join("|");
+    const group = [c.id, year, body!.id, key.quota, key.quotaKey, key.categoryLabel.toLowerCase(), isPwd].join("|");
     const peers = (roundsOf.get(group) ?? []).filter((p) => p.round !== key.round);
     const rw = roundDropWarning({ round: key.round, closingRank }, peers);
     if (rw) warnings.push(rw);
@@ -258,7 +258,7 @@ export async function applyClosingPlan(tx: Prisma.TransactionClient, plan: Plan<
       sourceId: a.sourceId ?? sourceIds.get(a.newSource!.url)!, checkedAt: a.checkedAt ?? now,
     };
     await tx.closingRank.upsert({
-      where: { collegeId_year_counsellingBodyId_quota_categoryLabel_isPwd_round: a.key },
+      where: { collegeId_year_counsellingBodyId_quota_quotaKey_categoryLabel_isPwd_round: a.key },
       update: data,
       create: { ...a.key, ...data, createdById },
     });
