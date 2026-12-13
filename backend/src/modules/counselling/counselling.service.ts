@@ -7,7 +7,7 @@ import { pageWhere } from "../college/college.public.service";
 import { parsePastDate } from "../reference/reference.schemas";
 import { getPublicSiteConfig } from "../site/site.service";
 import {
-  appearedWarning, parseCategory, QUOTA_ORDER, quotaBodyCheck, rangeProblems, ROUND_ORDER, roundDropWarning, UNMAPPED_CATEGORY_WARNING,
+  appearedWarning, parseCategory, QUOTA_ORDER, quotaBodyCheck, quotaKeyOf, rangeProblems, ROUND_ORDER, roundDropWarning, UNMAPPED_CATEGORY_WARNING,
   type Category, type Level, type Quota, type Round,
 } from "./closing-rank.rules";
 
@@ -209,16 +209,17 @@ async function normalise(collegeId: string, input: ClosingRankInput, excludeId?:
   }
   if (errors.length) fail(errors);
 
-  const key = { collegeId, year: input.year, counsellingBodyId: input.counsellingBodyId, quota: input.quota, categoryLabel: parsed.label, isPwd, round: input.round };
-  const dup = await prisma.closingRank.findUnique({ where: { collegeId_year_counsellingBodyId_quota_categoryLabel_isPwd_round: key }, select: { id: true } });
-  if (dup && dup.id !== excludeId) throw AppError.conflict(`This college already has a ${input.year} closing rank for the same counselling body, quota, category, PwD and round (row ${dup.id}). Edit that row instead.`);
+  const quotaKey = quotaKeyOf(input.quota, quotaLabel);
+  const key = { collegeId, year: input.year, counsellingBodyId: input.counsellingBodyId, quota: input.quota, quotaKey, categoryLabel: parsed.label, isPwd, round: input.round };
+  const dup = await prisma.closingRank.findUnique({ where: { collegeId_year_counsellingBodyId_quota_quotaKey_categoryLabel_isPwd_round: key }, select: { id: true } });
+  if (dup && dup.id !== excludeId) throw AppError.conflict(`This college already has a ${input.year} closing rank for the same counselling body, quota (and quota label), category, PwD and round (row ${dup.id}). Edit that row instead.`);
 
   // Sanity checks that only warn.
   const exam = await prisma.neetExamYear.findUnique({ where: { year: input.year }, select: { appeared: true } });
   const aw = appearedWarning(input.closingRank, input.year, exam?.appeared);
   if (aw) warnings.push(aw);
   const siblings = await prisma.closingRank.findMany({
-    where: { collegeId, year: input.year, counsellingBodyId: input.counsellingBodyId, quota: input.quota, categoryLabel: parsed.label, isPwd, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    where: { collegeId, year: input.year, counsellingBodyId: input.counsellingBodyId, quota: input.quota, quotaKey, categoryLabel: parsed.label, isPwd, ...(excludeId ? { id: { not: excludeId } } : {}) },
     select: { round: true, closingRank: true },
   });
   const rw = roundDropWarning({ round: input.round, closingRank: input.closingRank }, siblings);
@@ -226,7 +227,7 @@ async function normalise(collegeId: string, input: ClosingRankInput, excludeId?:
 
   return {
     data: {
-      counsellingBodyId: input.counsellingBodyId, year: input.year, quota: input.quota, quotaLabel, category, categoryLabel: parsed.label, isPwd, round: input.round,
+      counsellingBodyId: input.counsellingBodyId, year: input.year, quota: input.quota, quotaLabel, quotaKey, category, categoryLabel: parsed.label, isPwd, round: input.round,
       closingRank: input.closingRank, closingScore: input.closingScore ?? null, stateRank: input.stateRank ?? null, seats: input.seats ?? null,
       checkedAt, sourceId,
     },
@@ -266,7 +267,7 @@ export async function createClosingRank(actor: AuditActor, collegeId: string, in
     });
     return { closingRank: rankDto(row), warnings: n.warnings };
   } catch (e) {
-    if (P2002(e)) throw AppError.conflict("This college already has a closing rank for the same year, counselling body, quota, category, PwD and round. Edit that row instead.");
+    if (P2002(e)) throw AppError.conflict("This college already has a closing rank for the same year, counselling body, quota (and quota label), category, PwD and round. Edit that row instead.");
     throw e;
   }
 }
