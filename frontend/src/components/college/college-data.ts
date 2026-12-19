@@ -5,21 +5,14 @@
 */
 import type { AbroadCollegePage, CollegeCard, CollegePage, IndiaCollegePage } from '../../data/colleges'
 
-type FeeLine = CollegePage['fees'][number]
-
 export const isAbroad = (c: CollegePage): c is AbroadCollegePage => c.kind === 'ABROAD' && c.abroad !== null
 export const isIndia = (c: CollegePage): c is IndiaCollegePage => c.kind === 'INDIA' && c.india !== null
 
-/** Fee lines in year order. */
-export const sortedFees = (fees: FeeLine[]) => [...fees].sort((a, b) => Number(a.yearNumber) - Number(b.yearNumber))
+/** The whole-course fee (one figure since API 0.29.0), or null while it is not recorded. */
+export type Fee = NonNullable<CollegePage['fee']>
 
-/** The newest check date among the fee lines. */
-export const feesChecked = (fees: FeeLine[]) =>
-  fees
-    .map((l) => l.checkedAt)
-    .filter((d): d is string => !!d)
-    .sort()
-    .at(-1) ?? null
+/** The title of the college's fee notice among its sources, if it has one. */
+export const feeSourceTitle = (c: CollegePage): string | null => c.sources.find((s) => s.purpose === 'FEE_NOTICE')?.title ?? null
 
 const OWNERSHIP = {
   INDIA: { GOVERNMENT: 'Government', PRIVATE: 'Private', DEEMED: 'Deemed university', TRUST: 'Trust' },

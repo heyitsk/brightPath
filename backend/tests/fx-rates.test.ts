@@ -44,14 +44,13 @@ async function newSource(h: H) {
   return (r.body as any).source.id as string;
 }
 
-/** A 1-year college priced in `currency`: tuition 1000 + hostel 200 + other 300 = 1500 in that currency. */
+/** A college whose whole-course fee is 1500 in `currency`. */
 async function collegeIn(h: H, name: string, currency: string, src: string) {
   const ru = await prisma.country.findUniqueOrThrow({ where: { slug: "russia" } });
-  const c = await call("/admin/colleges", { method: "POST", headers: h, json: { kind: "ABROAD", name, city: "Kazan", countryId: ru.id, courseLengthMonths: 12 } });
-  const id = (c.body as any).college.id as string;
-  const r = await call(`/admin/colleges/${id}/fees/1`, { method: "PUT", headers: h, json: { tuition: 1000, hostel: 200, other: 300, currency, sourceId: src } });
-  expect(r.status).toBe(200);
-  return id;
+  const c = await call("/admin/colleges", { method: "POST", headers: h, json: { kind: "ABROAD", name, city: "Kazan", countryId: ru.id, courseLengthMonths: 12, totalFee: 1500, feeCurrency: currency } });
+  expect(c.status).toBe(201);
+  expect(src).toBeTruthy();
+  return (c.body as any).college.id as string;
 }
 
 /** Makes a college fully complete (so it can be marked ready); needs a rate for its currency to exist already. */
@@ -128,7 +127,7 @@ describe("changing a rate updates every INR total", () => {
     const id = (await prisma.college.findFirstOrThrow({ where: { name: "UsdOne" } })).id;
     const detail = ((await call(`/admin/colleges/${id}`, { headers: h })).body as any).college;
     expect(detail.totalCourseFeeInr).toBe(135000);
-    expect(detail.fees[0]).toMatchObject({ rateToInr: 90, totalInr: 135000 });
+    expect(detail).toMatchObject({ totalFee: 1500, feeCurrency: "USD", feeRateToInr: 90 });
   });
 
   test("re-saving an identical rate recalculates nothing; only the date and note move", async () => {
@@ -148,7 +147,7 @@ describe("changing a rate updates every INR total", () => {
     // Without a rate the gate says exactly what to do.
     const blocked = await call(`/admin/colleges/${id}/ready`, { method: "POST", headers: h });
     expect(blocked.status).toBe(422);
-    const msg = ((blocked.body as any).error.fields as any[]).find((f) => f.path === "fees.1.currency").message;
+    const msg = ((blocked.body as any).error.fields as any[]).find((f) => f.path === "feeCurrency").message;
     expect(msg).toContain("no USD exchange rate");
     expect(msg).toContain("Exchange rates page");
 

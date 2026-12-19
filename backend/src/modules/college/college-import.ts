@@ -8,16 +8,20 @@
 //  - A college is recognised by its web address (slug). An existing college is never overwritten: empty fields are filled in,
 //    and where the file disagrees with what is stored the stored value is kept and the preview says so.
 //  - Problems are reported per row with the file's row number; one bad row never blocks the others.
+//  - The fee is the exception (D-293): a "Total fee" in the file REPLACES the stored one (re-uploading new fees is the point),
+//    and the preview lists old -> new first. A live college is never left with a fee that cannot be shown in rupees.
 import type { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import { slugify, slugifyShort } from "../../lib/slug";
 import type { LocationBasis } from "../../generated/prisma/client";
 import { blankItem, buildPlan, type Plan, type PlanChange, type PlanItem } from "../imports/plan";
-import { parseHttpUrl, parseMonths, parseWholeNumber, type Spec } from "../imports/table";
+import { parseAmount, parseCheckedDate, parseHttpUrl, parseMonths, parseWholeNumber, type Spec } from "../imports/table";
+import { assertStillComplete, loadRates, recalcCourseTotals } from "./college.service";
 
 export type CollegeField =
   | "kind" | "country" | "state" | "name" | "city" | "ownership" | "established" | "courseLength" | "website" | "verified" | "note"
-  | "teachingLanguage" | "intake" | "internship" | "seatsForIndians" | "mbbsSeats" | "hospital" | "hospitalBeds";
+  | "teachingLanguage" | "intake" | "internship" | "seatsForIndians" | "mbbsSeats" | "hospital" | "hospitalBeds"
+  | "totalFee" | "feeCurrency" | "feeChecked";
 
 export const COLLEGE_SHEETS = ["All colleges", "Colleges", "Sheet1"] as const;
 export const COLLEGE_SPEC: Spec<CollegeField> = {
@@ -39,6 +43,9 @@ export const COLLEGE_SPEC: Spec<CollegeField> = {
   mbbsSeats: ["mbbs seats", "seats", "total seats"],
   hospital: ["hospital", "hospital name", "attached hospital"],
   hospitalBeds: ["hospital beds", "beds"],
+  totalFee: ["total fee", "total fees", "total course fee", "total course fees", "course fee", "course fees", "fee", "fees", "total fee (all years)"],
+  feeCurrency: ["fee currency", "currency", "curr", "ccy"],
+  feeChecked: ["fee checked on", "fees checked on", "fee checked", "fee as of"],
 };
 export const collegeHeaderOk = (found: ReadonlySet<CollegeField>) => found.has("name") && (found.has("country") || found.has("state"));
 export const COLLEGE_NEEDS = 'at least the columns "College" and "Country" (for India colleges "State")';
@@ -64,19 +71,24 @@ export interface CollegeApply {
   stateId: string | null;
   countryId: string | null;
   base: Prisma.CollegeUncheckedUpdateInput;
+  /** Set when the row carries a fee; null = leave the stored fee alone. `checkedAt` null = the day the file is saved. */
+  fee: { total: number; currency: string; checkedAt: Date | null } | null;
   india: Prisma.CollegeIndiaProfileUncheckedUpdateInput;
   abroad: Prisma.CollegeAbroadProfileUncheckedUpdateInput;
 }
 
 type Existing = Prisma.CollegeGetPayload<{ include: { indiaProfile: true; abroadProfile: true } }>;
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v));
+const money = (currency: string, n: number) => `${currency} ${n.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 2 })}`;
+const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Compares the file's rows with the database and says what saving would do. Writes nothing. */
 export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeApply>> {
-  const [countries, states, existing] = await Promise.all([
+  const [countries, states, existing, rates] = await Promise.all([
     prisma.country.findMany({ select: { id: true, name: true, slug: true, aliases: true } }),
     prisma.state.findMany({ select: { id: true, name: true, slug: true, code: true, aliases: true } }),
     prisma.college.findMany({ include: { indiaProfile: true, abroadProfile: true } }),
+    loadRates(prisma),
   ]);
   const countryByKey = new Map<string, { id: string; name: string }>();
   for (const c of countries) {
@@ -158,6 +170,20 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
       if (v.seatsForIndians) { const n = take(parseWholeNumber("Seats for Indians", v.seatsForIndians, 0, 5000)); if (n !== undefined) abroad.seatsForIndians = n; }
       for (const f of ["mbbsSeats", "hospital", "hospitalBeds"] as const) if (v[f]) warnings.push(`The ${f === "mbbsSeats" ? "MBBS seats" : f === "hospital" ? "Hospital" : "Hospital beds"} column only applies to Indian colleges, so it was ignored.`);
     }
+
+    // ---- fee (D-293): one whole-course amount; Indian colleges default to INR ----
+    let fee: CollegeApply["fee"] = null;
+    const totalFee = v.totalFee ? take(parseAmount("Total fee", v.totalFee)) : undefined;
+    const feeChecked = v.feeChecked ? take(parseCheckedDate("Fee checked on", v.feeChecked)) : undefined;
+    const currency = v.feeCurrency ? v.feeCurrency.trim().toUpperCase() : kind === "INDIA" ? "INR" : undefined;
+    if (v.feeCurrency && !/^[A-Z]{3}$/.test(currency!)) problems.push(`Fee currency "${v.feeCurrency}" must be a 3-letter code such as USD or INR.`);
+    else if (totalFee !== undefined && !currency) problems.push("Fee currency is empty. Give the currency the total fee is in (USD, RUB, INR ...).");
+    if (!v.totalFee && v.feeCurrency) warnings.push("Fee currency was given without a Total fee, so it was ignored.");
+    if (!v.totalFee && v.feeChecked) warnings.push("Fee checked on was given without a Total fee, so it was ignored.");
+    if (totalFee !== undefined && currency && !problems.length) {
+      fee = { total: totalFee, currency, checkedAt: feeChecked ?? null };
+      if (currency !== "INR" && !rates.has(currency)) warnings.push(`There is no ${currency} exchange rate yet, so the rupee total stays empty until one is added on the Exchange rates page.`);
+    }
     if (problems.length) return fail(problems.join(" "));
 
     const base: Record<string, unknown> = {};
@@ -193,12 +219,13 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
     }
     if (!slug) return fail("Could not build a unique web address for this college.");
 
-    const labelled = { ...item, label: `${name} (${place.name})`, detail: [v.city, ownership ? ownership.charAt(0) + ownership.slice(1).toLowerCase() : null].filter(Boolean).join(", "), slug, warnings };
-    const apply = (b: object, i: object, a: object): CollegeApply => ({ kind, slug: slug!, name, city: v.city!, stateId: kind === "INDIA" ? place.id : null, countryId: kind === "ABROAD" ? place.id : null, base: b, india: i, abroad: a });
+    const detail = [v.city, ownership ? ownership.charAt(0) + ownership.slice(1).toLowerCase() : null, fee ? `fee ${money(fee.currency, fee.total)}` : null].filter(Boolean).join(", ");
+    const labelled = { ...item, label: `${name} (${place.name})`, detail, slug, warnings };
+    const apply = (b: object, i: object, a: object, f: CollegeApply["fee"]): CollegeApply => ({ kind, slug: slug!, name, city: v.city!, stateId: kind === "INDIA" ? place.id : null, countryId: kind === "ABROAD" ? place.id : null, base: b, india: i, abroad: a, fee: f });
 
     if (!match) {
       usedNewSlugs.add(slug);
-      return { ...labelled, action: "CREATE", message: null, apply: apply(base, india, abroad) };
+      return { ...labelled, action: "CREATE", message: null, apply: apply(base, india, abroad, fee) };
     }
 
     // ---- existing college: fill what is empty, keep what staff have, say where the file disagrees ----
@@ -229,15 +256,34 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
       consider("internship months", match.abroadProfile?.internshipMonths, abroad.internshipMonths, fillAbroad, "internshipMonths");
       consider("seats for Indians", match.abroadProfile?.seatsForIndians, abroad.seatsForIndians, fillAbroad, "seatsForIndians");
     }
+    const filled = changes.map((c) => c.field);
+
+    // The fee replaces the stored one (unlike the fields above).
+    let feeChange: CollegeApply["fee"] = null;
+    if (fee) {
+      const storedTotal = match.totalFee === null ? null : Number(match.totalFee.toString());
+      const amountDiffers = storedTotal !== fee.total || match.feeCurrency !== fee.currency;
+      const dateDiffers = fee.checkedAt !== null && (!match.feeCheckedAt || dateOnly(match.feeCheckedAt) !== dateOnly(fee.checkedAt));
+      if (amountDiffers || dateDiffers) {
+        if (match.status === "READY" && fee.currency !== "INR" && !rates.has(fee.currency)) {
+          return { ...labelled, targetId: match.id, action: "ERROR", message: `${name} is live, but there is no ${fee.currency} exchange rate. Add the rate on the Exchange rates page first, or move the college back to draft.` };
+        }
+        feeChange = fee;
+        if (amountDiffers) changes.push({ field: "total fee", current: storedTotal === null ? null : money(match.feeCurrency ?? "", storedTotal), uploaded: money(fee.currency, fee.total) });
+        if (fee.checkedAt && dateDiffers) changes.push({ field: "fee checked on", current: match.feeCheckedAt ? dateOnly(match.feeCheckedAt) : null, uploaded: dateOnly(fee.checkedAt) });
+      }
+    }
+
     const common = { ...labelled, targetId: match.id, changes };
     if (!changes.length) {
       return match.status === "DRAFT"
         ? { ...common, action: "UNCHANGED", message: null }
         : { ...common, action: "SKIP", message: `Already ${match.status.toLowerCase()}; left as it is.` };
     }
+    const parts = [filled.length ? `fills the empty ${filled.join(", ")} only` : null, feeChange ? (match.totalFee === null ? "adds the fee" : "replaces the stored fee") : null].filter(Boolean);
     return {
-      ...common, action: "UPDATE", message: `Already exists as a ${match.status.toLowerCase()}; fills the empty ${changes.map((c) => c.field).join(", ")} only.`,
-      apply: apply(fillBase, fillIndia, fillAbroad),
+      ...common, action: "UPDATE", message: `Already exists as a ${match.status.toLowerCase()}; ${parts.join("; ")}.`,
+      apply: apply(fillBase, fillIndia, fillAbroad, feeChange),
     };
   });
 
@@ -245,25 +291,32 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
 }
 
 /** Writes the plan inside the caller's transaction. Rows with errors, and rows that change nothing, are skipped. */
-export async function applyCollegePlan(tx: Prisma.TransactionClient, plan: Plan<CollegeApply>, batchId: string): Promise<{ created: number; updated: number }> {
+export async function applyCollegePlan(tx: Prisma.TransactionClient, plan: Plan<CollegeApply>, batchId: string): Promise<{ created: number; updated: number; feesSet: number }> {
   let created = 0;
   let updated = 0;
+  const now = new Date();
+  const priced: string[] = [];
+  const feeCols = (f: NonNullable<CollegeApply["fee"]>) => ({ totalFee: f.total, feeCurrency: f.currency, feeCheckedAt: f.checkedAt ?? now });
   for (const item of plan.items) {
     const a = item.apply;
     if (!a) continue;
     if (item.action === "CREATE") {
-      await tx.college.create({
+      const c = await tx.college.create({
         data: {
           ...(a.base as Prisma.CollegeUncheckedCreateInput),
+          ...(a.fee ? feeCols(a.fee) : {}),
           slug: a.slug, kind: a.kind, name: a.name, city: a.city, stateId: a.stateId, countryId: a.countryId, status: "DRAFT", importBatchId: batchId,
           ...(a.kind === "INDIA"
             ? { indiaProfile: { create: a.india as Prisma.CollegeIndiaProfileUncheckedCreateWithoutCollegeInput } }
             : { abroadProfile: { create: a.abroad as Prisma.CollegeAbroadProfileUncheckedCreateWithoutCollegeInput } }),
         },
       });
+      if (a.fee) priced.push(c.id);
       created++;
     } else if (item.action === "UPDATE" && item.targetId) {
-      if (Object.keys(a.base).length) await tx.college.update({ where: { id: item.targetId }, data: a.base });
+      const data = { ...a.base, ...(a.fee ? feeCols(a.fee) : {}) };
+      if (Object.keys(data).length) await tx.college.update({ where: { id: item.targetId }, data });
+      if (a.fee) priced.push(item.targetId);
       if (a.kind === "INDIA" && Object.keys(a.india).length) {
         await tx.collegeIndiaProfile.upsert({ where: { collegeId: item.targetId }, update: a.india, create: { collegeId: item.targetId, ...(a.india as object) } });
       }
@@ -273,5 +326,9 @@ export async function applyCollegePlan(tx: Prisma.TransactionClient, plan: Plan<
       updated++;
     }
   }
-  return { created, updated };
+  if (priced.length) {
+    await recalcCourseTotals(tx, priced);
+    for (const id of priced) await assertStillComplete(tx, id); // safety net: planning already refuses fees that would break a live college
+  }
+  return { created, updated, feesSet: priced.length };
 }

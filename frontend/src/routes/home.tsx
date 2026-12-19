@@ -6,7 +6,7 @@ import type { paths } from '../api/schema'
 import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
 import { CollegeMarks, CollegeRecord } from '../components/college/CollegeRecord'
-import { collegePlace, feesChecked, isIndia } from '../components/college/college-data'
+import { collegePlace, isIndia } from '../components/college/college-data'
 import { isValidScore, num, PATH } from '../components/rank/labels'
 import { GuideList } from '../components/pages/GuideList'
 import { MenuLink } from '../components/site/MenuLink'
@@ -63,7 +63,7 @@ async function stampFacts(api: ServerApi, slug: string): Promise<StampFacts | nu
   if (!college || !isIndia(college)) return null
   const recognitionDate =
     college.india.nmcRecognitionCheckedAt ?? college.sources.find((s) => s.purpose === 'NMC_RECOGNITION')?.checkedAt ?? null
-  const feesOn = feesChecked(college.fees)
+  const feesOn = college.fee?.checkedAt ?? null
   const { nmc } = college
   const facts: StampFacts = {
     college: { slug: college.slug, name: college.name },

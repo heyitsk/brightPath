@@ -4,7 +4,7 @@ import type { ApiFailure } from '../../../api/errors'
 import type { Opt } from '../crud/types'
 import { showDate, today } from '../crud/util'
 import { Messages } from '../neet/common'
-import { feeYears, MONTHS, PURPOSE_LABEL, PURPOSE_OPTIONS, STATUS_LABEL } from './data'
+import { MONTHS, PURPOSE_LABEL, PURPOSE_OPTIONS, STATUS_LABEL } from './data'
 import type { College, Status } from './types'
 import { resetForm } from '../../shared/reset-form'
 
@@ -30,7 +30,6 @@ export function ReadinessPanel({ college }: { college: College }) {
           tone="problem"
         />
       )}
-      <p className="hint">Fee years filled: {feeYears(readiness)}.</p>
     </>
   )
 }

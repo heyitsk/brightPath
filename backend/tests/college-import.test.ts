@@ -231,8 +231,8 @@ describe("saving: createImport + commitImport", () => {
     expect(preview).toMatchObject({ totalRows: 2, canSave: true, hasErrors: false, counts: { CREATE: 2 } });
     expect(await prisma.college.count()).toBe(0);
     const saved = await commitImport(a, batch.id);
-    expect(saved.result).toEqual({ created: 2, updated: 0 });
-    expect(saved.batch).toMatchObject({ status: "COMMITTED", result: { created: 2, updated: 0 } });
+    expect(saved.result).toEqual({ created: 2, updated: 0, feesSet: 0 });
+    expect(saved.batch).toMatchObject({ status: "COMMITTED", result: { created: 2, updated: 0, feesSet: 0 } });
 
     const colleges = await prisma.college.findMany({ include: { abroadProfile: true, country: true }, orderBy: { name: "asc" } });
     for (const c of colleges) {

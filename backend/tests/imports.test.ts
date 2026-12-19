@@ -60,7 +60,10 @@ async function newCollege(h: H, name: string, over: Record<string, unknown> = {}
   return body(r).college.id as string;
 }
 const addRate = (currency = "USD", rateToInr = 88.5) => prisma.fxRate.create({ data: { currency, rateToInr, asOf: new Date("2026-11-01") } });
-const feeRows = (collegeId: string) => prisma.collegeFeeLine.findMany({ where: { collegeId }, orderBy: { yearNumber: "asc" } });
+const feeOf = async (id: string) => {
+  const c = await prisma.college.findUniqueOrThrow({ where: { id } });
+  return { totalFee: c.totalFee === null ? null : Number(c.totalFee), feeCurrency: c.feeCurrency, feeCheckedAt: c.feeCheckedAt?.toISOString().slice(0, 10) ?? null, totalCourseFeeInr: c.totalCourseFeeInr };
+};
 
 describe("access and the upload request itself", () => {
   test("anonymous 401, counsellor 403, write without the CSRF header 403", async () => {
@@ -83,8 +86,7 @@ describe("access and the upload request itself", () => {
     expect([pdf.status, fieldPaths(pdf)]).toEqual([422, ["file"]]);
     const wrong = await upload(h, "COLLEGES", csv("Foo,Bar\n1,2\n"));
     expect(body(wrong).error.message).toContain('needs a header row with at least the columns "College" and "Country"');
-    const wrongFees = await upload(h, "FEES", csv("Country,College,City\nRussia,A,B\n"));
-    expect(body(wrongFees).error.message).toContain('"College" (or "Slug"), "Year", "Tuition" and "Currency"');
+    expect((await upload(h, "FEES", csv("College,Year,Tuition,Currency\nA,1,100,USD\n"))).status).toBe(422); // retired kind (D-293)
     expect(await prisma.importBatch.count()).toBe(0); // nothing is recorded for a file that could not be read
   });
 });
@@ -96,17 +98,13 @@ describe("templates", () => {
     expect(t.status).toBe(200);
     expect(t.headers.get("content-type")).toContain("text/csv");
     expect(t.headers.get("content-disposition")).toContain("colleges-template.csv");
-    expect(t.text.split("\r\n")[0]).toContain("Course length (months)");
+    expect(t.text.split("\r\n")[0]).toContain("Course length (months),Total fee,Fee currency,Fee checked on");
 
     const up = await upload(h, "COLLEGES", csv(t.text), "template.csv");
     expect(up.status).toBe(201);
     expect(body(up).preview).toMatchObject({ totalRows: 2, counts: { CREATE: 2, ERROR: 0 }, ignoredColumns: [] });
 
-    const f = await call("/admin/imports/templates/FEES", { headers: h });
-    expect(f.text.split("\r\n")[0]).toBe("College,Country,Year,Tuition,Hostel,Other,Currency,Source URL,Source,Checked on");
-    const fup = await upload(h, "FEES", csv(f.text), "fees.csv"); // the example college does not exist -> row errors, but the file is understood
-    expect(fup.status).toBe(201);
-    expect(body(fup).preview).toMatchObject({ totalRows: 2, counts: { ERROR: 2 }, ignoredColumns: [] });
+    expect((await call("/admin/imports/templates/FEES", { headers: h })).status).toBe(422); // retired kind
     expect((await call("/admin/imports/templates/PEOPLE", { headers: h })).status).toBe(422);
   });
 });
@@ -156,7 +154,7 @@ describe("the upload -> preview -> save workflow", () => {
     await newCollege(h, "Altai State Medical University");
     expect(body(await call(`/admin/imports/${id}`, { headers: h })).preview.counts).toMatchObject({ CREATE: 0, UNCHANGED: 1 });
     const saved = await commit(h, id);
-    expect(body(saved).result).toEqual({ created: 0, updated: 0 });
+    expect(body(saved).result).toEqual({ created: 0, updated: 0, feesSet: 0 });
     expect(await prisma.college.count()).toBe(1);
   });
 
@@ -174,7 +172,7 @@ describe("the upload -> preview -> save workflow", () => {
     expect(await prisma.college.count()).toBe(0);
 
     const ok = await commit(h, id, { skipBadRows: true });
-    expect(body(ok).result).toEqual({ created: 2, updated: 0 });
+    expect(body(ok).result).toEqual({ created: 2, updated: 0, feesSet: 0 });
     const detail = body(await call(`/admin/imports/${id}`, { headers: h }));
     expect(detail.errors).toEqual([{ line: 3, label: "Bad One", message: expect.stringContaining("Atlantis") }]); // kept as a record
   });
@@ -263,177 +261,94 @@ describe("the upload -> preview -> save workflow", () => {
   });
 });
 
-describe("fees upload", () => {
-  const HEADER = "College,Country,Year,Tuition,Hostel,Other,Currency,Source URL,Source,Checked on\n";
+describe("total fee column of the college upload (D-293)", () => {
+  const HEADER = "Kind,Country,State,College,City,Course length (months),Total fee,Fee currency,Fee checked on\n";
 
-  test("creates fee rows, creates a new source once for a shared web address, reprices the college", async () => {
+  test("new colleges get their whole-course fee: India defaults to INR, abroad uses its currency; rupees follow the rate", async () => {
     const h = await as();
-    const id = await newCollege(h, "Kazan Sample University");
     await addRate();
     const text = HEADER +
-      "Kazan Sample University,Russia,1,5000,900,400,USD,https://example.edu/fees,University fee notice,2026-11-01\n" +
-      "Kazan Sample University,Russia,2,5200,\"1,000\",400,usd,https://example.edu/fees,University fee notice,01/11/2026\n";
-    const up = await upload(h, "FEES", csv(text));
-    expect(body(up).preview).toMatchObject({ counts: { CREATE: 2, ERROR: 0 }, groups: { "Kazan Sample University": 2 } });
-    expect(body(up).preview.items[0]).toMatchObject({ label: "Kazan Sample University, year 1", detail: "Year 1: USD 6,300 (about ₹557,550)".replace("557,550", (557550).toLocaleString("en-IN")) });
-    expect(await feeRows(id)).toHaveLength(0);
+      "Abroad,Russia,,Kazan Sample University,Kazan,72,\"37,800\",usd,01/11/2026\n" +
+      "India,,Maharashtra,Pune Sample College,Pune,66,4500000,,\n";
+    const up = await upload(h, "COLLEGES", csv(text));
+    expect(body(up).preview).toMatchObject({ counts: { CREATE: 2, ERROR: 0 }, ignoredColumns: [] });
+    const items = body(up).preview.items as any[];
+    expect(items.find((i) => i.line === 2).detail).toBe("Kazan, fee USD 37,800");
+    expect(items.find((i) => i.line === 3).detail).toBe(`Pune, fee INR ${(4500000).toLocaleString("en-IN")}`);
+    expect(await prisma.college.count()).toBe(0);
 
     const saved = await commit(h, body(up).batch.id);
-    expect(body(saved).result).toEqual({ created: 2, updated: 0, colleges: 1, sourcesCreated: 1 });
-    const rows = await feeRows(id);
-    expect(rows.map((r) => [r.yearNumber, Number(r.tuition), Number(r.hostel), r.currency])).toEqual([[1, 5000, 900, "USD"], [2, 5200, 1000, "USD"]]);
-    expect(rows[0]!.checkedAt!.toISOString().slice(0, 10)).toBe("2026-11-01");
-    expect(rows[1]!.checkedAt!.toISOString().slice(0, 10)).toBe("2026-11-01"); // 01/11/2026 is day/month/year
-    expect(new Set(rows.map((r) => r.sourceId)).size).toBe(1);
-    const src = await prisma.source.findUniqueOrThrow({ where: { id: rows[0]!.sourceId! } });
-    expect(src).toMatchObject({ title: "University fee notice", url: "https://example.edu/fees" });
-    expect((await prisma.college.findUniqueOrThrow({ where: { id } })).totalCourseFeeInr).toBe(Math.round(6300 * 88.5) + Math.round(6600 * 88.5));
+    expect(body(saved).result).toEqual({ created: 2, updated: 0, feesSet: 2 });
+    const kazan = await prisma.college.findFirstOrThrow({ where: { name: "Kazan Sample University" } });
+    expect(await feeOf(kazan.id)).toEqual({ totalFee: 37800, feeCurrency: "USD", feeCheckedAt: "2026-11-01", totalCourseFeeInr: Math.round(37800 * 88.5) });
+    const pune = await prisma.college.findFirstOrThrow({ where: { name: "Pune Sample College" } });
+    expect(await feeOf(pune.id)).toMatchObject({ totalFee: 4500000, feeCurrency: "INR", totalCourseFeeInr: 4500000 });
+    expect((await feeOf(pune.id)).feeCheckedAt).not.toBeNull(); // no date given = the day it was saved
   });
 
-  test("an existing source is matched by web address or title and not duplicated", async () => {
+  test("re-uploading replaces the stored fee (preview shows old -> new); the same fee again is unchanged", async () => {
     const h = await as();
-    await newCollege(h, "Kazan Sample University");
     await addRate();
-    const s = await prisma.source.create({ data: { kind: "OTHER", title: "Official Fee Notice", url: "https://example.edu/fees" } });
-    const t = HEADER +
-      "Kazan Sample University,,1,5000,,,USD,https://example.edu/fees,,\n" +
-      "Kazan Sample University,,2,5000,,,USD,,official fee notice,\n";
-    const up = await upload(h, "FEES", csv(t));
-    expect(body(up).preview.counts).toMatchObject({ CREATE: 2, ERROR: 0 });
-    const saved = await commit(h, body(up).batch.id);
-    expect(body(saved).result.sourcesCreated).toBe(0);
-    expect(await prisma.source.count()).toBe(1);
-    expect((await prisma.collegeFeeLine.findMany()).every((f) => f.sourceId === s.id)).toBe(true);
-  });
-
-  test("a later upload replaces stored fees: the preview lists each old -> new value; identical rows are unchanged", async () => {
-    const h = await as();
-    const id = await newCollege(h, "Kazan Sample University");
-    await addRate();
-    const base = HEADER + "Kazan Sample University,,1,5000,900,400,USD,https://example.edu/fees,,2026-11-01\nKazan Sample University,,2,5000,900,400,USD,https://example.edu/fees,,2026-11-01\n";
-    await commit(h, body(await upload(h, "FEES", csv(base))).batch.id);
-
-    const next = HEADER + "Kazan Sample University,,1,5500,900,400,USD,https://example.edu/fees,,2026-11-01\nKazan Sample University,,2,5000,900,400,USD,https://example.edu/fees,,2026-11-01\n";
-    const up = await upload(h, "FEES", csv(next));
-    const items = body(up).preview.items;
-    expect(body(up).preview.counts).toMatchObject({ UPDATE: 1, UNCHANGED: 1, CREATE: 0 });
-    expect(items[0]).toMatchObject({ action: "UPDATE", line: 2, changes: [{ field: "tuition", current: "5000", uploaded: "5500" }] });
-    expect(items[0].message).toContain("Replaces the stored fees for year 1");
-    expect(items[1]).toMatchObject({ action: "UNCHANGED", line: 3 });
-    const saved = await commit(h, body(up).batch.id);
-    expect(body(saved).result).toMatchObject({ created: 0, updated: 1 });
-    expect(Number((await feeRows(id))[0]!.tuition)).toBe(5500);
-
-    const same = await upload(h, "FEES", csv(next));
-    expect(body(same).preview).toMatchObject({ canSave: false, counts: { UNCHANGED: 2 } });
-  });
-
-  test("Excel works too: numbers, real date cells and a 'Fees' sheet", async () => {
-    const h = await as();
-    const id = await newCollege(h, "Kazan Sample University", { courseLengthMonths: 12 });
-    await addRate();
-    const bytes = await xlsx(["College", "Year", "Tuition", "Hostel", "Other", "Currency", "Source URL", "Checked on"], [["Kazan Sample University", 1, 4500.5, 800, 0, "USD", "https://example.edu/f", new Date("2026-10-15")]], "Fees");
-    const up = await upload(h, "FEES", bytes, "fees.xlsx");
-    expect(body(up).preview).toMatchObject({ sheet: "Fees", counts: { CREATE: 1, ERROR: 0 } });
-    await commit(h, body(up).batch.id);
-    const [row] = await feeRows(id);
-    expect([Number(row!.tuition), Number(row!.hostel), row!.checkedAt!.toISOString().slice(0, 10)]).toEqual([4500.5, 800, "2026-10-15"]);
-  });
-
-  test("each kind of bad row is explained: unknown or ambiguous college, year, amounts, currency, source, duplicates", async () => {
-    const h = await as();
-    const ru = await newCollege(h, "Twin University", { courseLengthMonths: 24 });
-    const kz = await call("/admin/colleges", { method: "POST", headers: h, json: { kind: "ABROAD", name: "Twin University", city: "Almaty", countryId: (await prisma.country.findUniqueOrThrow({ where: { slug: "kazakhstan" } })).id, courseLengthMonths: 24 } });
-    expect(kz.status).toBe(201);
-    const slugKz = body(kz).college.slug;
-    await newCollege(h, "Solo University", { courseLengthMonths: 24 });
-    const t = HEADER +
-      "Nowhere University,,1,100,,,USD,,,\n" +
-      "Twin University,,1,100,,,USD,,,\n" +
-      "Twin University,Kazakhstan,1,100,,,USD,,,\n" +
-      "Solo University,,3,100,,,USD,,,\n" +
-      "Solo University,,x,100,,,USD,,,\n" +
-      "Solo University,,1,abc,,,USD,,,\n" +
-      "Solo University,,1,100.123,,,USD,,,\n" +
-      "Solo University,,1,100,,,US,,,\n" +
-      "Solo University,,1,100,,,,,,\n" +
-      "Solo University,,1,100,,,USD,,Unknown Notice,\n" +
-      "Solo University,,1,100,,,USD,ftp://x,,\n" +
-      "Solo University,,1,100,,,USD,,,2099-01-01\n" +
-      "Solo University,,2,100,,,USD,,,\n" +
-      "Solo University,,2,200,,,USD,,,\n" +
-      ",,1,100,,,USD,,,\n";
-    const up = await upload(h, "FEES", csv(t));
-    const by = Object.fromEntries(body(up).preview.items.map((i: any) => [i.line, i]));
-    expect(by[2].message).toContain('There is no college named "Nowhere University"');
-    expect(by[3].message).toContain('More than one college is named "Twin University"');
-    expect(by[4].action).toBe("CREATE");
-    expect(by[4].targetId).not.toBe(ru);
-    expect(by[5].message).toContain("there is no year 3");
-    expect(by[6].message).toContain("Year");
-    expect(by[7].message).toContain('Tuition "abc" is not a number');
-    expect(by[8].message).toContain("more than 2 decimal places");
-    expect(by[9].message).toContain('Currency "US" must be a 3-letter code');
-    expect(by[10].message).toContain("Currency is empty");
-    expect(by[11].message).toContain('Source "Unknown Notice" is not in the sources list');
-    expect(by[12].message).toContain("Source URL");
-    expect(by[13].message).toContain("in the future");
-    expect(by[14].action).toBe("CREATE");
-    expect(by[15].message).toContain("year 2 appears twice");
-    expect(by[16].message).toContain("College is empty");
-
-    // Slug column resolves a twin directly.
-    const bySlug = await upload(h, "FEES", csv("Slug,Year,Tuition,Currency\n" + `${slugKz},1,100,USD\nnope-slug,1,100,USD\n`));
-    expect(body(bySlug).preview.items.map((i: any) => i.action).sort()).toEqual(["CREATE", "ERROR"]);
-  });
-
-  test("warnings: a row without a source or without an exchange rate can be saved for a draft, but says what is missing", async () => {
-    const h = await as();
-    await newCollege(h, "Kazan Sample University");
-    const up = await upload(h, "FEES", csv(HEADER + "Kazan Sample University,,1,5000,,,USD,,,\n"));
+    const id = await newCollege(h, "Kazan Sample University", { totalFee: 37800, feeCurrency: "USD", city: "Kazan", ownership: "GOVERNMENT" });
+    const next = HEADER + "Abroad,Russia,,Kazan Sample University,Kazan,,40000,USD,2026-11-01\n";
+    const up = await upload(h, "COLLEGES", csv(next));
     const item = body(up).preview.items[0];
-    expect(item.action).toBe("CREATE");
-    expect(item.warnings.join(" ")).toContain("No source given");
-    expect(item.warnings.join(" ")).toContain("no USD exchange rate");
-    expect(item.detail).toBe("Year 1: USD 5,000");
+    expect(item).toMatchObject({ action: "UPDATE", changes: expect.arrayContaining([{ field: "total fee", current: "USD 37,800", uploaded: "USD 40,000" }]) });
+    expect(item.message).toContain("replaces the stored fee");
     await commit(h, body(up).batch.id);
-    const c = (await prisma.college.findFirstOrThrow({ include: { feeLines: true } }));
-    expect([c.feeLines[0]!.sourceId, c.totalCourseFeeInr]).toEqual([null, null]);
+    expect(await feeOf(id)).toMatchObject({ totalFee: 40000, feeCheckedAt: "2026-11-01", totalCourseFeeInr: Math.round(40000 * 88.5) });
+
+    const same = await upload(h, "COLLEGES", csv(next));
+    expect(body(same).preview).toMatchObject({ canSave: false, counts: { UNCHANGED: 1 } });
   });
 
-  test("a live college is protected: rows that would leave it without a source or an exchange rate are errors; good rows go through and re-price it", async () => {
+  test("Excel works too: numbers and real date cells", async () => {
+    const h = await as();
+    const bytes = await xlsx(["Country", "College", "City", "Total fee", "Fee currency", "Fee checked on"], [["Russia", "Kazan Sample University", "Kazan", 33003.5, "RUB", new Date("2026-10-15")]]);
+    const up = await upload(h, "COLLEGES", bytes, "list.xlsx");
+    expect(body(up).preview).toMatchObject({ counts: { CREATE: 1, ERROR: 0 } });
+    await commit(h, body(up).batch.id);
+    expect(await feeOf((await prisma.college.findFirstOrThrow()).id)).toMatchObject({ totalFee: 33003.5, feeCurrency: "RUB", feeCheckedAt: "2026-10-15", totalCourseFeeInr: null });
+  });
+
+  test("each kind of bad fee is explained; what can still be saved says what is missing", async () => {
+    const h = await as();
+    const t = HEADER +
+      "Abroad,Russia,,A Uni,Kazan,,5000,,\n" +
+      "Abroad,Russia,,B Uni,Kazan,,5000,US,\n" +
+      "Abroad,Russia,,C Uni,Kazan,,abc,USD,\n" +
+      "Abroad,Russia,,D Uni,Kazan,,100.123,USD,\n" +
+      "Abroad,Russia,,E Uni,Kazan,,5000,USD,2099-01-01\n" +
+      "Abroad,Russia,,F Uni,Kazan,,5000,EUR,\n" +
+      "Abroad,Russia,,G Uni,Kazan,,,USD,\n";
+    const by = Object.fromEntries(body(await upload(h, "COLLEGES", csv(t))).preview.items.map((i: any) => [i.line, i]));
+    expect(by[2].message).toContain("Fee currency is empty");
+    expect(by[3].message).toContain('Fee currency "US" must be a 3-letter code');
+    expect(by[4].message).toContain('Total fee "abc" is not a number');
+    expect(by[5].message).toContain("more than 2 decimal places");
+    expect(by[6].message).toContain("in the future");
+    expect(by[7]).toMatchObject({ action: "CREATE" });
+    expect(by[7].warnings.join(" ")).toContain("no EUR exchange rate yet");
+    expect(by[8]).toMatchObject({ action: "CREATE" });
+    expect(by[8].warnings.join(" ")).toContain("Fee currency was given without a Total fee");
+  });
+
+  test("a live college is protected: a fee in a currency with no rate is an error; a good fee goes through and re-prices it", async () => {
     const h = await as();
     await addRate("USD", 88.5);
-    const id = await newCollege(h, "Live University", { courseLengthMonths: 12 });
+    const id = await newCollege(h, "Live University", { courseLengthMonths: 12, totalFee: 1000, feeCurrency: "USD" });
     const src = (await prisma.source.create({ data: { kind: "OTHER", title: "Notice", url: "https://example.edu/n" } })).id;
-    await call(`/admin/colleges/${id}/fees/1`, { method: "PUT", headers: h, json: { tuition: 1000, currency: "USD", sourceId: src } });
     await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { ownership: "GOVERNMENT", description: "Text.", abroad: { wdomsListed: "LISTED", wdomsCheckedAt: daysAgo(3), teachingLanguage: "English", intakeMonths: [9], nmcLengthOk: true, nmcEnglishOk: true, nmcInternshipOk: true, nmcCheckedAt: daysAgo(3) } } });
     await call(`/admin/colleges/${id}/sources`, { method: "POST", headers: h, json: { sourceId: src, purpose: "FEE_NOTICE", checkedAt: daysAgo(1) } });
     expect((await call(`/admin/colleges/${id}/ready`, { method: "POST", headers: h })).status).toBe(200);
 
-    const noSource = await upload(h, "FEES", csv(HEADER + "Live University,,1,2000,,,USD,,,\n"));
-    expect(body(noSource).preview.items[0]).toMatchObject({ action: "ERROR" });
-    expect(body(noSource).preview.items[0].message).toContain("is live, so every fee row needs a source");
-    const noRate = await upload(h, "FEES", csv(HEADER + "Live University,,1,2000,,,EUR,https://example.edu/n,,\n"));
+    const noRate = await upload(h, "COLLEGES", csv(HEADER + "Abroad,Russia,,Live University,Kazan,,2000,EUR,\n"));
+    expect(body(noRate).preview.items[0]).toMatchObject({ action: "ERROR" });
     expect(body(noRate).preview.items[0].message).toContain("there is no EUR exchange rate");
 
-    const good = await upload(h, "FEES", csv(HEADER + "Live University,,1,2000,0,0,USD,https://example.edu/n,,\n"));
+    const good = await upload(h, "COLLEGES", csv(HEADER + "Abroad,Russia,,Live University,Kazan,,2000,USD,\n"));
     expect(body(good).preview.counts).toMatchObject({ UPDATE: 1, ERROR: 0 });
     await commit(h, body(good).batch.id);
     expect(await prisma.college.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "READY", totalCourseFeeInr: 177000 });
-  });
-
-  test("saving is all or nothing: a late failure rolls back every row and new source", async () => {
-    const h = await as();
-    await addRate();
-    const id = await newCollege(h, "Kazan Sample University");
-    const up = await upload(h, "FEES", csv(HEADER + "Kazan Sample University,,1,100,,,USD,https://example.edu/a,,\nKazan Sample University,,2,100,,,USD,https://example.edu/a,,\n"));
-    // Make the second row impossible after the preview: the college's course is shortened to 1 year before saving.
-    await prisma.college.update({ where: { id }, data: { courseLengthMonths: 12 } });
-    const res = await commit(h, body(up).batch.id);
-    expect(res.status).toBe(422); // the recomputed plan now has an error for year 2, so nothing is saved
-    expect(await feeRows(id)).toHaveLength(0);
-    expect(await prisma.source.count()).toBe(0);
-    expect((await prisma.importBatch.findUniqueOrThrow({ where: { id: body(up).batch.id } })).status).toBe("VALIDATED");
   });
 });

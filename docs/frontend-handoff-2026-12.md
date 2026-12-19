@@ -73,7 +73,7 @@
   - **Source:** give `sourceId`, or `source: {url, title}` to add a new source on the fly.
   - **Warnings:** the response has `warnings[]` (saved, but worth a look). Show them after saving.
   - **Duplicates:** 409 for a duplicate row (same year, body, quota, category label, PwD and round).
-- **Bulk upload:** the existing upload screen gets a third kind, **`CLOSING_RANKS`**. The template is at `GET /admin/imports/templates/CLOSING_RANKS`. Preview and save work exactly like fees.
+- **Bulk upload:** the existing upload screen gets a third kind, **`CLOSING_RANKS`**. The template is at `GET /admin/imports/templates/CLOSING_RANKS`. Preview and save work exactly like colleges. (The separate FEES kind is retired since API 0.29.0: the fee is the "Total fee" + "Fee currency" columns of the college upload, D-293.)
 
 ---
 
@@ -409,7 +409,7 @@ Nothing else changed in 0.26.0.
   - `differs` drives the highlight and the "Show only what's different" switch. Hide rows with `differs: false` when the switch is on. No comparing logic is needed on the website.
   - A row appears only if it applies to at least one of the colleges (a comparison of two Indian colleges has no "Teaching language" row). A row about one kind does not light up just because a college of the other kind is in the table.
 - **Closing-rank rows:** `closingRankNational` ("All-India / deemed quota") and `closingRankState` ("State quota, home-state students only"), both for `closingRanks.year` (the newest year among the colleges; a college without it shows null). Show `closingRanks.note` under them and `meta.disclaimer` on the page.
-- **Fees:** `totalCourseFeeInr`, `year1TuitionInr` and `year1HostelInr` are in rupees at today's exchange rates (same figures as the college page). A BASIC college has none of these yet (null).
+- **Fees:** `totalCourseFeeInr` is the whole-course fee in rupees at today's exchange rate (same figure as the college page). A BASIC college has none yet (null). Since API 0.29.0 (D-293) there are no year-1 tuition/hostel rows.
 - **Caching:** supports `ETag` / `If-None-Match` like the college page.
 - **Enquiry:** the Compare page's "Talk to a counsellor" form uses enquiry `source: COMPARE` and `collegeSlugs` (section 8).
 

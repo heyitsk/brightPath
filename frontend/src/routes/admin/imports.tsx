@@ -90,7 +90,7 @@ export default function Imports({ loaderData, actionData }: Route.ComponentProps
     <>
       <PageHead title="Bulk upload" />
       <p className="hint" style={{ marginTop: 8 }}>
-        Add or update many colleges, fees or closing ranks from one Excel (.xlsx) or CSV file. Uploading only shows a preview: nothing
+        Add or update many colleges (with their fees) or closing ranks from one Excel (.xlsx) or CSV file. Uploading only shows a preview: nothing
         changes on the site until you press Save on the next page. Up to 1 MB and 5,000 rows.
       </p>
 

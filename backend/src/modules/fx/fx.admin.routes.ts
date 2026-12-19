@@ -36,14 +36,14 @@ const RateRowSchema = t.Object(
     asOf: t.Union([t.String({ format: "date" }), t.Null()]),
     sourceNote: t.Union([t.String(), t.Null()]),
     updatedAt: t.Union([iso, t.Null()]),
-    collegesUsing: t.Integer({ description: "Colleges with at least one fee row in this currency" }),
+    collegesUsing: t.Integer({ description: "Colleges whose total fee is in this currency" }),
     liveCollegesUsing: t.Integer({ description: "Of those, how many are live (READY)" }),
   },
   { description: "A currency as shown on the Exchange rates page" },
 );
 
 const Effect = {
-  collegesUsing: t.Integer({ description: "Colleges that charge fees in the changed currency or currencies" }),
+  collegesUsing: t.Integer({ description: "Colleges whose total fee is in the changed currency or currencies" }),
   collegesRecalculated: t.Integer({ description: "Colleges whose rupee total actually changed" }),
 };
 

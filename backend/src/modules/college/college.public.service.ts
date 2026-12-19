@@ -1,7 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import { lineTotalInr, lineTotalLocal, nmc2021Status } from "./college-readiness";
+import { nmc2021Status } from "./college-readiness";
 
 // Public read side of the college catalogue (Phase 4e). Read-only, no staff data.
 //
@@ -45,7 +45,6 @@ export const cardInclude = {
   indiaProfile: true,
   abroadProfile: true,
   sourceLinks: { select: { checkedAt: true } },
-  feeLines: { select: { checkedAt: true, yearNumber: true, tuition: true, hostel: true, other: true, currency: true } },
 } satisfies Prisma.CollegeInclude;
 export type CardRow = Prisma.CollegeGetPayload<{ include: typeof cardInclude }>;
 
@@ -53,7 +52,7 @@ export type CardRow = Prisma.CollegeGetPayload<{ include: typeof cardInclude }>;
 export function oldestCheck(c: CardRow): Date | null {
   const dates: Date[] = [
     ...c.sourceLinks.map((s) => s.checkedAt),
-    ...c.feeLines.map((f) => f.checkedAt).filter((d): d is Date => d !== null),
+    ...(c.totalFee !== null && c.feeCheckedAt ? [c.feeCheckedAt] : []),
     ...(c.indiaProfile?.nmcRecognitionCheckedAt ? [c.indiaProfile.nmcRecognitionCheckedAt] : []),
     ...(c.abroadProfile?.wdomsCheckedAt ? [c.abroadProfile.wdomsCheckedAt] : []),
     ...(c.abroadProfile?.nmcCheckedAt ? [c.abroadProfile.nmcCheckedAt] : []),
@@ -89,17 +88,10 @@ export async function noticesFor(colleges: Array<{ id: string; countryId: string
 
 export const alertOf = (notices: Notice[]): Severity => notices.reduce<Severity>((hi, n) => (SEVERITY_RANK[n.severity] > SEVERITY_RANK[hi] ? n.severity : hi), "NONE");
 
-/** Year 1 fee in rupees at today's rates, or null when there is no year 1 row or its currency has no rate. */
-function firstYearFeeInr(c: CardRow, rates: ReadonlyMap<string, number>): number | null {
-  const f = c.feeLines.find((x) => x.yearNumber === 1);
-  return f ? lineTotalInr({ yearNumber: 1, tuition: num(f.tuition), hostel: num(f.hostel), other: num(f.other), currency: f.currency }, rates) : null;
-}
-
-function toCard(c: CardRow, notices: Notice[], rates: ReadonlyMap<string, number>) {
+function toCard(c: CardRow, notices: Notice[]) {
   return {
     slug: c.slug, kind: c.kind, name: c.name, shortName: c.shortName, city: c.city, country: c.country, state: c.state, ownership: c.ownership,
     establishedYear: c.establishedYear, heroImageUrl: c.heroImageUrl, courseLengthMonths: c.courseLengthMonths, totalCourseFeeInr: c.totalCourseFeeInr,
-    firstYearFeeInr: firstYearFeeInr(c, rates),
     mbbsSeats: c.kind === "INDIA" ? (c.indiaProfile?.mbbsSeats ?? null) : null,
     badges: {
       nmcAlert: alertOf(notices),
@@ -112,13 +104,8 @@ function toCard(c: CardRow, notices: Notice[], rates: ReadonlyMap<string, number
 }
 
 export async function cards(rows: CardRow[]) {
-  const currencies = [...new Set(rows.flatMap((r) => r.feeLines.filter((f) => f.yearNumber === 1 && f.currency !== "INR").map((f) => f.currency)))];
-  const [notices, rateRows] = await Promise.all([
-    noticesFor(rows.map((r) => ({ id: r.id, countryId: r.countryId }))),
-    currencies.length ? prisma.fxRate.findMany({ where: { currency: { in: currencies } } }) : [],
-  ]);
-  const rates = new Map(rateRows.map((r) => [r.currency, num(r.rateToInr)]));
-  return rows.map((r) => toCard(r, notices.get(r.id) ?? [], rates));
+  const notices = await noticesFor(rows.map((r) => ({ id: r.id, countryId: r.countryId })));
+  return rows.map((r) => toCard(r, notices.get(r.id) ?? []));
 }
 
 // ---- list --------------------------------------------------------------------------------------
@@ -203,24 +190,20 @@ export async function getPublicCollege(slug: string) {
     include: {
       ...cardInclude,
       country: { select: { id: true, slug: true, name: true, typicalFlightFromDelhi: true } },
-      feeLines: { orderBy: { yearNumber: "asc" }, include: { source: { select: { title: true, url: true } } } },
       sourceLinks: { orderBy: [{ checkedAt: "desc" }, { id: "asc" }], include: { source: { select: { title: true, publisher: true, url: true } } } },
       faqs: { orderBy: [{ sort: "asc" }, { id: "asc" }] },
     },
   });
   if (!c) throw AppError.notFound("We could not find that college.");
 
-  const rateRows = await prisma.fxRate.findMany({ where: { currency: { in: [...new Set(c.feeLines.map((f) => f.currency))] } } });
-  const rates = new Map(rateRows.map((r) => [r.currency, num(r.rateToInr)]));
-  const usedRates = rateRows.filter((r) => c.feeLines.some((f) => f.currency === r.currency));
-
-  const fees = c.feeLines.map((f) => {
-    const a = { yearNumber: f.yearNumber, tuition: num(f.tuition), hostel: num(f.hostel), other: num(f.other), currency: f.currency };
-    return {
-      ...a, totalLocal: lineTotalLocal(a), rateToInr: f.currency === "INR" ? 1 : (rates.get(f.currency) ?? 0), totalInr: lineTotalInr(a, rates) ?? 0,
-      source: f.source ? { title: f.source.title, url: f.source.url } : null, checkedAt: iso(f.checkedAt),
-    };
-  });
+  // The whole-course fee (D-293). Shown only when it can be stated in rupees (INR, or a currency with a rate on file).
+  const rate = c.feeCurrency && c.feeCurrency !== "INR" ? await prisma.fxRate.findUnique({ where: { currency: c.feeCurrency } }) : null;
+  const fee = c.totalFee !== null && c.feeCurrency && c.totalCourseFeeInr !== null && (c.feeCurrency === "INR" || rate)
+    ? {
+        total: num(c.totalFee), currency: c.feeCurrency, rateToInr: rate ? num(rate.rateToInr) : 1, totalInr: c.totalCourseFeeInr,
+        rateAsOf: rate ? dateOnly(rate.asOf) : null, checkedAt: iso(c.feeCheckedAt),
+      }
+    : null;
 
   const notices = (await noticesFor([{ id: c.id, countryId: c.countryId }])).get(c.id) ?? [];
   const closing = c.kind === "INDIA" ? await prisma.closingRank.aggregate({ where: { collegeId: c.id }, _count: { _all: true }, _max: { year: true } }) : null;
@@ -245,8 +228,7 @@ export async function getPublicCollege(slug: string) {
     country: c.country ? { slug: c.country.slug, name: c.country.name, typicalFlightFromDelhi: c.country.typicalFlightFromDelhi } : null,
     state: c.state, ownership: c.ownership, establishedYear: c.establishedYear, courseLengthMonths: c.courseLengthMonths,
     description: c.description, heroImageUrl: c.heroImageUrl, websiteUrl: c.websiteUrl, totalCourseFeeInr: c.totalCourseFeeInr,
-    feeRatesAsOf: usedRates.length ? dateOnly(new Date(Math.min(...usedRates.map((r) => r.asOf.getTime())))) : null,
-    fees,
+    fee,
     india: i
       ? {
           nmcRecognised: i.nmcRecognised, nmcRecognitionCheckedAt: iso(i.nmcRecognitionCheckedAt), mbbsSeats: i.mbbsSeats,

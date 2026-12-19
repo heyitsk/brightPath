@@ -76,7 +76,8 @@ async function make(m: Make) {
       ...(kind === "ABROAD"
         ? { abroadProfile: { create: { wdomsListed: "LISTED", wdomsId: "F123", wdomsCheckedAt: D("2026-10-20"), teachingLanguage: "English", languageNote: "Russian from year 3", intakeMonths: [2, 9], internshipMonths: 12, seatsForIndians: 50, nmcLengthOk: true, nmcEnglishOk: true, nmcInternshipOk: true, nmcCheckedAt: D("2026-10-25"), eligibility: { Age: "17 by 31 December" }, documents: ["Passport"] } } }
         : { indiaProfile: { create: { nmcRecognised: true, nmcRecognitionCheckedAt: D("2026-10-22"), mbbsSeats: 150, hospitalName: "Sample Hospital", hospitalBeds: 800, dailyOutpatients: 2500, stipendInr: 25000 } } }),
-      feeLines: { create: Array.from({ length: years }, (_, i) => ({ yearNumber: i + 1, tuition: m.tuition ?? 5000, hostel: 1000, other: 500, currency: m.currency ?? (kind === "INDIA" ? "INR" : "USD"), sourceId: s.id, checkedAt: D(m.feeChecked ?? "2026-10-30") })) },
+      // Whole-course fee (D-293): `years` x (tuition + hostel 1000 + other 500).
+      totalFee: years * ((m.tuition ?? 5000) + 1500), feeCurrency: m.currency ?? (kind === "INDIA" ? "INR" : "USD"), feeCheckedAt: D(m.feeChecked ?? "2026-10-30"),
       sourceLinks: { create: [{ sourceId: s.id, purpose: "FEE_NOTICE", checkedAt: D("2026-10-28") }] },
     },
   });
@@ -134,7 +135,7 @@ describe("who is visible", () => {
 });
 
 describe("what a page shows", () => {
-  test("foreign college: fees year by year with rupees, NMC and WDOMS facts, provenance, flight time, FAQs; no staff-only data", async () => {
+  test("foreign college: the whole-course fee with rupees, NMC and WDOMS facts, provenance, flight time, FAQs; no staff-only data", async () => {
     await prisma.country.update({ where: { slug: "russia" }, data: { typicalFlightFromDelhi: "about 5 hours" } });
     const c = await make({ name: "Kazan Sample University", feeChecked: "2026-10-30" });
     await prisma.collegeFaq.createMany({ data: [{ collegeId: c.id, question: "Q2", answer: "A2", sort: 1 }, { collegeId: c.id, question: "Q1", answer: "A1", sort: 0 }] });
@@ -148,12 +149,9 @@ describe("what a page shows", () => {
       courseLengthMonths: 24, websiteUrl: "https://kazan.example.edu/", heroImageUrl: "https://example.edu/hero.jpg", india: null,
       country: { slug: "russia", name: "Russia", typicalFlightFromDelhi: "about 5 hours" }, state: null,
     });
-    expect(p.fees).toEqual([
-      { yearNumber: 1, tuition: 5000, hostel: 1000, other: 500, currency: "USD", totalLocal: 6500, rateToInr: 88.5, totalInr: 575250, source: { title: "Fee notice", url: "https://example.edu/fees" }, checkedAt: "2026-10-30T00:00:00.000Z" },
-      { yearNumber: 2, tuition: 5000, hostel: 1000, other: 500, currency: "USD", totalLocal: 6500, rateToInr: 88.5, totalInr: 575250, source: { title: "Fee notice", url: "https://example.edu/fees" }, checkedAt: "2026-10-30T00:00:00.000Z" },
-    ]);
+    expect(p.fee).toEqual({ total: 13000, currency: "USD", rateToInr: 88.5, totalInr: 1150500, rateAsOf: "2026-10-01", checkedAt: "2026-10-30T00:00:00.000Z" });
     expect(p.totalCourseFeeInr).toBe(1150500);
-    expect(p.feeRatesAsOf).toBe("2026-10-01");
+    expect("fees" in p || "feeRatesAsOf" in p).toBe(false);
     expect(p.abroad).toEqual({
       wdoms: { status: "LISTED", id: "F123", url: null, checkedAt: "2026-10-20T00:00:00.000Z" },
       nmc2021: { status: "MEETS", lengthOk: true, englishOk: true, internshipOk: true, checkedAt: "2026-10-25T00:00:00.000Z" },
@@ -172,12 +170,12 @@ describe("what a page shows", () => {
   test("Indian college: its own block, hospital, stipend, a bond only when there is one, rupees as entered", async () => {
     const c = await make({ name: "Pune Sample College", kind: "INDIA", city: "Pune", ownership: "PRIVATE", years: 6, tuition: 100000 });
     const p = body(await call("/colleges/pune-sample-college")).college;
-    expect(p).toMatchObject({ kind: "INDIA", abroad: null, country: null, state: { slug: "maharashtra", name: "Maharashtra", code: "MH" }, feeRatesAsOf: null, ownership: "PRIVATE" });
+    expect(p).toMatchObject({ kind: "INDIA", abroad: null, country: null, state: { slug: "maharashtra", name: "Maharashtra", code: "MH" }, ownership: "PRIVATE" });
     expect(p.india).toEqual({
       nmcRecognised: true, nmcRecognitionCheckedAt: "2026-10-22T00:00:00.000Z", mbbsSeats: 150, hospital: { name: "Sample Hospital", beds: 800, dailyOutpatients: 2500 },
       serviceBond: null, stipendInr: 25000, domicileRule: null,
     });
-    expect(p.fees[0]).toMatchObject({ currency: "INR", rateToInr: 1, totalInr: 101500 });
+    expect(p.fee).toMatchObject({ total: 6 * 101500, currency: "INR", rateToInr: 1, totalInr: 6 * 101500, rateAsOf: null });
     expect(p.totalCourseFeeInr).toBe(6 * 101500);
     expect(p.nmc.checkedAt).toBe("2026-10-22T00:00:00.000Z");
 
@@ -195,19 +193,22 @@ describe("what a page shows", () => {
     expect((await call("/colleges/bad_slug!")).status).toBe(422);
   });
 
-  test("changing an exchange rate changes the page and the total, and the rate date follows the oldest rate used", async () => {
-    await make({ name: "Mixed Fees University", years: 2 });
-    await prisma.collegeFeeLine.update({ where: { collegeId_yearNumber: { collegeId: (await prisma.college.findFirstOrThrow()).id, yearNumber: 2 } }, data: { currency: "RUB", tuition: 400000, hostel: 0, other: 0 } });
-    await recalcCourseTotals(prisma);
-    const p = body(await call("/colleges/mixed-fees-university")).college;
-    expect(p.feeRatesAsOf).toBe("2026-09-01"); // RUB is the older rate
-    expect(p.totalCourseFeeInr).toBe(575250 + 380000);
+  test("changing an exchange rate changes the page and the total, and the rate date follows it", async () => {
+    await make({ name: "Rouble University", currency: "RUB", tuition: 400000, years: 1 }); // RUB 401,500
+    const p = body(await call("/colleges/rouble-university")).college;
+    expect(p.fee).toMatchObject({ total: 401500, currency: "RUB", rateToInr: 0.95, totalInr: Math.round(401500 * 0.95), rateAsOf: "2026-09-01" });
 
     await prisma.fxRate.update({ where: { currency: "RUB" }, data: { rateToInr: 1, asOf: D("2026-11-10") } });
     await recalcCourseTotals(prisma);
-    const q = body(await call("/colleges/mixed-fees-university")).college;
-    expect(q.feeRatesAsOf).toBe("2026-10-01");
-    expect(q.totalCourseFeeInr).toBe(575250 + 400000);
+    const q = body(await call("/colleges/rouble-university")).college;
+    expect(q.fee).toMatchObject({ rateToInr: 1, totalInr: 401500, rateAsOf: "2026-11-10" });
+    expect(q.totalCourseFeeInr).toBe(401500);
+  });
+
+  test("a fee that cannot be shown in rupees yet is left out rather than guessed", async () => {
+    await make({ name: "Tenge University", currency: "KZT" }); // no KZT rate stored
+    const p = body(await call("/colleges/tenge-university")).college;
+    expect([p.fee, p.totalCourseFeeInr]).toEqual([null, null]);
   });
 });
 
@@ -261,24 +262,22 @@ describe("the list", () => {
     expect(r.items[2]).toMatchObject({ kind: "INDIA", state: { code: "MH" }, country: null, badges: { nmcRecognised: true, wdomsListed: null, meetsNmc2021: null } });
   });
 
-  test("cards carry the first-year fee in rupees and, for Indian colleges, the MBBS seats", async () => {
+  test("cards carry the whole-course fee in rupees (following today's rate) and, for Indian colleges, the MBBS seats", async () => {
     await prisma.college.deleteMany();
-    await make({ name: "India Card", kind: "INDIA", state: "MH" }); // INR 5000 + 1000 + 500
-    await make({ name: "Russia Card" }); // USD 6500 at 88.5
+    await make({ name: "India Card", kind: "INDIA", state: "MH" }); // INR 2 x 6500
+    await make({ name: "Russia Card" }); // USD 13,000 at 88.5
     await make({ name: "No Rate Card", currency: "KZT" }); // no KZT rate stored
-    const noYearOne = await make({ name: "No Year One" });
-    await prisma.collegeFeeLine.deleteMany({ where: { collegeId: noYearOne.id, yearNumber: 1 } });
     const items = body(await call(listPath())).items as any[];
-    const card = (slug: string) => { const c = items.find((i) => i.slug === slug); return [c.firstYearFeeInr, c.mbbsSeats]; };
-    expect(card("india-card")).toEqual([6500, 150]);
-    expect(card("russia-card")).toEqual([575250, null]);
+    const card = (slug: string) => { const c = items.find((i) => i.slug === slug); return [c.totalCourseFeeInr, c.mbbsSeats]; };
+    expect(card("india-card")).toEqual([13000, 150]);
+    expect(card("russia-card")).toEqual([1150500, null]);
     expect(card("no-rate-card")).toEqual([null, null]);
-    expect(card("no-year-one")).toEqual([null, null]);
+    expect(items.every((i) => !("firstYearFeeInr" in i))).toBe(true); // retired with the per-year fees (D-293)
     await prisma.fxRate.update({ where: { currency: "USD" }, data: { rateToInr: 90 } });
-    expect(body(await call(listPath("?q=Russia"))).items[0].firstYearFeeInr).toBe(585000); // follows today's rate
+    await recalcCourseTotals(prisma);
+    expect(body(await call(listPath("?q=Russia"))).items[0].totalCourseFeeInr).toBe(1170000);
     const nearby = body(await call("/colleges/russia-card")).college.nearby as any[];
-    expect(nearby.map((n) => [n.slug, n.firstYearFeeInr, n.mbbsSeats])).toEqual([["no-rate-card", null, null], ["no-year-one", null, null]]);
-    expect(nearby.every((n) => "firstYearFeeInr" in n && "mbbsSeats" in n)).toBe(true);
+    expect(nearby.map((n) => [n.slug, n.totalCourseFeeInr, n.mbbsSeats])).toEqual([["no-rate-card", null, null]]);
   });
 
   test("filters: kind, country, state, ownership, text, budget, and combinations", async () => {

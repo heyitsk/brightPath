@@ -14,12 +14,7 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
   {
     value: 'COLLEGES',
     label: 'Colleges',
-    hint: 'A list of colleges in India or abroad. New colleges start as drafts; stored details are never overwritten.',
-  },
-  {
-    value: 'FEES',
-    label: 'Fees',
-    hint: 'One row per college per course year. A fee row replaces the stored fee for that year.',
+    hint: 'A list of colleges in India or abroad, each with its total course fee (columns "Total fee" and "Fee currency"; INR if empty for Indian colleges). New colleges start as drafts; stored details are never overwritten, except the fee, which a new upload replaces.',
   },
   {
     value: 'CLOSING_RANKS',
@@ -32,7 +27,7 @@ export const isKind = (v: unknown): v is UploadKind => KINDS.some((k) => k.value
 
 export const KIND_LABEL: Record<Batch['kind'], string> = {
   COLLEGES: 'Colleges',
-  FEES: 'Fees',
+  FEES: 'Fees (old, year by year)',
   CLOSING_RANKS: 'Closing ranks',
   MOCK_SAMPLE: 'Sample',
 }
@@ -58,6 +53,7 @@ const RESULT_LABEL: Record<string, string> = {
   updated: 'Updated',
   colleges: 'Colleges re-priced',
   sourcesCreated: 'Sources added',
+  feesSet: 'Fees set',
 }
 const RESULT_LABEL_BY_KIND: Partial<Record<Batch['kind'], Record<string, string>>> = {
   CLOSING_RANKS: { colleges: 'Colleges with changed ranks' },

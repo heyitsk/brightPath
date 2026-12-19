@@ -102,7 +102,7 @@ export interface paths {
         };
         /**
          * List colleges
-         * @description The college directory. Only colleges that staff have marked ready are listed, and a foreign college only once its country is live. Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course and first-year fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. `facets` gives the filter options with counts. Supports `ETag` / `If-None-Match`. Unknown country or state slugs simply match nothing.
+         * @description The college directory. Only colleges that staff have marked ready are listed, and a foreign college only once its country is live. Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. `facets` gives the filter options with counts. Supports `ETag` / `If-None-Match`. Unknown country or state slugs simply match nothing.
          */
         get: operations["getColleges"];
         put?: never;
@@ -122,7 +122,7 @@ export interface paths {
         };
         /**
          * A college page
-         * @description Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. Fees are year by year with the rupee conversion; show `feeRatesAsOf` beside converted amounts. `nmc` carries the red alert state and notices; `sources` is the "Sources and dates" block. `detailLevel` BASIC (with `indexable: false`) is an Indian college shown before staff have checked its details: it has a name, place, ownership and closing ranks, and the rest is empty. 404 for a college that does not exist, is a draft without closing ranks, or is a foreign college that is not ready or whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.
+         * @description Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. The fee is one whole-course figure (`fee.total` in `fee.currency`, with its rupee value); show `fee.rateAsOf` beside the converted amount. `nmc` carries the red alert state and notices; `sources` is the "Sources and dates" block. `detailLevel` BASIC (with `indexable: false`) is an Indian college shown before staff have checked its details: it has a name, place, ownership and closing ranks, and the rest is empty. 404 for a college that does not exist, is a draft without closing ranks, or is a foreign college that is not ready or whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.
          */
         get: operations["getCollegesBySlug"];
         put?: never;
@@ -1189,7 +1189,7 @@ export interface paths {
         };
         /**
          * Get a college
-         * @description Everything the edit screen needs: details, fee table with rupee conversions, sources, FAQs, and `readiness` listing exactly what is still missing before Mark ready. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         * @description Everything the edit screen needs: details, the total fee with its rupee conversion, sources, FAQs, and `readiness` listing exactly what is still missing before Mark ready. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         get: operations["getAdminCollegesById"];
         put?: never;
@@ -1203,7 +1203,7 @@ export interface paths {
         head?: never;
         /**
          * Update a college
-         * @description Send only the fields to change; use the `india` or `abroad` object for kind-specific facts. A live (READY) college can be edited, but an edit that would leave a required detail missing is refused with 422 and nothing is saved. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         * @description Send only the fields to change; use the `india` or `abroad` object for kind-specific facts. The fee is `totalFee` + `feeCurrency` (+ optional `feeCheckedAt`); the rupee total is recalculated in the same step. A live (READY) college can be edited, but an edit that would leave a required detail missing is refused with 422 and nothing is saved. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         patch: operations["patchAdminCollegesById"];
         trace?: never;
@@ -1219,7 +1219,7 @@ export interface paths {
         put?: never;
         /**
          * Mark ready (publish)
-         * @description Makes a draft live. Refused with 422 unless every required detail is filled; `error.fields` then lists each missing item (`path` + plain-words `message`), the same list as `readiness.missing`. Needs: name, city, ownership, description, course length, at least one source, a fee row for every course year (each with a source and, unless INR, an exchange rate), plus the India or abroad checks. 409 for an archived college (move it to draft first). Already-ready is a no-op. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
+         * @description Makes a draft live. Refused with 422 unless every required detail is filled; `error.fields` then lists each missing item (`path` + plain-words `message`), the same list as `readiness.missing`. Needs: name, city, ownership, description, course length, at least one source, the total course fee with its currency (and, unless INR, an exchange rate for it), plus the India or abroad checks. 409 for an archived college (move it to draft first). Already-ready is a no-op. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
         post: operations["postAdminCollegesByIdReady"];
         delete?: never;
@@ -1263,30 +1263,6 @@ export interface paths {
          */
         post: operations["postAdminCollegesByIdArchive"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/colleges/{id}/fees/{year}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set one year of fees
-         * @description Creates or replaces the fee row for that course year (this is what an inline edit of the fee table calls). The college's rupee total is recalculated in the same step. Returns the whole college so the table, totals and readiness refresh together. 422 if the year is beyond the course length. On a live college, a change that would leave it incomplete is refused. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
-         */
-        put: operations["putAdminCollegesByIdFeesByYear"];
-        post?: never;
-        /**
-         * Remove one year of fees
-         * @description Deletes that year's row and recalculates the total. Refused on a live college if the year is required. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
-         */
-        delete: operations["deleteAdminCollegesByIdFeesByYear"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1711,11 +1687,9 @@ export interface paths {
         put?: never;
         /**
          * Upload a file and preview it (nothing is saved yet)
-         * @description Send the file as multipart form data (field `file`) with `?kind=COLLEGES`, `?kind=FEES` or `?kind=CLOSING_RANKS`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = "file"`.
+         * @description Send the file as multipart form data (field `file`) with `?kind=COLLEGES` or `?kind=CLOSING_RANKS`. The file is read and checked, and a preview of what saving would do is returned: counts, then every row with its action and a plain-words message. Nothing is changed in the catalogue until `POST /admin/imports/{id}/commit`. File-level problems (unreadable file, missing columns, too many rows) return 422 with `fields[0].path = "file"`.
          *
-         *     **COLLEGES:** columns Country (or State for India colleges), College, City, and optionally Kind, Ownership, Established, Course length (months), Website, Teaching language, Intake, Internship months, Seats for Indians, MBBS seats, Hospital, Hospital beds, Verified, Note. New colleges are always drafts. Existing colleges are never overwritten, only empty fields are filled.
-         *
-         *     **FEES:** columns College (or Slug), Year, Tuition, Currency, and optionally Country/State (to tell apart same-named colleges), Hostel, Other, Source URL, Source, Checked on. A fee row replaces the stored one for that college and year.
+         *     **COLLEGES:** columns Country (or State for India colleges), College, City, and optionally Kind, Ownership, Established, Course length (months), Total fee, Fee currency, Fee checked on, Website, Teaching language, Intake, Internship months, Seats for Indians, MBBS seats, Hospital, Hospital beds, Verified, Note. New colleges are always drafts. Existing colleges are never overwritten, only empty fields are filled, with one exception: a Total fee replaces the stored fee (the preview shows old and new). Total fee is the whole course, all years, tuition + hostel + other; Fee currency is a 3-letter code (defaults to INR for India colleges, required for foreign ones).
          *
          *     **CLOSING_RANKS:** columns College (or Slug), Counselling body (a code such as MCC or UP-DGME, or the body's name), Year, Quota (All India, State, Management, NRI, Deemed, AIIMS/JIPMER/central university, ESIC, or the list's own words), Category (as the list shows it: UR, OBC-NCL, SC-PwD, MBC ...), Round (1, 2, 3, Mop-up, Stray), Closing rank (the All-India Rank), and a Source URL or Source title; optionally State, PwD, Closing score, State rank, Seats, Checked on. Indian colleges only. A row replaces the stored one with the same college, year, body, quota, category, PwD and round; nothing is deleted. Requires role EDITOR or ADMIN. Writes need the `X-BP-Admin: 1` header.
          */
@@ -2470,7 +2444,6 @@ export interface operations {
                                 heroImageUrl: string | null;
                                 courseLengthMonths: (string | number) | null;
                                 totalCourseFeeInr: (string | number) | null;
-                                firstYearFeeInr: (string | number) | null;
                                 mbbsSeats: (string | number) | null;
                                 /** @description The coloured chips on a college card */
                                 badges: {
@@ -2878,7 +2851,6 @@ export interface operations {
                             heroImageUrl: string | null;
                             courseLengthMonths: (string | number) | null;
                             totalCourseFeeInr: (string | number) | null;
-                            firstYearFeeInr: (string | number) | null;
                             mbbsSeats: (string | number) | null;
                             /** @description The coloured chips on a college card */
                             badges: {
@@ -3029,32 +3001,24 @@ export interface operations {
                             heroImageUrl: string | null;
                             websiteUrl: string | null;
                             totalCourseFeeInr: (string | number) | null;
-                            /**
-                             * Format: date
-                             * @description The oldest exchange-rate date among the currencies used; null if every fee is in INR. Show next to converted amounts.
-                             */
-                            feeRatesAsOf: string | null;
-                            /** @description Fees, year by year */
-                            fees: {
-                                /** @description 1 = first year */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
+                            /** @description The whole-course fee (D-293). One figure for the full course; there is no year-by-year breakdown. */
+                            fee: {
+                                /** @description Whole-course fee (all years: tuition + hostel + other) in `currency`, as the college quotes it */
+                                total: number;
+                                /** @description 3-letter code, e.g. USD, RUB, INR */
                                 currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
                                 /** @description Rupees per unit of `currency` used for the conversion (1 for INR) */
                                 rateToInr: number;
-                                /** @description totalLocal in whole rupees */
+                                /** @description `total` in whole rupees at today's rate (same as `totalCourseFeeInr`) */
                                 totalInr: string | number;
-                                source: {
-                                    title: string;
-                                    url: string | null;
-                                } | null;
+                                /**
+                                 * Format: date
+                                 * @description Date of the exchange rate used; null for INR. Show next to the converted amount.
+                                 */
+                                rateAsOf: string | null;
                                 /** Format: date-time */
                                 checkedAt: string | null;
-                            }[];
+                            } | null;
                             india: {
                                 nmcRecognised: boolean | null;
                                 /** Format: date-time */
@@ -3167,7 +3131,6 @@ export interface operations {
                                 heroImageUrl: string | null;
                                 courseLengthMonths: (string | number) | null;
                                 totalCourseFeeInr: (string | number) | null;
-                                firstYearFeeInr: (string | number) | null;
                                 mbbsSeats: (string | number) | null;
                                 /** @description The coloured chips on a college card */
                                 badges: {
@@ -13606,12 +13569,13 @@ export interface operations {
                                 code: string;
                             } | null;
                             courseLengthMonths: (string | number) | null;
+                            /** @description Whole-course fee in `feeCurrency` */
+                            totalFee: number | null;
+                            feeCurrency: string | null;
                             totalCourseFeeInr: (string | number) | null;
                             readiness: {
                                 canMarkReady: boolean;
                                 missingCount: string | number;
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                             /** Format: date-time */
                             readyAt: string | null;
@@ -13734,7 +13698,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -13750,6 +13714,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -13833,7 +13803,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -13849,6 +13819,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -13932,7 +13908,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -13948,6 +13924,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -14057,6 +14039,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -14103,28 +14093,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -14149,13 +14117,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -14293,6 +14259,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -14339,28 +14313,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -14385,13 +14337,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -14674,7 +14624,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -14690,6 +14640,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -14765,7 +14721,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -14781,6 +14737,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -14856,7 +14818,7 @@ export interface operations {
                     ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
                     /** @description Year the college was founded */
                     establishedYear?: (string | number) | null;
-                    /** @description Whole course length in months, internship included. Decides how many fee years are needed (rounded up). */
+                    /** @description Whole course length in months, internship included. */
                     courseLengthMonths?: (string | number) | null;
                     /** @description Written in our own words, never copied from another site */
                     description?: string | null;
@@ -14872,6 +14834,12 @@ export interface operations {
                     websiteUrl?: string | null;
                     /** @description Staff-only notes, never shown publicly */
                     internalNotes?: string | null;
+                    /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date. */
+                    totalFee?: number | null;
+                    /** @description 3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR. */
+                    feeCurrency?: string | null;
+                    /** @description When the fee was last checked (defaults to today whenever the amount or currency changes) */
+                    feeCheckedAt?: (string) | null;
                     /** @description Facts that only Indian colleges have. Send only the fields to change. */
                     india?: {
                         /** @description Recognised by NMC? null = not checked yet */
@@ -14981,6 +14949,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -15027,28 +15003,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -15073,13 +15027,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -15242,6 +15194,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -15288,28 +15248,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -15334,13 +15272,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -15528,6 +15464,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -15574,28 +15518,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -15620,13 +15542,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -15789,6 +15709,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -15835,28 +15763,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -15881,592 +15787,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Logged in but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Validation failed. See `error.fields` for each problem */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-        };
-    };
-    putAdminCollegesByIdFeesByYear: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                year: string | number;
-            };
-            cookie?: never;
-        };
-        /** @description One year of fees. Saving a year that already exists replaces it. */
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description Tuition for the year, in `currency`. At most 2 decimals. 0 is allowed. */
-                    tuition: number;
-                    /** @description Hostel and food for the year (default 0) */
-                    hostel?: number;
-                    /** @description Everything else for the year, e.g. insurance, visa, registration (default 0) */
-                    other?: number;
-                    /** @description 3-letter currency code such as `USD`, `RUB` or `INR` (stored upper-case) */
-                    currency: string;
-                    /**
-                     * Format: uuid
-                     * @description The source the figures come from. Required before Mark ready.
-                     */
-                    sourceId: string | null;
-                    /** @description When the figures were last checked (default today) */
-                    checkedAt?: (string) | null;
-                };
-                "application/x-www-form-urlencoded": {
-                    /** @description Tuition for the year, in `currency`. At most 2 decimals. 0 is allowed. */
-                    tuition: number;
-                    /** @description Hostel and food for the year (default 0) */
-                    hostel?: number;
-                    /** @description Everything else for the year, e.g. insurance, visa, registration (default 0) */
-                    other?: number;
-                    /** @description 3-letter currency code such as `USD`, `RUB` or `INR` (stored upper-case) */
-                    currency: string;
-                    /**
-                     * Format: uuid
-                     * @description The source the figures come from. Required before Mark ready.
-                     */
-                    sourceId: string | null;
-                    /** @description When the figures were last checked (default today) */
-                    checkedAt?: (string) | null;
-                };
-                "multipart/form-data": {
-                    /** @description Tuition for the year, in `currency`. At most 2 decimals. 0 is allowed. */
-                    tuition: number;
-                    /** @description Hostel and food for the year (default 0) */
-                    hostel?: number;
-                    /** @description Everything else for the year, e.g. insurance, visa, registration (default 0) */
-                    other?: number;
-                    /** @description 3-letter currency code such as `USD`, `RUB` or `INR` (stored upper-case) */
-                    currency: string;
-                    /**
-                     * Format: uuid
-                     * @description The source the figures come from. Required before Mark ready.
-                     */
-                    sourceId: string | null;
-                    /** @description When the figures were last checked (default today) */
-                    checkedAt?: (string) | null;
-                };
-            };
-        };
-        responses: {
-            /** @description Response for status 200 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Everything about one college, as the admin edit screen needs it */
-                        college: {
-                            /** Format: uuid */
-                            id: string;
-                            slug: string;
-                            /** @enum {string} */
-                            kind: "INDIA" | "ABROAD";
-                            name: string;
-                            shortName: string | null;
-                            city: string;
-                            /** @enum {string} */
-                            status: "DRAFT" | "READY" | "ARCHIVED";
-                            country: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                            } | null;
-                            state: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                code: string;
-                            } | null;
-                            /** @enum {string|null} */
-                            ownership: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
-                            establishedYear: (string | number) | null;
-                            courseLengthMonths: (string | number) | null;
-                            description: string | null;
-                            heroImageUrl: string | null;
-                            websiteUrl: string | null;
-                            internalNotes: string | null;
-                            /** @enum {string|null} */
-                            locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
-                            /** Format: uuid */
-                            importBatchId: string | null;
-                            totalCourseFeeInr: (string | number) | null;
-                            /** Format: date-time */
-                            totalFeeCalculatedAt: string | null;
-                            /** Format: date-time */
-                            readyAt: string | null;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            india: {
-                                nmcRecognised: boolean | null;
-                                /** Format: date-time */
-                                nmcRecognitionCheckedAt: string | null;
-                                mbbsSeats: (string | number) | null;
-                                hospitalName: string | null;
-                                hospitalBeds: (string | number) | null;
-                                dailyOutpatients: (string | number) | null;
-                                serviceBondYears: (string | number) | null;
-                                serviceBondPenaltyInr: (string | number) | null;
-                                stipendInr: (string | number) | null;
-                                domicileRule: string | null;
-                            } | null;
-                            abroad: {
-                                /** @enum {string} */
-                                wdomsListed: "LISTED" | "NOT_LISTED" | "UNKNOWN";
-                                wdomsId: string | null;
-                                wdomsUrl: string | null;
-                                /** Format: date-time */
-                                wdomsCheckedAt: string | null;
-                                internshipMonths: (string | number) | null;
-                                teachingLanguage: string | null;
-                                languageNote: string | null;
-                                intakeMonths: (string | number)[];
-                                seatsForIndians: (string | number) | null;
-                                nmcLengthOk: boolean | null;
-                                nmcEnglishOk: boolean | null;
-                                nmcInternshipOk: boolean | null;
-                                /** Format: date-time */
-                                nmcCheckedAt: string | null;
-                                /** @enum {string} */
-                                meetsNmc2021: "MEETS" | "DOES_NOT_MEET" | "UNKNOWN";
-                                eligibility: {
-                                    [key: string]: string;
-                                } | null;
-                                documents: string[];
-                            } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
-                            sources: {
-                                /** Format: uuid */
-                                id: string;
-                                /** @enum {string} */
-                                purpose: "WDOMS" | "FEE_NOTICE" | "NMC_NOTICES" | "NMC_RECOGNITION" | "SEAT_LIST" | "COUNSELLING" | "COLLEGE_WEBSITE" | "OTHER";
-                                /** Format: date-time */
-                                checkedAt: string;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    kind: string;
-                                    title: string;
-                                    url: string | null;
-                                };
-                            }[];
-                            faqs: {
-                                question: string;
-                                answer: string;
-                            }[];
-                            /** @description Whether Mark ready would be accepted, and if not, everything that is missing */
-                            readiness: {
-                                /** @description True when nothing is missing */
-                                canMarkReady: boolean;
-                                missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
-                                    path: string;
-                                    /** @description What to do, in plain words */
-                                    message: string;
-                                }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description Not logged in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Logged in but not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-            /** @description Validation failed. See `error.fields` for each problem */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @description Stable machine-readable code, e.g. `VALIDATION_FAILED`, `RATE_LIMITED`, `ACCOUNT_LOCKED`, `NOT_PUBLISHED_YET` */
-                            code: string;
-                            /** @description Human-readable summary, e.g. `Please fix 2 things below.` */
-                            message: string;
-                            /** @description Per-field problems. Present for validation errors. */
-                            fields?: {
-                                /** @description Dotted path of the offending field, e.g. `phone` or `items.0.name` */
-                                path: string;
-                                /** @description Human-readable explanation, safe to show next to the field */
-                                message: string;
-                            }[];
-                            /** @description Echoes the `X-Request-Id` response header. Quote it when reporting a problem. */
-                            requestId: string;
-                        };
-                    };
-                };
-            };
-        };
-    };
-    deleteAdminCollegesByIdFeesByYear: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                year: string | number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Response for status 200 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Everything about one college, as the admin edit screen needs it */
-                        college: {
-                            /** Format: uuid */
-                            id: string;
-                            slug: string;
-                            /** @enum {string} */
-                            kind: "INDIA" | "ABROAD";
-                            name: string;
-                            shortName: string | null;
-                            city: string;
-                            /** @enum {string} */
-                            status: "DRAFT" | "READY" | "ARCHIVED";
-                            country: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                            } | null;
-                            state: {
-                                /** Format: uuid */
-                                id: string;
-                                slug: string;
-                                name: string;
-                                code: string;
-                            } | null;
-                            /** @enum {string|null} */
-                            ownership: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null;
-                            establishedYear: (string | number) | null;
-                            courseLengthMonths: (string | number) | null;
-                            description: string | null;
-                            heroImageUrl: string | null;
-                            websiteUrl: string | null;
-                            internalNotes: string | null;
-                            /** @enum {string|null} */
-                            locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
-                            /** Format: uuid */
-                            importBatchId: string | null;
-                            totalCourseFeeInr: (string | number) | null;
-                            /** Format: date-time */
-                            totalFeeCalculatedAt: string | null;
-                            /** Format: date-time */
-                            readyAt: string | null;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            india: {
-                                nmcRecognised: boolean | null;
-                                /** Format: date-time */
-                                nmcRecognitionCheckedAt: string | null;
-                                mbbsSeats: (string | number) | null;
-                                hospitalName: string | null;
-                                hospitalBeds: (string | number) | null;
-                                dailyOutpatients: (string | number) | null;
-                                serviceBondYears: (string | number) | null;
-                                serviceBondPenaltyInr: (string | number) | null;
-                                stipendInr: (string | number) | null;
-                                domicileRule: string | null;
-                            } | null;
-                            abroad: {
-                                /** @enum {string} */
-                                wdomsListed: "LISTED" | "NOT_LISTED" | "UNKNOWN";
-                                wdomsId: string | null;
-                                wdomsUrl: string | null;
-                                /** Format: date-time */
-                                wdomsCheckedAt: string | null;
-                                internshipMonths: (string | number) | null;
-                                teachingLanguage: string | null;
-                                languageNote: string | null;
-                                intakeMonths: (string | number)[];
-                                seatsForIndians: (string | number) | null;
-                                nmcLengthOk: boolean | null;
-                                nmcEnglishOk: boolean | null;
-                                nmcInternshipOk: boolean | null;
-                                /** Format: date-time */
-                                nmcCheckedAt: string | null;
-                                /** @enum {string} */
-                                meetsNmc2021: "MEETS" | "DOES_NOT_MEET" | "UNKNOWN";
-                                eligibility: {
-                                    [key: string]: string;
-                                } | null;
-                                documents: string[];
-                            } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
-                            sources: {
-                                /** Format: uuid */
-                                id: string;
-                                /** @enum {string} */
-                                purpose: "WDOMS" | "FEE_NOTICE" | "NMC_NOTICES" | "NMC_RECOGNITION" | "SEAT_LIST" | "COUNSELLING" | "COLLEGE_WEBSITE" | "OTHER";
-                                /** Format: date-time */
-                                checkedAt: string;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    kind: string;
-                                    title: string;
-                                    url: string | null;
-                                };
-                            }[];
-                            faqs: {
-                                question: string;
-                                answer: string;
-                            }[];
-                            /** @description Whether Mark ready would be accepted, and if not, everything that is missing */
-                            readiness: {
-                                /** @description True when nothing is missing */
-                                canMarkReady: boolean;
-                                missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
-                                    path: string;
-                                    /** @description What to do, in plain words */
-                                    message: string;
-                                }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -16656,6 +15981,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -16702,28 +16035,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -16748,13 +16059,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -16943,6 +16252,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -16989,28 +16306,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -17035,13 +16330,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -17226,6 +16519,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -17272,28 +16573,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -17318,13 +16597,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -17536,6 +16813,14 @@ export interface operations {
                             locationBasis: "WELL_KNOWN" | "IN_COLLEGE_NAME" | "CHECKED_ONLINE" | null;
                             /** Format: uuid */
                             importBatchId: string | null;
+                            /** @description Whole-course fee (all years: tuition + hostel + other) in `feeCurrency` */
+                            totalFee: number | null;
+                            /** @description 3-letter code, upper case */
+                            feeCurrency: string | null;
+                            /** Format: date-time */
+                            feeCheckedAt: string | null;
+                            /** @description Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file */
+                            feeRateToInr: number | null;
                             totalCourseFeeInr: (string | number) | null;
                             /** Format: date-time */
                             totalFeeCalculatedAt: string | null;
@@ -17582,28 +16867,6 @@ export interface operations {
                                 } | null;
                                 documents: string[];
                             } | null;
-                            /** @description One row per course year, year 1 first */
-                            fees: {
-                                /** @description 1 = first year of the course */
-                                yearNumber: string | number;
-                                tuition: number;
-                                hostel: number;
-                                other: number;
-                                currency: string;
-                                /** @description tuition + hostel + other, in `currency` */
-                                totalLocal: number;
-                                /** @description Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file */
-                                rateToInr: number | null;
-                                totalInr: (string | number) | null;
-                                source: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    url: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                checkedAt: string | null;
-                            }[];
                             sources: {
                                 /** Format: uuid */
                                 id: string;
@@ -17628,13 +16891,11 @@ export interface operations {
                                 /** @description True when nothing is missing */
                                 canMarkReady: boolean;
                                 missing: {
-                                    /** @description Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt` */
+                                    /** @description Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt` */
                                     path: string;
                                     /** @description What to do, in plain words */
                                     message: string;
                                 }[];
-                                feeYearsRequired: (string | number) | null;
-                                feeYearsFilled: string | number;
                             };
                         };
                     };
@@ -22026,7 +21287,7 @@ export interface operations {
                             sourceNote: string | null;
                             /** Format: date-time */
                             updatedAt: string | null;
-                            /** @description Colleges with at least one fee row in this currency */
+                            /** @description Colleges whose total fee is in this currency */
                             collegesUsing: string | number;
                             /** @description Of those, how many are live (READY) */
                             liveCollegesUsing: string | number;
@@ -22157,7 +21418,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                         }[];
-                        /** @description Colleges that charge fees in the changed currency or currencies */
+                        /** @description Colleges whose total fee is in the changed currency or currencies */
                         collegesUsing: string | number;
                         /** @description Colleges whose rupee total actually changed */
                         collegesRecalculated: string | number;
@@ -22305,7 +21566,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                         };
-                        /** @description Colleges that charge fees in the changed currency or currencies */
+                        /** @description Colleges whose total fee is in the changed currency or currencies */
                         collegesUsing: string | number;
                         /** @description Colleges whose rupee total actually changed */
                         collegesRecalculated: string | number;
@@ -22409,7 +21670,7 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         ok: true;
-                        /** @description Colleges that charge fees in the changed currency or currencies */
+                        /** @description Colleges whose total fee is in the changed currency or currencies */
                         collegesUsing: string | number;
                         /** @description Colleges whose rupee total actually changed */
                         collegesRecalculated: string | number;
@@ -22546,7 +21807,7 @@ export interface operations {
     getAdminImports: {
         parameters: {
             query?: {
-                kind?: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
+                kind?: ("COLLEGES" | "CLOSING_RANKS") | "FEES" | "MOCK_SAMPLE";
                 status?: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
                 limit?: string | number;
                 cursor?: string;
@@ -22567,7 +21828,8 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
+                            /** @description FEES = retired per-year fee upload (history only, D-293). MOCK_SAMPLE = sample rows from the mock loader. */
+                            kind: ("COLLEGES" | "CLOSING_RANKS") | "FEES" | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -22675,7 +21937,7 @@ export interface operations {
     postAdminImports: {
         parameters: {
             query: {
-                kind: "COLLEGES" | "FEES" | "CLOSING_RANKS";
+                kind: "COLLEGES" | "CLOSING_RANKS";
                 action?: "CREATE" | "UPDATE" | "UNCHANGED" | "SKIP" | "ERROR";
                 warnings?: boolean;
                 limit?: string | number;
@@ -22725,7 +21987,8 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
+                            /** @description FEES = retired per-year fee upload (history only, D-293). MOCK_SAMPLE = sample rows from the mock loader. */
+                            kind: ("COLLEGES" | "CLOSING_RANKS") | "FEES" | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -22889,7 +22152,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "COLLEGES" | "FEES" | "CLOSING_RANKS";
+                kind: "COLLEGES" | "CLOSING_RANKS";
             };
             cookie?: never;
         };
@@ -23008,7 +22271,8 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
+                            /** @description FEES = retired per-year fee upload (history only, D-293). MOCK_SAMPLE = sample rows from the mock loader. */
+                            kind: ("COLLEGES" | "CLOSING_RANKS") | "FEES" | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -23384,7 +22648,8 @@ export interface operations {
                         batch: {
                             /** Format: uuid */
                             id: string;
-                            kind: ("COLLEGES" | "FEES" | "CLOSING_RANKS") | "MOCK_SAMPLE";
+                            /** @description FEES = retired per-year fee upload (history only, D-293). MOCK_SAMPLE = sample rows from the mock loader. */
+                            kind: ("COLLEGES" | "CLOSING_RANKS") | "FEES" | "MOCK_SAMPLE";
                             filename: string;
                             /** @enum {string} */
                             status: "UPLOADED" | "VALIDATED" | "COMMITTED" | "FAILED";
@@ -23408,7 +22673,7 @@ export interface operations {
                             /** Format: date-time */
                             committedAt: string | null;
                         };
-                        /** @description COLLEGES: `created`, `updated`. FEES and CLOSING_RANKS: also `colleges` and `sourcesCreated`. */
+                        /** @description COLLEGES: `created`, `updated`, `feesSet`. CLOSING_RANKS: also `colleges` and `sourcesCreated`. */
                         result: {
                             [key: string]: string | number;
                         };

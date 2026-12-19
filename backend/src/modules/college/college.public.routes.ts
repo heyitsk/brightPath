@@ -27,7 +27,7 @@ export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Col
         summary: "List colleges",
         description:
           "The college directory. Only colleges that staff have marked ready are listed, and a foreign college only once its country is live. " +
-          "Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course and first-year fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. " +
+          "Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. " +
           "`facets` gives the filter options with counts. Supports `ETag` / `If-None-Match`. Unknown country or state slugs simply match nothing.",
       },
       response: { 200: CollegeListSchema, ...errorResponses(422, 429) },
@@ -41,7 +41,7 @@ export const collegePublicRoutes = new Elysia({ prefix: "/colleges", tags: ["Col
       detail: {
         summary: "A college page",
         description:
-          "Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. Fees are year by year with the rupee conversion; show `feeRatesAsOf` beside converted amounts. " +
+          "Everything for one college page. `kind` decides the layout: INDIA fills `india`, ABROAD fills `abroad`. The fee is one whole-course figure (`fee.total` in `fee.currency`, with its rupee value); show `fee.rateAsOf` beside the converted amount. " +
           "`nmc` carries the red alert state and notices; `sources` is the \"Sources and dates\" block. " +
           "`detailLevel` BASIC (with `indexable: false`) is an Indian college shown before staff have checked its details: it has a name, place, ownership and closing ranks, and the rest is empty. " +
           "404 for a college that does not exist, is a draft without closing ranks, or is a foreign college that is not ready or whose country is not live yet (all look the same). Supports `ETag` / `If-None-Match`.",

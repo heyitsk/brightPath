@@ -31,6 +31,8 @@ export type FieldDef = {
   maxLength?: number
   min?: number
   max?: number
+  /** Numbers only: smallest step, e.g. 0.01 for money (default 1 = whole numbers). */
+  step?: number
   /** Dates only: block future dates (the API rejects them). */
   noFuture?: boolean
   /** Start value on create; 'today' for dates. */

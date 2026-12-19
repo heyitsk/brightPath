@@ -87,7 +87,6 @@ model Source {
   updatedAt   DateTime   @updatedAt
 
   neetExamYears           NeetExamYear[]
-  collegeFeeLines         CollegeFeeLine[]
   collegeSourceLinks      CollegeSourceLink[]
   closingRanks            ClosingRank[]
   countryContentSources   CountryContentSource[]

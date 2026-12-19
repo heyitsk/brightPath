@@ -74,11 +74,18 @@ const baseFields = {
   shortName: t.Optional(nullableText(60, "Short name or abbreviation")),
   ownership: t.Optional(t.Union([OwnershipSchema, t.Null()])),
   establishedYear: t.Optional(nullableInt(1500, new Date().getFullYear(), "Year the college was founded")),
-  courseLengthMonths: t.Optional(nullableInt(12, 144, "Whole course length in months, internship included. Decides how many fee years are needed (rounded up).")),
+  courseLengthMonths: t.Optional(nullableInt(12, 144, "Whole course length in months, internship included.")),
   description: t.Optional(nullableText(5000, "Written in our own words, never copied from another site")),
   heroImageUrl: t.Optional(t.Union([urlField, t.Null()])),
   websiteUrl: t.Optional(t.Union([urlField, t.Null()], { description: "The college's own website" })),
   internalNotes: t.Optional(nullableText(2000, "Staff-only notes, never shown publicly")),
+  totalFee: t.Optional(t.Union([t.Number({ minimum: 0, maximum: 99_999_999_999 }), t.Null()], {
+    description: "Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`. At most 2 decimals. `null` clears the fee, its currency and date.",
+  })),
+  feeCurrency: t.Optional(t.Union([t.String({ pattern: "^[A-Za-z]{3}$" }), t.Null()], {
+    description: "3-letter code such as `USD`, `RUB` or `INR` (stored upper-case). Required with `totalFee`; an Indian college with none defaults to INR.",
+  })),
+  feeCheckedAt: t.Optional(t.Union([dateInput, t.Null()], { description: "When the fee was last checked (defaults to today whenever the amount or currency changes)" })),
 };
 
 export const CreateCollegeBody = t.Object(
@@ -108,18 +115,6 @@ export const UpdateCollegeBody = t.Object(
   { additionalProperties: false, description: "Send only the fields to change. `null` clears an optional field. Slug, kind and status cannot be changed here (status has its own actions)." },
 );
 
-export const FeeLineBody = t.Object(
-  {
-    tuition: t.Number({ minimum: 0, maximum: 99_999_999_999, description: "Tuition for the year, in `currency`. At most 2 decimals. 0 is allowed." }),
-    hostel: t.Optional(t.Number({ minimum: 0, maximum: 99_999_999_999, description: "Hostel and food for the year (default 0)" })),
-    other: t.Optional(t.Number({ minimum: 0, maximum: 99_999_999_999, description: "Everything else for the year, e.g. insurance, visa, registration (default 0)" })),
-    currency: t.String({ pattern: "^[A-Za-z]{3}$", description: "3-letter currency code such as `USD`, `RUB` or `INR` (stored upper-case)" }),
-    sourceId: t.Union([uuid, t.Null()], { description: "The source the figures come from. Required before Mark ready." }),
-    checkedAt: t.Optional(t.Union([dateInput, t.Null()], { description: "When the figures were last checked (default today)" })),
-  },
-  { description: "One year of fees. Saving a year that already exists replaces it." },
-);
-
 export const SourceLinkBody = t.Object({
   sourceId: uuid,
   purpose: SourcePurposeSchema,
@@ -140,7 +135,7 @@ const StateRef = t.Object({ id: uuid, slug: t.String(), name: t.String(), code: 
 
 export const MissingSchema = t.Object(
   {
-    path: t.String({ description: "Which field to highlight, e.g. `name`, `fees`, `fees.2.sourceId`, `abroad.wdomsCheckedAt`" }),
+    path: t.String({ description: "Which field to highlight, e.g. `name`, `totalFee`, `feeCurrency`, `abroad.wdomsCheckedAt`" }),
     message: t.String({ description: "What to do, in plain words" }),
   },
   { description: "One required detail that is still missing" },
@@ -150,8 +145,6 @@ export const ReadinessSchema = t.Object(
   {
     canMarkReady: t.Boolean({ description: "True when nothing is missing" }),
     missing: t.Array(MissingSchema),
-    feeYearsRequired: nullable(t.Integer({ description: "Fee rows needed (course length / 12, rounded up); null while the course length is unknown" })),
-    feeYearsFilled: t.Integer(),
   },
   { description: "Whether Mark ready would be accepted, and if not, everything that is missing" },
 );
@@ -168,29 +161,15 @@ export const CollegeSummarySchema = t.Object(
     country: nullable(Ref),
     state: nullable(StateRef),
     courseLengthMonths: nullable(t.Integer()),
-    totalCourseFeeInr: nullable(t.Integer({ description: "Whole-course fee in rupees at today's exchange rates; null until every year has fees and a rate" })),
-    readiness: t.Object({ canMarkReady: t.Boolean(), missingCount: t.Integer(), feeYearsRequired: nullable(t.Integer()), feeYearsFilled: t.Integer() }),
+    totalFee: nullable(t.Number({ description: "Whole-course fee in `feeCurrency`" })),
+    feeCurrency: nullable(t.String()),
+    totalCourseFeeInr: nullable(t.Integer({ description: "Whole-course fee in rupees at today's exchange rate; null until the fee and a rate are on file" })),
+    readiness: t.Object({ canMarkReady: t.Boolean(), missingCount: t.Integer() }),
     readyAt: nullable(iso),
     createdAt: iso,
     updatedAt: iso,
   },
   { description: "A college as shown in the admin list" },
-);
-
-export const FeeLineSchema = t.Object(
-  {
-    yearNumber: t.Integer({ description: "1 = first year of the course" }),
-    tuition: t.Number(),
-    hostel: t.Number(),
-    other: t.Number(),
-    currency: t.String(),
-    totalLocal: t.Number({ description: "tuition + hostel + other, in `currency`" }),
-    rateToInr: nullable(t.Number({ description: "Rupees per unit of `currency` right now; 1 for INR; null if no rate is on file" })),
-    totalInr: nullable(t.Integer({ description: "totalLocal converted at today's rate, rounded to whole rupees; null if no rate" })),
-    source: nullable(t.Object({ id: uuid, title: t.String(), url: nullable(t.String()) })),
-    checkedAt: nullable(iso),
-  },
-  { description: "One year of fees" },
 );
 
 export const SourceLinkSchema = t.Object({
@@ -220,7 +199,11 @@ export const CollegeDetailSchema = t.Object(
     internalNotes: nullable(t.String()),
     locationBasis: nullable(LocationBasisSchema),
     importBatchId: nullable(uuid),
-    totalCourseFeeInr: nullable(t.Integer()),
+    totalFee: nullable(t.Number({ description: "Whole-course fee (all years: tuition + hostel + other) in `feeCurrency`" })),
+    feeCurrency: nullable(t.String({ description: "3-letter code, upper case" })),
+    feeCheckedAt: nullable(iso),
+    feeRateToInr: nullable(t.Number({ description: "Rupees per unit of `feeCurrency` right now; 1 for INR; null when there is no fee or no rate on file" })),
+    totalCourseFeeInr: nullable(t.Integer({ description: "`totalFee` x `feeRateToInr`, whole rupees; null until computable" })),
     totalFeeCalculatedAt: nullable(iso),
     readyAt: nullable(iso),
     createdAt: iso,
@@ -261,7 +244,6 @@ export const CollegeDetailSchema = t.Object(
         documents: t.Array(t.String()),
       }),
     ),
-    fees: t.Array(FeeLineSchema, { description: "One row per course year, year 1 first" }),
     sources: t.Array(SourceLinkSchema),
     faqs: t.Array(t.Object({ question: t.String(), answer: t.String() })),
     readiness: ReadinessSchema,
@@ -276,7 +258,7 @@ const FIXED_FIELDS: Record<string, string> = {
   kind: "A college's kind (India or abroad) cannot be changed. Create a new college instead.",
   status: "Status is changed with the Mark ready, Move to draft and Archive actions, not by editing the college.",
   readyAt: "The live date is set by Mark ready.",
-  totalCourseFeeInr: "The rupee total is worked out from the fee table and exchange rates.",
+  totalCourseFeeInr: "The rupee total is worked out from the total fee and the exchange rate. Set `totalFee` and `feeCurrency` instead.",
 };
 
 /**

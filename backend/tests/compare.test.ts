@@ -68,7 +68,7 @@ async function abroad(slug: string, countrySlug: string, over: { status?: "DRAFT
       kind: "ABROAD", slug, name: slug.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()), city: "Kazan", countryId: country.id, ownership: "GOVERNMENT",
       status: over.status ?? "READY", readyAt: new Date(), courseLengthMonths: 72, totalCourseFeeInr: 3_000_000, establishedYear: 1804,
       abroadProfile: { create: { wdomsListed: "LISTED", teachingLanguage: "English", intakeMonths: [9, 2], seatsForIndians: 50, nmcLengthOk: true, nmcEnglishOk: true, nmcInternshipOk: true } },
-      feeLines: { create: [{ yearNumber: 1, tuition: 5000, hostel: 1000, other: 500, currency: "USD", sourceId: s.id, checkedAt: D("2026-10-30") }] },
+      totalFee: 33_900, feeCurrency: "USD", feeCheckedAt: D("2026-10-30"),
       sourceLinks: { create: [{ sourceId: s.id, purpose: "FEE_NOTICE", checkedAt: D("2026-10-28") }] },
     },
   });
@@ -191,17 +191,15 @@ describe("compare: the matrix", () => {
     expect(row(r, "nmc2021Status").values).toEqual([null, "MEETS"]);
     expect(row(r, "seatsForIndians").values).toEqual([null, 50]);
     expect(row(r, "mbbsSeats")).toMatchObject({ values: [150, null], differs: false });
-    expect(row(r, "year1TuitionInr").values).toEqual([null, 442_500]); // 5,000 USD x 88.5
-    expect(row(r, "year1HostelInr").values).toEqual([null, 88_500]);
+    expect(body(r).rows.some((x: any) => x.key.startsWith("year1"))).toBe(false); // no per-year fees since D-293
     expect(row(r, "totalCourseFeeInr").values).toEqual([10_000_000, 3_000_000]);
     expect(row(r, "courseLengthMonths")).toMatchObject({ values: [54, 72], differs: true, unit: "MONTHS" });
   });
 
-  test("a foreign fee with no exchange rate shows null, never a wrong number", async () => {
-    await prisma.fxRate.deleteMany();
+  test("a foreign fee with no rupee total yet (no exchange rate) shows null, never a wrong number", async () => {
+    await prisma.college.update({ where: { id: ids[S.russia]! }, data: { totalCourseFeeInr: null } });
     const r = await compare([S.kaDeemed, S.russia]);
-    expect(row(r, "year1TuitionInr").values).toEqual([null, null]);
-    expect(row(r, "year1TuitionInr").differs).toBe(false);
+    expect(row(r, "totalCourseFeeInr").values).toEqual([10_000_000, null]);
   });
 
   test("an active NMC notice raises the chip and the row differs", async () => {

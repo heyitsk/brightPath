@@ -6,7 +6,7 @@ import { parsePastDate, optionalText } from "../reference/reference.schemas";
 import { fail, recalcCourseTotals } from "../college/college.service";
 
 // Exchange rates (Phase 4c). One row per currency; INR is always 1 and never stored.
-// Changing a rate re-prices every college that charges fees in that currency, in the same transaction (D-080).
+// Changing a rate re-prices every college whose total fee is in that currency, in the same transaction (D-080, D-293).
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -20,20 +20,23 @@ type RateRow = { currency: string; rateToInr: { toString(): string }; asOf: Date
 
 const toRateDto = (r: RateRow) => ({ currency: r.currency, rateToInr: num(r.rateToInr), asOf: dateOnly(r.asOf), sourceNote: r.sourceNote, updatedAt: r.updatedAt.toISOString() });
 
-/** For each currency used in any college's fees: how many colleges use it, and how many of those are live. */
+/** For each currency a college's fee is in: how many colleges use it, and how many of those are live. */
 async function usageByCurrency(db: Db) {
-  const rows = await db.collegeFeeLine.findMany({ distinct: ["collegeId", "currency"], select: { currency: true, college: { select: { status: true } } } });
+  const rows = await db.college.groupBy({ by: ["feeCurrency", "status"], where: { feeCurrency: { not: null } }, _count: { _all: true } });
   const usage = new Map<string, { colleges: number; live: number }>();
   for (const r of rows) {
-    const u = usage.get(r.currency) ?? { colleges: 0, live: 0 };
-    u.colleges++;
-    if (r.college.status === "READY") u.live++;
-    usage.set(r.currency, u);
+    const u = usage.get(r.feeCurrency!) ?? { colleges: 0, live: 0 };
+    u.colleges += r._count._all;
+    if (r.status === "READY") u.live += r._count._all;
+    usage.set(r.feeCurrency!, u);
   }
   return usage;
 }
 
-/** Every currency that has a rate or is used by a fee row (INR excluded). Currencies that need a rate come first. */
+const collegesPricedIn = async (db: Db, currencies: string[]) =>
+  (await db.college.findMany({ where: { feeCurrency: { in: currencies } }, select: { id: true } })).map((c) => c.id);
+
+/** Every currency that has a rate or is used by a college's fee (INR excluded). Currencies that need a rate come first. */
 export async function listRates() {
   const [rates, usage] = await Promise.all([prisma.fxRate.findMany(), usageByCurrency(prisma)]);
   const byCurrency = new Map(rates.map((r) => [r.currency, r]));
@@ -118,9 +121,7 @@ export async function setRates(actor: AuditActor, inputs: RateInput[], confirmLa
       if (!before || num(before.rateToInr) !== p.input.rateToInr) changedCurrencies.push(p.currency);
       results.push({ row, before });
     }
-    const affected = changedCurrencies.length
-      ? (await tx.collegeFeeLine.findMany({ where: { currency: { in: changedCurrencies } }, distinct: ["collegeId"], select: { collegeId: true } })).map((l) => l.collegeId)
-      : [];
+    const affected = changedCurrencies.length ? await collegesPricedIn(tx, changedCurrencies) : [];
     const recalculated = affected.length ? await recalcCourseTotals(tx, affected) : 0;
     for (const { row, before } of results) {
       await audit(tx, {
@@ -148,7 +149,7 @@ export async function deleteRate(actor: AuditActor, currencyInput: string) {
   }
   return prisma.$transaction(async (tx) => {
     await tx.fxRate.delete({ where: { currency } });
-    const affected = (await tx.collegeFeeLine.findMany({ where: { currency }, distinct: ["collegeId"], select: { collegeId: true } })).map((l) => l.collegeId);
+    const affected = await collegesPricedIn(tx, [currency]);
     const recalculated = affected.length ? await recalcCourseTotals(tx, affected) : 0;
     await audit(tx, { actor, action: "fx_rate.delete", entityType: "FxRate", entityId: currency, before: toRateDto(before), after: { collegesPriced: affected.length, collegesRecalculated: recalculated } });
     return { collegesUsing: affected.length, collegesRecalculated: recalculated };
