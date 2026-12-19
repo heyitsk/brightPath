@@ -3,7 +3,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import { lineTotalInr, nmc2021Status } from "../college/college-readiness";
+import { nmc2021Status } from "../college/college-readiness";
 import { alertOf, cardInclude, noticesFor, oldestCheck, pageWhere, type CardRow } from "../college/college.public.service";
 import { COMPARED_ROUNDS, NATIONAL_QUOTAS, usableCategories } from "../finder/finder.service";
 import type { Category as NeetCategory } from "../neet/rank-engine";
@@ -14,7 +14,6 @@ export const MIN_COLLEGES = 2;
 export const MAX_COLLEGES = 3;
 const SLUG_PATTERN = /^[a-zA-Z0-9-]{1,120}$/;
 
-const num = (d: { toString(): string }) => Number(d.toString());
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export const CLOSING_RANK_NOTE =
@@ -65,21 +64,14 @@ async function closingRankCells(collegeIds: string[], year: number, category: Ne
 function factsOf(
   c: LoadedCollege,
   alert: string,
-  rates: ReadonlyMap<string, number>,
   ranks: { national: Map<string, number>; state: Map<string, number> },
 ): CollegeFacts {
   const i = c.indiaProfile;
   const a = c.abroadProfile;
-  const year1 = c.feeLines.find((f) => f.yearNumber === 1);
-  // Rupees at today's rates for one part of the year 1 fee (null when there is no year 1 row, or no rate for its currency).
-  const year1Part = (part: "tuition" | "hostel") =>
-    year1 ? lineTotalInr({ yearNumber: 1, tuition: part === "tuition" ? num(year1.tuition) : 0, hostel: part === "hostel" ? num(year1.hostel) : 0, other: 0, currency: year1.currency }, rates) : null;
   const facts: Record<string, Cell> = {
     ownership: c.ownership,
     establishedYear: c.establishedYear,
     totalCourseFeeInr: c.totalCourseFeeInr,
-    year1TuitionInr: year1Part("tuition"),
-    year1HostelInr: year1Part("hostel"),
     courseLengthMonths: c.courseLengthMonths,
     nmcAlert: alert,
   };
@@ -114,18 +106,15 @@ export async function compareColleges(slugsRaw: string, category: NeetCategory =
   if (colleges.length < MIN_COLLEGES) throw AppError.notFound("We could not find enough of those colleges to compare.");
   const notFound = slugs.filter((s) => !colleges.some((c) => c.slug === s));
 
-  const currencies = [...new Set(colleges.flatMap((c) => c.feeLines.filter((f) => f.yearNumber === 1 && f.currency !== "INR").map((f) => f.currency)))];
   const indiaIds = colleges.filter((c) => c.kind === "INDIA").map((c) => c.id);
   const yearRow = indiaIds.length ? await prisma.closingRank.aggregate({ where: { collegeId: { in: indiaIds } }, _max: { year: true } }) : null;
   const year = yearRow?._max.year ?? null;
 
-  const [notices, rateRows, ranks, config] = await Promise.all([
+  const [notices, ranks, config] = await Promise.all([
     noticesFor(colleges.map((c) => ({ id: c.id, countryId: c.countryId }))),
-    currencies.length ? prisma.fxRate.findMany({ where: { currency: { in: currencies } } }) : [],
     year === null ? { national: new Map<string, number>(), state: new Map<string, number>() } : closingRankCells(indiaIds, year, category),
     getPublicSiteConfig(),
   ]);
-  const rates = new Map(rateRows.map((r) => [r.currency, num(r.rateToInr)]));
   const alerts = new Map(colleges.map((c) => [c.id, alertOf(notices.get(c.id) ?? [])]));
   const d = config.disclaimers["NOT_GUARANTEED"]!;
 
@@ -140,7 +129,7 @@ export async function compareColleges(slugsRaw: string, category: NeetCategory =
       sources: c.sourceLinks.map((s) => ({ purpose: s.purpose, title: s.source.title, publisher: s.source.publisher, url: s.source.url, checkedAt: s.checkedAt.toISOString() })),
     })),
     notFound,
-    rows: buildRows(colleges.map((c) => factsOf(c, alerts.get(c.id)!, rates, ranks))),
+    rows: buildRows(colleges.map((c) => factsOf(c, alerts.get(c.id)!, ranks))),
     closingRanks: { year, category, note: CLOSING_RANK_NOTE },
     meta: { disclaimer: { key: "NOT_GUARANTEED", version: d.version, text: d.text } },
   };

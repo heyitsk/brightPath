@@ -4,13 +4,14 @@ import { AppError, type FieldError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { slugifyShort } from "../../lib/slug";
 import { assertNotEmpty, optionalText, parsePastDate, parseUrl, requiredText } from "../reference/reference.schemas";
-import { checkReadiness, courseTotalInr, feeYearsRequired, lineTotalInr, lineTotalLocal, nmc2021Status, type FeeLineAmounts, type Missing, type ReadinessInput } from "./college-readiness";
+import { checkReadiness, courseTotalInr, nmc2021Status, rateFor, type Missing, type ReadinessInput } from "./college-readiness";
 
 // Admin operations on colleges (Phase 4b). Rules worth knowing:
 //  - A new college is always a DRAFT. It goes live only through `markReady`, which refuses unless nothing is missing (D-087).
 //  - A live (READY) college can still be edited, but never into an incomplete state: the edit is refused and rolled back.
 //  - Slug and kind never change after creation (URLs and page layout depend on them).
-//  - `totalCourseFeeInr` is recalculated inside the same transaction as every change that can affect it.
+//  - The fee is one whole-course figure (`totalFee` in `feeCurrency`, D-293). `totalCourseFeeInr` is its rupee value, recalculated
+//    inside the same transaction as every change that can affect it (the fee itself or an exchange rate).
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Kind = "INDIA" | "ABROAD";
@@ -23,7 +24,6 @@ const fullInclude = {
   state: { select: stateSelect },
   indiaProfile: true,
   abroadProfile: true,
-  feeLines: { orderBy: { yearNumber: "asc" }, include: { source: { select: { id: true, title: true, url: true } } } },
   sourceLinks: { orderBy: { createdAt: "asc" }, include: { source: { select: { id: true, kind: true, title: true, url: true } } } },
   faqs: { orderBy: [{ sort: "asc" }, { id: "asc" }] },
 } satisfies Prisma.CollegeInclude;
@@ -34,7 +34,6 @@ const listInclude = {
   state: { select: stateSelect },
   indiaProfile: true,
   abroadProfile: true,
-  feeLines: { select: { yearNumber: true, tuition: true, hostel: true, other: true, currency: true, sourceId: true } },
   _count: { select: { sourceLinks: true } },
 } satisfies Prisma.CollegeInclude;
 type CollegeListRow = Prisma.CollegeGetPayload<{ include: typeof listInclude }>;
@@ -66,7 +65,8 @@ type ReadinessSource = {
   courseLengthMonths: number | null;
   indiaProfile: ReadinessInput["india"];
   abroadProfile: ReadinessInput["abroad"];
-  feeLines: Array<{ yearNumber: number; tuition: { toString(): string }; currency: string; sourceId: string | null }>;
+  totalFee: { toString(): string } | null;
+  feeCurrency: string | null;
 };
 
 function readinessInput(c: ReadinessSource, sourceLinkCount: number, rates: Map<string, number>): ReadinessInput {
@@ -74,15 +74,14 @@ function readinessInput(c: ReadinessSource, sourceLinkCount: number, rates: Map<
     kind: c.kind, name: c.name, city: c.city, stateId: c.stateId, countryId: c.countryId, ownership: c.ownership,
     description: c.description, courseLengthMonths: c.courseLengthMonths,
     india: c.indiaProfile, abroad: c.abroadProfile,
-    fees: c.feeLines.map((f) => ({ yearNumber: f.yearNumber, tuition: num(f.tuition), currency: f.currency, hasSource: f.sourceId !== null })),
+    totalFee: c.totalFee === null ? null : num(c.totalFee), feeCurrency: c.feeCurrency,
     sourceLinkCount,
     currenciesWithRate: new Set(rates.keys()),
   };
 }
 
 function readinessOf(c: CollegeFull | CollegeListRow, sourceLinkCount: number, rates: Map<string, number>) {
-  const missing = checkReadiness(readinessInput(c, sourceLinkCount, rates));
-  return { missing, feeYearsRequired: feeYearsRequired(c.courseLengthMonths), feeYearsFilled: c.feeLines.length };
+  return { missing: checkReadiness(readinessInput(c, sourceLinkCount, rates)) };
 }
 
 // ---- DTOs --------------------------------------------------------------------------------------
@@ -91,17 +90,10 @@ function toSummaryDto(c: CollegeListRow, rates: Map<string, number>) {
   const r = readinessOf(c, c._count.sourceLinks, rates);
   return {
     id: c.id, slug: c.slug, kind: c.kind, name: c.name, city: c.city, status: c.status, ownership: c.ownership,
-    country: c.country, state: c.state, courseLengthMonths: c.courseLengthMonths, totalCourseFeeInr: c.totalCourseFeeInr,
-    readiness: { canMarkReady: r.missing.length === 0, missingCount: r.missing.length, feeYearsRequired: r.feeYearsRequired, feeYearsFilled: r.feeYearsFilled },
+    country: c.country, state: c.state, courseLengthMonths: c.courseLengthMonths,
+    totalFee: c.totalFee === null ? null : num(c.totalFee), feeCurrency: c.feeCurrency, totalCourseFeeInr: c.totalCourseFeeInr,
+    readiness: { canMarkReady: r.missing.length === 0, missingCount: r.missing.length },
     readyAt: iso(c.readyAt), createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString(),
-  };
-}
-
-function toFeeDto(f: CollegeFull["feeLines"][number], rates: Map<string, number>) {
-  const a: FeeLineAmounts = { yearNumber: f.yearNumber, tuition: num(f.tuition), hostel: num(f.hostel), other: num(f.other), currency: f.currency };
-  return {
-    ...a, totalLocal: lineTotalLocal(a), rateToInr: f.currency === "INR" ? 1 : (rates.get(f.currency) ?? null), totalInr: lineTotalInr(a, rates),
-    source: f.source, checkedAt: iso(f.checkedAt),
   };
 }
 
@@ -113,8 +105,10 @@ function toDetailDto(c: CollegeFull, rates: Map<string, number>) {
     id: c.id, slug: c.slug, kind: c.kind, name: c.name, shortName: c.shortName, city: c.city, status: c.status,
     country: c.country, state: c.state, ownership: c.ownership, establishedYear: c.establishedYear, courseLengthMonths: c.courseLengthMonths,
     description: c.description, heroImageUrl: c.heroImageUrl, websiteUrl: c.websiteUrl, internalNotes: c.internalNotes,
-    locationBasis: c.locationBasis, importBatchId: c.importBatchId, totalCourseFeeInr: c.totalCourseFeeInr,
-    totalFeeCalculatedAt: iso(c.totalFeeCalculatedAt), readyAt: iso(c.readyAt), createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString(),
+    locationBasis: c.locationBasis, importBatchId: c.importBatchId,
+    totalFee: c.totalFee === null ? null : num(c.totalFee), feeCurrency: c.feeCurrency, feeCheckedAt: iso(c.feeCheckedAt),
+    feeRateToInr: c.feeCurrency ? (rateFor(c.feeCurrency, rates) ?? null) : null,
+    totalCourseFeeInr: c.totalCourseFeeInr, totalFeeCalculatedAt: iso(c.totalFeeCalculatedAt), readyAt: iso(c.readyAt), createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString(),
     india: c.indiaProfile ? { ...(i as Omit<NonNullable<CollegeFull["indiaProfile"]>, "collegeId">), nmcRecognitionCheckedAt: iso(c.indiaProfile.nmcRecognitionCheckedAt) } : null,
     abroad: c.abroadProfile
       ? {
@@ -122,10 +116,9 @@ function toDetailDto(c: CollegeFull, rates: Map<string, number>) {
           meetsNmc2021: nmc2021Status(c.abroadProfile), eligibility: (c.abroadProfile.eligibility as Record<string, string> | null) ?? null,
         }
       : null,
-    fees: c.feeLines.map((f) => toFeeDto(f, rates)),
     sources: c.sourceLinks.map((s) => ({ id: s.id, purpose: s.purpose, checkedAt: s.checkedAt.toISOString(), source: s.source })),
     faqs: c.faqs.map((f) => ({ question: f.question, answer: f.answer })),
-    readiness: { canMarkReady: r.missing.length === 0, missing: r.missing, feeYearsRequired: r.feeYearsRequired, feeYearsFilled: r.feeYearsFilled },
+    readiness: { canMarkReady: r.missing.length === 0, missing: r.missing },
   };
 }
 
@@ -170,13 +163,12 @@ export async function recalcCourseTotals(db: Db, ids?: string[]): Promise<number
   const rates = await loadRates(db);
   const rows = await db.college.findMany({
     where: ids ? { id: { in: ids } } : {},
-    select: { id: true, courseLengthMonths: true, totalCourseFeeInr: true, feeLines: { select: { yearNumber: true, tuition: true, hostel: true, other: true, currency: true } } },
+    select: { id: true, totalFee: true, feeCurrency: true, totalCourseFeeInr: true },
   });
   const now = new Date();
   let changed = 0;
   for (const c of rows) {
-    const fees = c.feeLines.map((f) => ({ yearNumber: f.yearNumber, tuition: num(f.tuition), hostel: num(f.hostel), other: num(f.other), currency: f.currency }));
-    const total = courseTotalInr(c.courseLengthMonths, fees, rates);
+    const total = courseTotalInr(c.totalFee === null ? null : num(c.totalFee), c.feeCurrency, rates);
     if (total !== c.totalCourseFeeInr) {
       await db.college.update({ where: { id: c.id }, data: { totalCourseFeeInr: total, totalFeeCalculatedAt: now } });
       changed++;
@@ -230,6 +222,7 @@ type AbroadInput = {
 type BaseInput = {
   shortName?: string | null; ownership?: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST" | null; establishedYear?: number | null; courseLengthMonths?: number | null;
   description?: string | null; heroImageUrl?: string | null; websiteUrl?: string | null; internalNotes?: string | null;
+  totalFee?: number | null; feeCurrency?: string | null; feeCheckedAt?: string | null;
 };
 
 function indiaData(i: IndiaInput): Prisma.CollegeIndiaProfileUncheckedUpdateInput {
@@ -265,6 +258,38 @@ function baseData(b: BaseInput) {
     description: optionalText(b.description), heroImageUrl: urlOrNull("heroImageUrl", b.heroImageUrl), websiteUrl: urlOrNull("websiteUrl", b.websiteUrl),
     internalNotes: optionalText(b.internalNotes),
   });
+}
+
+const twoDecimals = (v: number) => Math.abs(Math.round(v * 100) / 100 - v) < 1e-9;
+
+/**
+ * The fee columns to write (D-293), given what is stored now. Amount and currency go together: clearing the amount clears the
+ * currency and date; an Indian college with no currency yet defaults to INR. Changing the amount or currency without a date
+ * stamps today as the checked date.
+ */
+export function feeData(
+  kind: Kind,
+  stored: { totalFee: number | null; feeCurrency: string | null },
+  b: Pick<BaseInput, "totalFee" | "feeCurrency" | "feeCheckedAt">,
+): { totalFee?: number | null; feeCurrency?: string | null; feeCheckedAt?: Date | null } {
+  if (b.totalFee === undefined && b.feeCurrency === undefined && b.feeCheckedAt === undefined) return {};
+  if (b.totalFee === null) return { totalFee: null, feeCurrency: null, feeCheckedAt: null };
+  const errors: FieldError[] = [];
+  const total = b.totalFee !== undefined ? b.totalFee : stored.totalFee;
+  if (b.totalFee !== undefined && !twoDecimals(b.totalFee)) errors.push({ path: "totalFee", message: "Use at most 2 decimal places." });
+  let currency = b.feeCurrency === undefined ? stored.feeCurrency : b.feeCurrency ? b.feeCurrency.trim().toUpperCase() : null;
+  if (total !== null && !currency && kind === "INDIA") currency = "INR";
+  if (currency && !/^[A-Z]{3}$/.test(currency)) errors.push({ path: "feeCurrency", message: "Use a 3-letter currency code such as USD or INR." });
+  if (total !== null && !currency) errors.push({ path: "feeCurrency", message: "Choose the currency the fee is in." });
+  if (total === null && currency) errors.push({ path: "totalFee", message: "Add the total fee, or clear the currency." });
+  let checkedAt: Date | null | undefined;
+  if (b.feeCheckedAt) {
+    try { checkedAt = parsePastDate("feeCheckedAt", b.feeCheckedAt); } catch (e) { errors.push(...((e as AppError).fields ?? [])); }
+  } else if (b.feeCheckedAt === null) checkedAt = null;
+  if (errors.length) fail(errors);
+  const amountChanged = (b.totalFee !== undefined && b.totalFee !== stored.totalFee) || currency !== stored.feeCurrency;
+  if (checkedAt === undefined && amountChanged && total !== null) checkedAt = new Date();
+  return defined({ totalFee: total, feeCurrency: currency, feeCheckedAt: checkedAt });
 }
 
 function wrongKindFields(kind: Kind, body: { stateId?: string | null; countryId?: string | null; india?: object; abroad?: object }): FieldError[] {
@@ -304,7 +329,7 @@ export async function createCollege(
   const city = requiredText("city", body.city);
   if (body.stateId) await assertState(body.stateId);
   if (body.countryId) await assertCountry(body.countryId);
-  const base = baseData(body);
+  const base = { ...baseData(body), ...feeData(body.kind, { totalFee: null, feeCurrency: null }, body) };
 
   const id = await prisma.$transaction(async (tx) => {
     const place = body.kind === "INDIA"
@@ -347,6 +372,7 @@ export async function updateCollege(
       where: { id },
       data: {
         ...baseData(body),
+        ...feeData(before.kind, { totalFee: before.totalFee === null ? null : num(before.totalFee), feeCurrency: before.feeCurrency }, body),
         ...(body.name !== undefined ? { name: requiredText("name", body.name) } : {}),
         ...(body.city !== undefined ? { city: requiredText("city", body.city) } : {}),
         ...(body.stateId !== undefined ? { stateId: body.stateId } : {}),
@@ -422,64 +448,6 @@ export async function archiveCollege(actor: AuditActor, id: string) {
     await audit(tx, { actor, action: "college.archive", entityType: "College", entityId: id, before: { status: before.status }, after: { status: "ARCHIVED" } });
   });
   return getCollege(id);
-}
-
-// ---- fees ---------------------------------------------------------------------------------------
-
-type FeeInput = { tuition: number; hostel?: number; other?: number; currency: string; sourceId: string | null; checkedAt?: string | null };
-
-const twoDecimals = (v: number) => Math.abs(Math.round(v * 100) / 100 - v) < 1e-9;
-
-export async function setFee(actor: AuditActor, collegeId: string, yearNumber: number, input: FeeInput) {
-  const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { courseLengthMonths: true } });
-  if (!college) throw AppError.notFound("College not found.");
-  const errors: FieldError[] = [];
-  const required = feeYearsRequired(college.courseLengthMonths);
-  if (yearNumber < 1 || yearNumber > 12) errors.push({ path: "year", message: "The year must be between 1 and 12." });
-  else if (required && yearNumber > required) errors.push({ path: "year", message: `This course has only ${required} years, so there is no year ${yearNumber}. Change the course length first if that is wrong.` });
-  for (const k of ["tuition", "hostel", "other"] as const) {
-    const v = input[k];
-    if (v !== undefined && !twoDecimals(v)) errors.push({ path: k, message: "Use at most 2 decimal places." });
-  }
-  if (input.sourceId && !(await prisma.source.findUnique({ where: { id: input.sourceId }, select: { id: true } }))) errors.push({ path: "sourceId", message: "There is no source with this id." });
-  let checkedAt = new Date();
-  if (input.checkedAt) {
-    try { checkedAt = parsePastDate("checkedAt", input.checkedAt); } catch (e) { errors.push(...((e as AppError).fields ?? [])); }
-  }
-  if (errors.length) fail(errors);
-
-  const data = {
-    tuition: input.tuition, hostel: input.hostel ?? 0, other: input.other ?? 0, currency: input.currency.toUpperCase(),
-    sourceId: input.sourceId, checkedAt,
-  };
-  await prisma.$transaction(async (tx) => {
-    const existing = await tx.collegeFeeLine.findUnique({ where: { collegeId_yearNumber: { collegeId, yearNumber } } });
-    await tx.collegeFeeLine.upsert({ where: { collegeId_yearNumber: { collegeId, yearNumber } }, update: data, create: { collegeId, yearNumber, ...data } });
-    await settle(tx, collegeId);
-    await audit(tx, {
-      actor, action: existing ? "college.fee_update" : "college.fee_create", entityType: "College", entityId: collegeId,
-      before: existing ? { yearNumber, tuition: num(existing.tuition), hostel: num(existing.hostel), other: num(existing.other), currency: existing.currency, sourceId: existing.sourceId } : undefined,
-      after: { yearNumber, ...data },
-    });
-  });
-  return getCollege(collegeId);
-}
-
-export async function deleteFee(actor: AuditActor, collegeId: string, yearNumber: number) {
-  const existing = await prisma.collegeFeeLine.findUnique({ where: { collegeId_yearNumber: { collegeId, yearNumber } } });
-  if (!existing) {
-    if (!(await prisma.college.findUnique({ where: { id: collegeId }, select: { id: true } }))) throw AppError.notFound("College not found.");
-    throw AppError.notFound(`There is no fee row for year ${yearNumber}.`);
-  }
-  await prisma.$transaction(async (tx) => {
-    await tx.collegeFeeLine.delete({ where: { id: existing.id } });
-    await settle(tx, collegeId);
-    await audit(tx, {
-      actor, action: "college.fee_delete", entityType: "College", entityId: collegeId,
-      before: { yearNumber, tuition: num(existing.tuition), hostel: num(existing.hostel), other: num(existing.other), currency: existing.currency, sourceId: existing.sourceId },
-    });
-  });
-  return getCollege(collegeId);
 }
 
 // ---- source links -------------------------------------------------------------------------------

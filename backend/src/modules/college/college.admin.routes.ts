@@ -8,14 +8,13 @@ import {
   CollegeSummarySchema,
   CreateCollegeBody,
   FaqsBody,
-  FeeLineBody,
   SourceLinkBody,
   SourcePurposeSchema,
   UpdateCollegeBody,
   rejectUnknownFields,
 } from "./college.schemas";
 import {
-  addSourceLink, archiveCollege, createCollege, deleteCollege, deleteFee, getCollege, listColleges, markReady, moveToDraft, removeSourceLink, replaceFaqs, setFee, updateCollege, updateSourceLink,
+  addSourceLink, archiveCollege, createCollege, deleteCollege, getCollege, listColleges, markReady, moveToDraft, removeSourceLink, replaceFaqs, updateCollege, updateSourceLink,
 } from "./college.service";
 import { dateInput } from "../reference/reference.schemas";
 
@@ -70,7 +69,7 @@ export const collegeAdminRoutes = new Elysia({ tags: ["Admin · Colleges"] })
     params: idParam,
     detail: {
       summary: "Get a college",
-      description: "Everything the edit screen needs: details, fee table with rupee conversions, sources, FAQs, and `readiness` listing exactly what is still missing before Mark ready." + note,
+      description: "Everything the edit screen needs: details, the total fee with its rupee conversion, sources, FAQs, and `readiness` listing exactly what is still missing before Mark ready." + note,
     },
     response: detailResponse,
   })
@@ -81,7 +80,7 @@ export const collegeAdminRoutes = new Elysia({ tags: ["Admin · Colleges"] })
     detail: {
       summary: "Update a college",
       description:
-        "Send only the fields to change; use the `india` or `abroad` object for kind-specific facts. A live (READY) college can be edited, but an edit that would leave a required detail missing is refused with 422 and nothing is saved." + note,
+        "Send only the fields to change; use the `india` or `abroad` object for kind-specific facts. The fee is `totalFee` + `feeCurrency` (+ optional `feeCheckedAt`); the rupee total is recalculated in the same step. A live (READY) college can be edited, but an edit that would leave a required detail missing is refused with 422 and nothing is saved." + note,
     },
     response: detailResponse,
   })
@@ -103,7 +102,7 @@ export const collegeAdminRoutes = new Elysia({ tags: ["Admin · Colleges"] })
     detail: {
       summary: "Mark ready (publish)",
       description:
-        "Makes a draft live. Refused with 422 unless every required detail is filled; `error.fields` then lists each missing item (`path` + plain-words `message`), the same list as `readiness.missing`. Needs: name, city, ownership, description, course length, at least one source, a fee row for every course year (each with a source and, unless INR, an exchange rate), plus the India or abroad checks. 409 for an archived college (move it to draft first). Already-ready is a no-op." + note,
+        "Makes a draft live. Refused with 422 unless every required detail is filled; `error.fields` then lists each missing item (`path` + plain-words `message`), the same list as `readiness.missing`. Needs: name, city, ownership, description, course length, at least one source, the total course fee with its currency (and, unless INR, an exchange rate for it), plus the India or abroad checks. 409 for an archived college (move it to draft first). Already-ready is a no-op." + note,
     },
     response: { 200: Detail, ...errorResponses(401, 403, 404, 409, 422) },
   })
@@ -117,30 +116,6 @@ export const collegeAdminRoutes = new Elysia({ tags: ["Admin · Colleges"] })
     detail: { summary: "Archive a college", description: "Takes the college off the public site but keeps everything. Already-archived is a no-op." + note },
     response: detailResponse,
   })
-  // ---- fee table ----
-  .put(
-    "/admin/colleges/:id/fees/:year",
-    async ({ staff, params, body }) => ({ college: await setFee(staff, params.id, params.year, body) }),
-    {
-      params: t.Object({ id: t.String({ format: "uuid" }), year: t.Integer({ minimum: 1, maximum: 12, description: "Course year, 1 = first" }) }),
-      body: FeeLineBody,
-      detail: {
-        summary: "Set one year of fees",
-        description:
-          "Creates or replaces the fee row for that course year (this is what an inline edit of the fee table calls). The college's rupee total is recalculated in the same step. Returns the whole college so the table, totals and readiness refresh together. 422 if the year is beyond the course length. On a live college, a change that would leave it incomplete is refused." + note,
-      },
-      response: detailResponse,
-    },
-  )
-  .delete(
-    "/admin/colleges/:id/fees/:year",
-    async ({ staff, params }) => ({ college: await deleteFee(staff, params.id, params.year) }),
-    {
-      params: t.Object({ id: t.String({ format: "uuid" }), year: t.Integer({ minimum: 1, maximum: 12 }) }),
-      detail: { summary: "Remove one year of fees", description: "Deletes that year's row and recalculates the total. Refused on a live college if the year is required." + note },
-      response: detailResponse,
-    },
-  )
   // ---- sources ----
   .post(
     "/admin/colleges/:id/sources",

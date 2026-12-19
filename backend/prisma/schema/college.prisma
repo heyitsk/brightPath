@@ -47,6 +47,7 @@ enum CollegeSourcePurpose {
 
 enum ImportKind {
   COLLEGES
+  /// Retired (D-293): per-year fee uploads. Kept so older import records stay readable; fees now come with the college upload.
   FEES
   /// Mock rows created by `scripts/load-mock-colleges.ts`; deleting by batch removes them cleanly.
   MOCK_SAMPLE
@@ -77,7 +78,7 @@ model College {
   country            Country?          @relation(fields: [countryId], references: [id], onDelete: Restrict)
   ownership          CollegeOwnership?
   establishedYear    Int?
-  /// Total length of the course in months, internship included. Decides how many fee years are needed.
+  /// Total length of the course in months, internship included.
   courseLengthMonths Int?
   /// Written in our own words (never copied from competitors).
   description        String?
@@ -88,7 +89,14 @@ model College {
   /// Set when the college is marked ready; cleared if it goes back to draft.
   readyAt DateTime?
 
-  /// Sum of all fee years converted at today's exchange rates. Recalculated whenever fees or a rate change; null until computable.
+  /// Whole-course fee (all years, tuition + hostel + other) in `feeCurrency`, as staff entered or uploaded it (D-293).
+  totalFee     Decimal?  @db.Decimal(14, 2)
+  /// ISO 4217 code, upper case (USD, RUB, INR ...). Set together with `totalFee`.
+  feeCurrency  String?   @db.VarChar(3)
+  /// When the fee was last checked against the college's fee notice.
+  feeCheckedAt DateTime?
+
+  /// `totalFee` converted at today's exchange rate. Recalculated whenever the fee or a rate changes; null until computable.
   totalCourseFeeInr    Int?
   totalFeeCalculatedAt DateTime?
 
@@ -104,7 +112,6 @@ model College {
 
   indiaProfile  CollegeIndiaProfile?
   abroadProfile CollegeAbroadProfile?
-  feeLines      CollegeFeeLine[]
   sourceLinks   CollegeSourceLink[]
   faqs          CollegeFaq[]
   nmcNotices    NmcNotice[]
@@ -114,6 +121,7 @@ model College {
   @@index([countryId, status])
   @@index([stateId, status])
   @@index([importBatchId])
+  @@index([feeCurrency])
   @@map("colleges")
 }
 
@@ -160,30 +168,6 @@ model CollegeAbroadProfile {
   documents        String[]
 
   @@map("college_abroad_profiles")
-}
-
-/// One row per course year. Amounts are in `currency`; INR is computed from FxRate when read.
-model CollegeFeeLine {
-  id         String    @id @default(uuid(7)) @db.Uuid
-  collegeId  String    @db.Uuid
-  college    College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
-  /// 1 = first year of the course.
-  yearNumber Int
-  tuition    Decimal   @db.Decimal(14, 2)
-  hostel     Decimal   @default(0) @db.Decimal(14, 2)
-  other      Decimal   @default(0) @db.Decimal(14, 2)
-  /// ISO 4217 code, upper case (USD, RUB, INR ...).
-  currency   String    @db.VarChar(3)
-  sourceId   String?   @db.Uuid
-  source     Source?   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
-  checkedAt  DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@unique([collegeId, yearNumber])
-  @@index([currency])
-  @@index([sourceId])
-  @@map("college_fee_lines")
 }
 
 /// One exchange rate per currency; changing it re-prices every college using that currency.

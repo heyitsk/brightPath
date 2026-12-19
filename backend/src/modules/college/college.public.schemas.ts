@@ -27,8 +27,7 @@ export const CollegeCardSchema = t.Object(
     establishedYear: nullable(t.Integer()),
     heroImageUrl: nullable(t.String()),
     courseLengthMonths: nullable(t.Integer()),
-    totalCourseFeeInr: nullable(t.Integer({ description: "Whole-course fee in rupees at the current exchange rates" })),
-    firstYearFeeInr: nullable(t.Integer({ description: "Year 1 fee (tuition + hostel + other) in rupees at the current exchange rates. null when there is no year 1 fee row or no rate for its currency." })),
+    totalCourseFeeInr: nullable(t.Integer({ description: "Whole-course fee (all years) in rupees at the current exchange rate" })),
     mbbsSeats: nullable(t.Integer({ description: "INDIA colleges: number of MBBS seats. null for foreign colleges." })),
     badges: t.Object(
       {
@@ -65,18 +64,17 @@ export const CollegeListSchema = t.Object({
   ),
 });
 
-export const PublicFeeSchema = t.Object({
-  yearNumber: t.Integer({ description: "1 = first year" }),
-  tuition: t.Number(),
-  hostel: t.Number(),
-  other: t.Number(),
-  currency: t.String(),
-  totalLocal: t.Number({ description: "tuition + hostel + other, in `currency`" }),
-  rateToInr: t.Number({ description: "Rupees per unit of `currency` used for the conversion (1 for INR)" }),
-  totalInr: t.Integer({ description: "totalLocal in whole rupees" }),
-  source: nullable(t.Object({ title: t.String(), url: nullable(t.String()) })),
-  checkedAt: nullable(iso),
-});
+export const PublicFeeSchema = t.Object(
+  {
+    total: t.Number({ description: "Whole-course fee (all years: tuition + hostel + other) in `currency`, as the college quotes it" }),
+    currency: t.String({ description: "3-letter code, e.g. USD, RUB, INR" }),
+    rateToInr: t.Number({ description: "Rupees per unit of `currency` used for the conversion (1 for INR)" }),
+    totalInr: t.Integer({ description: "`total` in whole rupees at today's rate (same as `totalCourseFeeInr`)" }),
+    rateAsOf: nullable(t.String({ format: "date", description: "Date of the exchange rate used; null for INR. Show next to the converted amount." })),
+    checkedAt: nullable(iso),
+  },
+  { description: "The whole-course fee (D-293). One figure for the full course; there is no year-by-year breakdown." },
+);
 
 export const PublicNoticeSchema = t.Object({
   title: t.String(),
@@ -108,8 +106,7 @@ export const CollegePageSchema = t.Object(
     heroImageUrl: nullable(t.String()),
     websiteUrl: nullable(t.String()),
     totalCourseFeeInr: nullable(t.Integer()),
-    feeRatesAsOf: nullable(t.String({ format: "date", description: "The oldest exchange-rate date among the currencies used; null if every fee is in INR. Show next to converted amounts." })),
-    fees: t.Array(PublicFeeSchema, { description: "Fees, year by year" }),
+    fee: t.Union([PublicFeeSchema, t.Null()], { description: "null while the fee is not on file (or cannot be converted to rupees yet)" }),
     india: nullable(
       t.Object({
         nmcRecognised: nullable(t.Boolean()),

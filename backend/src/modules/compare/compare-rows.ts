@@ -20,8 +20,6 @@ export const ROW_DEFS: readonly RowDef[] = [
   { key: "ownership", label: "Type of college", group: "BASICS", unit: "STATUS", appliesTo: "BOTH" },
   { key: "establishedYear", label: "Established", group: "BASICS", unit: "YEAR", appliesTo: "BOTH" },
   { key: "totalCourseFeeInr", label: "Total course fee", group: "FEES", unit: "INR", appliesTo: "BOTH" },
-  { key: "year1TuitionInr", label: "Tuition, year 1", group: "FEES", unit: "INR", appliesTo: "BOTH" },
-  { key: "year1HostelInr", label: "Hostel, year 1", group: "FEES", unit: "INR", appliesTo: "BOTH" },
   { key: "courseLengthMonths", label: "Course length", group: "COURSE", unit: "MONTHS", appliesTo: "BOTH" },
   { key: "teachingLanguage", label: "Teaching language", group: "COURSE", unit: "TEXT", appliesTo: "ABROAD" },
   { key: "hospitalBeds", label: "Hospital beds", group: "COURSE", unit: "COUNT", appliesTo: "INDIA" },

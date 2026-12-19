@@ -1,11 +1,12 @@
-// Loads a college list or a fee list (Excel or CSV) from the command line, through the same pipeline as the admin upload.
+// Loads a college list or closing ranks (Excel or CSV) from the command line, through the same pipeline as the admin upload.
 //
-//   bun run scripts/load-colleges.ts "<file>" [--fees | --closing-ranks] [--dry-run] [--skip-bad-rows]
+//   bun run scripts/load-colleges.ts "<file>" [--closing-ranks] [--dry-run] [--skip-bad-rows]
 //
-// Without a flag the file is a college list (columns Country/State, College, City, ...); --fees = a fee list;
+// Without a flag the file is a college list (columns Country/State, College, City, ..., Total fee, Fee currency);
 // --closing-ranks = closing ranks (College, Counselling body, Year, Quota, Category, Round, Closing rank, Source URL ...).
 // Prerequisite: `bun run db:seed` (countries and states must exist).
-// Prints the preview, then saves. Safe to re-run: existing colleges are never overwritten (empty fields are filled).
+// Prints the preview, then saves. Safe to re-run: existing colleges are never overwritten (empty fields are filled), except
+// that a Total fee replaces the stored fee.
 // Nothing is made public; every college starts as a draft. Acts as the first active ADMIN so the audit log shows who loaded it.
 import { basename } from "node:path";
 import { prisma } from "../src/lib/prisma";
@@ -13,8 +14,9 @@ import { commitImport, createImport, previewFile, type UploadKind } from "../src
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
-if (!file) throw new Error('Usage: bun run scripts/load-colleges.ts "<file.xlsx|csv>" [--fees | --closing-ranks] [--dry-run] [--skip-bad-rows]');
-const kind: UploadKind = args.includes("--fees") ? "FEES" : args.includes("--closing-ranks") ? "CLOSING_RANKS" : "COLLEGES";
+if (!file) throw new Error('Usage: bun run scripts/load-colleges.ts "<file.xlsx|csv>" [--closing-ranks] [--dry-run] [--skip-bad-rows]');
+if (args.includes("--fees")) throw new Error("--fees is gone: fees are now the \"Total fee\" and \"Fee currency\" columns of the college list (D-293).");
+const kind: UploadKind = args.includes("--closing-ranks") ? "CLOSING_RANKS" : "COLLEGES";
 const dryRun = args.includes("--dry-run");
 const skipBad = args.includes("--skip-bad-rows");
 

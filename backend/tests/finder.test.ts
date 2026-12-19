@@ -215,7 +215,7 @@ describe("BASIC colleges: own page only (D-274..D-276)", () => {
   test("college page and closing ranks answer, marked BASIC and not indexable", async () => {
     const page = await call(`/colleges/${slugs.upGovt}`);
     expect(page.status).toBe(200);
-    expect(body(page).college).toMatchObject({ detailLevel: "BASIC", indexable: false, fees: [], totalCourseFeeInr: null, closingRanksSummary: { latestYear: YEAR, rowCount: 3 } });
+    expect(body(page).college).toMatchObject({ detailLevel: "BASIC", indexable: false, fee: null, totalCourseFeeInr: null, closingRanksSummary: { latestYear: YEAR, rowCount: 3 } });
     expect((await call(`/colleges/${slugs.upGovt}/closing-ranks`)).status).toBe(200);
     expect(body(await call(`/colleges/${slugs.kaDeemed}`)).college).toMatchObject({ detailLevel: "FULL", indexable: true });
   });

@@ -59,12 +59,13 @@ const abroadDetails = {
   },
 };
 
-const fee = (sourceId: string | null, over: Record<string, unknown> = {}) => ({ tuition: 5000, hostel: 1000, other: 500, currency: "USD", sourceId, ...over });
+/** Whole-course fee used by the tests: USD 39,000 (6 years x 6,500). */
+const FEE = { totalFee: 39000, feeCurrency: "USD" };
+const FEE_INR = Math.round(39000 * 88.5);
 
 /** Brings an abroad draft to "everything filled" through the API, step by step, like the admin screen would. */
-async function completeAbroad(h: H, id: string, sourceId: string, years = 6) {
-  expect((await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: abroadDetails })).status).toBe(200);
-  for (let y = 1; y <= years; y++) expect((await call(`/admin/colleges/${id}/fees/${y}`, { method: "PUT", headers: h, json: fee(sourceId) })).status).toBe(200);
+async function completeAbroad(h: H, id: string, sourceId: string) {
+  expect((await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { ...abroadDetails, ...FEE } })).status).toBe(200);
   expect((await call(`/admin/colleges/${id}/sources`, { method: "POST", headers: h, json: { sourceId, purpose: "FEE_NOTICE", checkedAt: daysAgo(2) } })).status).toBe(201);
 }
 
@@ -97,7 +98,7 @@ describe("create", () => {
     const c = await createAbroad(h);
     expect(c).toMatchObject({
       kind: "ABROAD", status: "DRAFT", slug: "kazan-sample-university", name: "Kazan Sample University", readyAt: null, totalCourseFeeInr: null,
-      country: { slug: "russia" }, state: null, india: null, fees: [], sources: [], faqs: [],
+      country: { slug: "russia" }, state: null, india: null, totalFee: null, feeCurrency: null, feeCheckedAt: null, feeRateToInr: null, sources: [], faqs: [],
     });
     expect(c.abroad).toMatchObject({ wdomsListed: "UNKNOWN", intakeMonths: [], meetsNmc2021: "UNKNOWN" });
     expect(await auditCount("college.create", c.id)).toBe(1);
@@ -187,11 +188,11 @@ describe("Mark ready: nothing incomplete goes live", () => {
     expect((r.body as any).error.message).toContain("cannot go live yet");
     expect(fieldPaths(r)).toEqual([
       "ownership", "description", "courseLengthMonths", "abroad.wdomsListed", "abroad.wdomsCheckedAt", "abroad.teachingLanguage", "abroad.intakeMonths",
-      "abroad.nmcLengthOk", "abroad.nmcEnglishOk", "abroad.nmcInternshipOk", "abroad.nmcCheckedAt", "sources", "fees",
+      "abroad.nmcLengthOk", "abroad.nmcEnglishOk", "abroad.nmcInternshipOk", "abroad.nmcCheckedAt", "sources", "totalFee",
     ]);
     const after = await call(`/admin/colleges/${c.id}`, { headers: h });
     expect(college(after)).toMatchObject({ status: "DRAFT", readyAt: null });
-    expect(college(after).readiness).toMatchObject({ canMarkReady: false, feeYearsRequired: null, feeYearsFilled: 0 });
+    expect(college(after).readiness).toMatchObject({ canMarkReady: false });
     expect(college(after).readiness.missing).toHaveLength(13);
     expect(await auditCount("college.ready", c.id)).toBe(0);
   });
@@ -204,36 +205,31 @@ describe("Mark ready: nothing incomplete goes live", () => {
     await call(`/admin/colleges/${c.id}/sources`, { method: "POST", headers: h, json: { sourceId: src, purpose: "WDOMS", checkedAt: daysAgo(1) } });
     const r = await call(`/admin/colleges/${c.id}/ready`, { method: "POST", headers: h });
     expect(r.status).toBe(422);
-    expect(fieldPaths(r)).toEqual(["fees"]);
+    expect(fieldPaths(r)).toEqual(["totalFee"]);
   });
 
-  test("partial fees, a fee without a source, and a currency with no exchange rate each block it, with specific messages", async () => {
+  test("a fee in a currency with no exchange rate blocks it, with a specific message", async () => {
     const h = await as();
     const c = await createAbroad(h);
     const src = await newSource(h);
-    await call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json: abroadDetails });
+    await call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json: { ...abroadDetails, ...FEE } });
     await call(`/admin/colleges/${c.id}/sources`, { method: "POST", headers: h, json: { sourceId: src, purpose: "WDOMS", checkedAt: daysAgo(1) } });
-    for (const y of [1, 2, 3, 4, 5]) await call(`/admin/colleges/${c.id}/fees/${y}`, { method: "PUT", headers: h, json: fee(y === 2 ? null : src) });
 
     const r = await call(`/admin/colleges/${c.id}/ready`, { method: "POST", headers: h });
     expect(r.status).toBe(422);
-    const msgs = Object.fromEntries(((r.body as any).error.fields as any[]).map((f) => [f.path, f.message]));
-    expect(msgs["fees"]).toBe("Fees are missing for year 6 (the course has 6 years).");
-    expect(msgs["fees.2.sourceId"]).toContain("Year 2 fees have no source");
-    expect(msgs["fees.1.currency"]).toContain("no USD exchange rate");
+    expect((r.body as any).error.fields).toEqual([{ path: "feeCurrency", message: expect.stringContaining("no USD exchange rate") }]);
 
     await addRate("USD");
-    await call(`/admin/colleges/${c.id}/fees/2`, { method: "PUT", headers: h, json: fee(src) });
-    await call(`/admin/colleges/${c.id}/fees/6`, { method: "PUT", headers: h, json: fee(src) });
     expect((await call(`/admin/colleges/${c.id}/ready`, { method: "POST", headers: h })).status).toBe(200);
   });
 
   test("a complete college goes live: status, date, rupee total and audit; doing it again changes nothing", async () => {
     const h = await as();
     const { id, college: c } = await readyAbroad(h);
-    expect(c).toMatchObject({ status: "READY", totalCourseFeeInr: 6 * Math.round(6500 * 88.5) });
+    expect(c).toMatchObject({ status: "READY", totalFee: 39000, feeCurrency: "USD", feeRateToInr: 88.5, totalCourseFeeInr: FEE_INR });
     expect(c.readyAt).not.toBeNull();
-    expect(c.readiness).toMatchObject({ canMarkReady: true, missing: [], feeYearsRequired: 6, feeYearsFilled: 6 });
+    expect(c.feeCheckedAt).not.toBeNull();
+    expect(c.readiness).toEqual({ canMarkReady: true, missing: [] });
     expect(await auditCount("college.ready", id)).toBe(1);
     const again = await call(`/admin/colleges/${id}/ready`, { method: "POST", headers: h });
     expect(college(again).readyAt).toBe(c.readyAt);
@@ -248,16 +244,15 @@ describe("Mark ready: nothing incomplete goes live", () => {
       method: "POST", headers: h,
       json: {
         kind: "INDIA", name: "Pune Sample College", city: "Pune", stateId: mh.id, ownership: "PRIVATE", description: "Text.", courseLengthMonths: 66,
+        totalFee: 600000, // no currency: an Indian college defaults to INR
         india: { nmcRecognised: true, nmcRecognitionCheckedAt: daysAgo(5), mbbsSeats: 150, hospitalName: "Sample Hospital" },
       },
     });
     const id = college(created).id;
-    for (let y = 1; y <= 6; y++) await call(`/admin/colleges/${id}/fees/${y}`, { method: "PUT", headers: h, json: fee(src, { currency: "inr", tuition: 100000, hostel: 0, other: 0 }) });
     await call(`/admin/colleges/${id}/sources`, { method: "POST", headers: h, json: { sourceId: src, purpose: "NMC_RECOGNITION", checkedAt: daysAgo(1) } });
     const r = await call(`/admin/colleges/${id}/ready`, { method: "POST", headers: h });
     expect(r.status).toBe(200);
-    expect(college(r)).toMatchObject({ status: "READY", totalCourseFeeInr: 600000 });
-    expect(college(r).fees[0]).toMatchObject({ currency: "INR", rateToInr: 1, totalInr: 100000 });
+    expect(college(r)).toMatchObject({ status: "READY", totalFee: 600000, feeCurrency: "INR", feeRateToInr: 1, totalCourseFeeInr: 600000 });
   });
 
   test("an archived college cannot be marked ready directly", async () => {
@@ -272,7 +267,7 @@ describe("Mark ready: nothing incomplete goes live", () => {
 });
 
 describe("a live college can never be edited into an incomplete state", () => {
-  test("clearing a required field, deleting a fee year or the last source is refused and nothing is saved", async () => {
+  test("clearing a required field, the fee or the last source is refused and nothing is saved", async () => {
     const h = await as();
     const { id, src } = await readyAbroad(h);
     const before = college(await call(`/admin/colleges/${id}`, { headers: h }));
@@ -281,15 +276,13 @@ describe("a live college can never be edited into an incomplete state", () => {
     expect([clear.status, fieldPaths(clear)]).toEqual([422, ["description"]]);
     const clearLang = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { abroad: { teachingLanguage: null, intakeMonths: [] } } });
     expect(fieldPaths(clearLang).sort()).toEqual(["abroad.intakeMonths", "abroad.teachingLanguage"]);
-    const delFee = await call(`/admin/colleges/${id}/fees/3`, { method: "DELETE", headers: h });
-    expect([delFee.status, fieldPaths(delFee)]).toEqual([422, ["fees"]]);
-    const noSource = await call(`/admin/colleges/${id}/fees/3`, { method: "PUT", headers: h, json: fee(null) });
-    expect([noSource.status, fieldPaths(noSource)]).toEqual([422, ["fees.3.sourceId"]]);
+    const delFee = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { totalFee: null } });
+    expect([delFee.status, fieldPaths(delFee)]).toEqual([422, ["totalFee"]]);
+    const noRate = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { feeCurrency: "EUR" } });
+    expect([noRate.status, fieldPaths(noRate)]).toEqual([422, ["feeCurrency"]]);
     const link = before.sources[0];
     const unlink = await call(`/admin/colleges/${id}/sources/${link.id}`, { method: "DELETE", headers: h });
     expect([unlink.status, fieldPaths(unlink)]).toEqual([422, ["sources"]]);
-    const shorter = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { courseLengthMonths: 60 } });
-    expect([shorter.status, fieldPaths(shorter)]).toEqual([422, ["fees"]]); // year 6 is now beyond the course
 
     const after = college(await call(`/admin/colleges/${id}`, { headers: h }));
     expect(after).toEqual(before); // rolled back completely, including the rupee total
@@ -302,82 +295,58 @@ describe("a live college can never be edited into an incomplete state", () => {
     const { id, src } = await readyAbroad(h);
     const ok = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { description: "New text.", shortName: "KSU" } });
     expect(ok.status).toBe(200);
-    const fees = await call(`/admin/colleges/${id}/fees/2`, { method: "PUT", headers: h, json: fee(src, { tuition: 6000 }) });
-    expect(fees.status).toBe(200);
+    const fees = await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { totalFee: 42000 } });
+    expect([fees.status, college(fees).totalCourseFeeInr]).toEqual([200, Math.round(42000 * 88.5)]);
+    expect(src).toBeTruthy();
     await call(`/admin/colleges/${id}/draft`, { method: "POST", headers: h });
     expect((await call(`/admin/colleges/${id}`, { method: "PATCH", headers: h, json: { description: null } })).status).toBe(200);
   });
 });
 
-describe("fee table (inline editing)", () => {
-  test("rows are created and replaced by year; amounts, currency case, converted totals and the college total follow", async () => {
+describe("total fee (D-293)", () => {
+  test("amount, currency case, rupee conversion and checked date follow every edit; null clears all three", async () => {
     const h = await as();
     await addRate("USD", 88.5);
     await addRate("RUB", 0.95);
-    const c = await createAbroad(h, { courseLengthMonths: 12 }); // a 1-year course: total exists after one row
-    const src = await newSource(h);
-    const put = (y: number, json: unknown) => call(`/admin/colleges/${c.id}/fees/${y}`, { method: "PUT", headers: h, json });
+    const c = await createAbroad(h);
+    const patch = (json: unknown) => call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json });
 
-    const first = college(await put(1, { tuition: 4000.5, hostel: 800, other: 200, currency: "usd", sourceId: src }));
-    expect(first.fees).toHaveLength(1);
-    expect(first.fees[0]).toMatchObject({ yearNumber: 1, tuition: 4000.5, hostel: 800, other: 200, currency: "USD", totalLocal: 5000.5, rateToInr: 88.5, totalInr: Math.round(5000.5 * 88.5), source: { id: src } });
-    expect(first.totalCourseFeeInr).toBe(Math.round(5000.5 * 88.5));
-    expect(first.fees[0].checkedAt).not.toBeNull();
+    const first = college(await patch({ totalFee: 40000.5, feeCurrency: "usd" }));
+    expect(first).toMatchObject({ totalFee: 40000.5, feeCurrency: "USD", feeRateToInr: 88.5, totalCourseFeeInr: Math.round(40000.5 * 88.5) });
+    expect(first.feeCheckedAt).not.toBeNull();
 
-    const replaced = college(await put(1, { tuition: 300000, currency: "RUB", sourceId: src })); // hostel/other default to 0
-    expect(replaced.fees).toHaveLength(1);
-    expect(replaced.fees[0]).toMatchObject({ hostel: 0, other: 0, currency: "RUB", totalInr: 285000 });
-    expect(replaced.totalCourseFeeInr).toBe(285000);
-    expect(await auditCount("college.fee_create", c.id)).toBe(1);
-    expect(await auditCount("college.fee_update", c.id)).toBe(1);
+    const rub = college(await patch({ totalFee: 300000, feeCurrency: "RUB", feeCheckedAt: daysAgo(4) }));
+    expect(rub).toMatchObject({ totalFee: 300000, feeCurrency: "RUB", feeRateToInr: 0.95, totalCourseFeeInr: 285000 });
+    expect(rub.feeCheckedAt.slice(0, 10)).toBe(daysAgo(4).slice(0, 10));
 
-    const removed = await call(`/admin/colleges/${c.id}/fees/1`, { method: "DELETE", headers: h });
-    expect(college(removed)).toMatchObject({ fees: [], totalCourseFeeInr: null });
-    expect((await call(`/admin/colleges/${c.id}/fees/1`, { method: "DELETE", headers: h })).status).toBe(404);
+    const amountOnly = college(await patch({ totalFee: 310000 })); // currency kept
+    expect(amountOnly).toMatchObject({ feeCurrency: "RUB", totalCourseFeeInr: 294500 });
+
+    const cleared = college(await patch({ totalFee: null }));
+    expect(cleared).toMatchObject({ totalFee: null, feeCurrency: null, feeCheckedAt: null, feeRateToInr: null, totalCourseFeeInr: null });
   });
 
-  test("the total stays empty until every year has a fee row and every currency has a rate", async () => {
+  test("the rupee total stays empty until the currency has a rate, and fills in when the rate is added", async () => {
     const h = await as();
-    await addRate("USD");
-    const c = await createAbroad(h, { courseLengthMonths: 24 });
-    const src = await newSource(h);
-    const one = college(await call(`/admin/colleges/${c.id}/fees/1`, { method: "PUT", headers: h, json: fee(src) }));
-    expect(one.totalCourseFeeInr).toBeNull();
-    const noRate = college(await call(`/admin/colleges/${c.id}/fees/2`, { method: "PUT", headers: h, json: fee(src, { currency: "EUR" }) }));
-    expect(noRate.totalCourseFeeInr).toBeNull();
-    expect(noRate.fees[1]).toMatchObject({ rateToInr: null, totalInr: null });
-    const fixed = college(await call(`/admin/colleges/${c.id}/fees/2`, { method: "PUT", headers: h, json: fee(src) }));
-    expect(fixed.totalCourseFeeInr).toBe(2 * Math.round(6500 * 88.5));
+    const c = await createAbroad(h);
+    const noRate = college(await call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json: { totalFee: 10000, feeCurrency: "EUR" } }));
+    expect(noRate).toMatchObject({ totalFee: 10000, feeCurrency: "EUR", feeRateToInr: null, totalCourseFeeInr: null });
+    await call("/admin/fx-rates/EUR", { method: "PUT", headers: h, json: { rateToInr: 95, asOf: daysAgo(1) } });
+    expect(college(await call(`/admin/colleges/${c.id}`, { headers: h })).totalCourseFeeInr).toBe(950000);
   });
 
-  test("validation: year range and course length, at most 2 decimals, no negatives, 3-letter currency, real source", async () => {
+  test("validation: at most 2 decimals, no negatives, 3-letter currency, currency needed abroad, no currency without an amount", async () => {
     const h = await as();
-    const c = await createAbroad(h, { courseLengthMonths: 72 });
-    const src = await newSource(h);
-    const put = (y: number | string, json: unknown) => call(`/admin/colleges/${c.id}/fees/${y}`, { method: "PUT", headers: h, json });
-    expect(fieldPaths(await put(7, fee(src)))).toEqual(["year"]);
-    expect((await put(13, fee(src))).status).toBe(422);
-    expect((await put(0, fee(src))).status).toBe(422);
-    expect(fieldPaths(await put(1, fee(src, { tuition: 10.123 })))).toEqual(["tuition"]);
-    expect((await put(1, fee(src, { tuition: -5 }))).status).toBe(422);
-    expect((await put(1, fee(src, { currency: "US" }))).status).toBe(422);
-    expect((await put(1, fee(src, { currency: "US1" }))).status).toBe(422);
-    expect(fieldPaths(await put(1, fee("0198a000-0000-7000-8000-000000000000")))).toEqual(["sourceId"]);
-    expect(fieldPaths(await put(1, fee(src, { checkedAt: new Date(Date.now() + 5 * 86_400_000).toISOString() })))).toEqual(["checkedAt"]);
-    expect((await put(1, { currency: "USD", sourceId: src })).status).toBe(422); // tuition is required
-    expect((await put(1, fee(src, { tuition: 0 }))).status).toBe(200); // a free year is a real answer
-    expect((await call("/admin/colleges/0198a000-0000-7000-8000-000000000000/fees/1", { method: "PUT", headers: h, json: fee(src) })).status).toBe(404);
-    expect(await prisma.collegeFeeLine.count()).toBe(1);
-  });
-
-  test("changing the course length re-evaluates the total", async () => {
-    const h = await as();
-    await addRate();
-    const c = await createAbroad(h, { courseLengthMonths: 12 });
-    const src = await newSource(h);
-    expect(college(await call(`/admin/colleges/${c.id}/fees/1`, { method: "PUT", headers: h, json: fee(src) })).totalCourseFeeInr).toBe(Math.round(6500 * 88.5));
-    expect(college(await call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json: { courseLengthMonths: 24 } })).totalCourseFeeInr).toBeNull();
-    expect(college(await call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json: { courseLengthMonths: 12 } })).totalCourseFeeInr).toBe(Math.round(6500 * 88.5));
+    const c = await createAbroad(h);
+    const patch = (json: unknown) => call(`/admin/colleges/${c.id}`, { method: "PATCH", headers: h, json });
+    expect(fieldPaths(await patch({ totalFee: 10.123, feeCurrency: "USD" }))).toEqual(["totalFee"]);
+    expect((await patch({ totalFee: -5, feeCurrency: "USD" })).status).toBe(422);
+    expect((await patch({ totalFee: 100, feeCurrency: "US" })).status).toBe(422);
+    expect(fieldPaths(await patch({ totalFee: 100 }))).toEqual(["feeCurrency"]); // a foreign college has no default currency
+    expect(fieldPaths(await patch({ feeCurrency: "USD" }))).toEqual(["totalFee"]);
+    expect(fieldPaths(await patch({ totalFee: 100, feeCurrency: "USD", feeCheckedAt: new Date(Date.now() + 5 * 86_400_000).toISOString() }))).toEqual(["feeCheckedAt"]);
+    expect((await patch({ totalFee: 0, feeCurrency: "USD" })).status).toBe(200); // a free course is a real answer
+    expect(fieldPaths(await patch({ totalCourseFeeInr: 5 }))).toEqual(["totalCourseFeeInr"]); // worked out, never set
   });
 });
 
@@ -437,14 +406,6 @@ describe("source links and FAQs", () => {
     expect((await call(`/admin/sources/${src}`, { method: "DELETE", headers: h })).status).toBe(409);
   });
 
-  test("a source cited by a fee row cannot be deleted either", async () => {
-    const h = await as();
-    const c = await createAbroad(h);
-    const src = await newSource(h);
-    await call(`/admin/colleges/${c.id}/fees/1`, { method: "PUT", headers: h, json: fee(src) });
-    expect((await call(`/admin/sources/${src}`, { method: "DELETE", headers: h })).status).toBe(409);
-  });
-
   test("FAQs are replaced as a whole, in order, and blank entries are refused", async () => {
     const h = await as();
     const c = await createAbroad(h);
@@ -468,7 +429,7 @@ describe("list", () => {
     expect(all.total).toBe(4);
     expect(all.items.map((i: any) => i.name)).toEqual(["Alpha University", "Bravo University", "Charlie Institute", "Delta Medical College"]);
     const bravo = all.items[1];
-    expect(bravo).toMatchObject({ status: "READY", readiness: { canMarkReady: true, missingCount: 0, feeYearsRequired: 6, feeYearsFilled: 6 }, totalCourseFeeInr: 6 * Math.round(6500 * 88.5), country: { slug: "russia" } });
+    expect(bravo).toMatchObject({ status: "READY", readiness: { canMarkReady: true, missingCount: 0 }, totalFee: 39000, feeCurrency: "USD", totalCourseFeeInr: FEE_INR, country: { slug: "russia" } });
     expect(all.items[0].readiness.canMarkReady).toBe(false);
     expect(all.items[0].readiness.missingCount).toBeGreaterThan(5);
 

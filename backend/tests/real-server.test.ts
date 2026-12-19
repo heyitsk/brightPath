@@ -69,8 +69,8 @@ describe("numeric path params on a real server", () => {
   });
 });
 
-describe("college admin over real HTTP: numeric fee-year path and multipart file upload", () => {
-  test("PUT /admin/colleges/:id/fees/:year, then upload -> preview -> save a CSV with a real multipart request", async () => {
+describe("college admin over real HTTP: fee edit and multipart file upload", () => {
+  test("PATCH the total fee, then upload -> preview -> save a CSV with a real multipart request", async () => {
     await prisma.nmcNotice.deleteMany();
     await prisma.college.deleteMany();
     await prisma.importBatch.deleteMany();
@@ -94,12 +94,13 @@ describe("college admin over real HTTP: numeric fee-year path and multipart file
     expect(created.status).toBe(201);
     const id = ((await created.json()) as any).college.id as string;
 
-    const fee = await fetch(`${base}/admin/colleges/${id}/fees/1`, { method: "PUT", headers: json, body: JSON.stringify({ tuition: 1000, currency: "USD", sourceId: null }) });
+    const fee = await fetch(`${base}/admin/colleges/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ totalFee: 1000, feeCurrency: "USD" }) });
     expect(fee.status).toBe(200);
-    expect((await fetch(`${base}/admin/colleges/${id}/fees/abc`, { method: "PUT", headers: json, body: JSON.stringify({ tuition: 1, currency: "USD", sourceId: null }) })).status).toBe(422);
+    expect((await fetch(`${base}/admin/colleges/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ totalFee: "abc", feeCurrency: "USD" }) })).status).toBe(422);
+    expect((await fetch(`${base}/admin/colleges/${id}/fees/1`, { method: "PUT", headers: json, body: JSON.stringify({ tuition: 1, currency: "USD", sourceId: null }) })).status).toBe(404); // retired (D-293)
 
     const fd = new FormData();
-    fd.append("file", new File(["Country,College,City\nRussia,Uploaded University,Ufa\n"], "list.csv", { type: "text/csv" }));
+    fd.append("file", new File(["Country,College,City,Total fee,Fee currency\nRussia,Uploaded University,Ufa,30000,USD\n"], "list.csv", { type: "text/csv" }));
     const up = await fetch(`${base}/admin/imports?kind=COLLEGES`, { method: "POST", headers: h, body: fd });
     expect(up.status).toBe(201);
     const upBody = (await up.json()) as any;
@@ -108,7 +109,8 @@ describe("college admin over real HTTP: numeric fee-year path and multipart file
     expect(saved.status).toBe(200);
     expect(await prisma.college.count()).toBe(2);
 
-    const tpl = await fetch(`${base}/admin/imports/templates/FEES`, { headers: h });
+    expect(await prisma.college.findFirstOrThrow({ where: { name: "Uploaded University" } })).toMatchObject({ feeCurrency: "USD" });
+    const tpl = await fetch(`${base}/admin/imports/templates/COLLEGES`, { headers: h });
     expect(tpl.status).toBe(200);
     expect(tpl.headers.get("content-type")).toContain("text/csv");
 

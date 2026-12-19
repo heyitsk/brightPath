@@ -1,4 +1,4 @@
-// DEVELOPMENT ONLY. Creates a few invented "Sample ..." colleges (India and abroad) with fee rows and exchange rates, so the
+// DEVELOPMENT ONLY. Creates a few invented "Sample ..." colleges (India and abroad) with a total fee and exchange rates, so the
 // admin screens, the college page layouts and the Finder have something to show until the real India list arrives.
 //
 //   bun run scripts/load-mock-colleges.ts            create (safe to re-run)
@@ -53,7 +53,8 @@ for (const [currency, rateToInr] of rates) {
 }
 
 type Fees = { tuition: number[]; hostel: number; other: number; currency: string };
-const feeRows = (f: Fees) => f.tuition.map((tuition, i) => ({ yearNumber: i + 1, tuition, hostel: f.hostel, other: f.other, currency: f.currency, sourceId: source.id, checkedAt }));
+// One whole-course figure per college (D-293): every year's tuition + hostel + other, added up.
+const feeTotal = (f: Fees) => ({ totalFee: f.tuition.reduce((sum, t) => sum + t + f.hostel + f.other, 0), feeCurrency: f.currency, feeCheckedAt: checkedAt });
 
 const india = [
   { name: "Sample Government Medical College", city: "Lucknow", state: "UP", ownership: "GOVERNMENT" as const, seats: 150, fees: { tuition: [15000, 15000, 15000, 15000, 15000, 0], hostel: 12000, other: 5000, currency: "INR" }, bond: [1, 500000] },
@@ -67,7 +68,7 @@ for (const c of india) {
       slug: slugify(c.name), kind: "INDIA", name: c.name, city: c.city, stateId: await state(c.state), ownership: c.ownership, courseLengthMonths: 66,
       description: "Sample description written for development only.", internalNotes: NOTE, importBatchId: batch.id,
       indiaProfile: { create: { nmcRecognised: true, nmcRecognitionCheckedAt: checkedAt, mbbsSeats: c.seats, hospitalName: `${c.name} Teaching Hospital`, hospitalBeds: 800, serviceBondYears: c.bond?.[0] ?? null, serviceBondPenaltyInr: c.bond?.[1] ?? null } },
-      feeLines: { create: feeRows(c.fees) },
+      ...feeTotal(c.fees),
       sourceLinks: { create: [{ sourceId: source.id, purpose: "FEE_NOTICE", checkedAt }] },
     },
   });
@@ -83,11 +84,11 @@ for (const c of abroad) {
       slug: slugify(c.name), kind: "ABROAD", name: c.name, city: c.city, countryId: await country(c.country), ownership: "GOVERNMENT", courseLengthMonths: 72,
       description: "Sample description written for development only.", internalNotes: NOTE, importBatchId: batch.id,
       abroadProfile: { create: { wdomsListed: "LISTED", wdomsCheckedAt: checkedAt, internshipMonths: 12, teachingLanguage: "English", intakeMonths: [9], nmcLengthOk: true, nmcEnglishOk: true, nmcInternshipOk: true, nmcCheckedAt: checkedAt } },
-      feeLines: { create: feeRows(c.fees) },
+      ...feeTotal(c.fees),
       sourceLinks: { create: [{ sourceId: source.id, purpose: "FEE_NOTICE", checkedAt }] },
     },
   });
 }
-await recalcCourseTotals(prisma); // fill each college's rupee total from its fee rows and the mock rates
+await recalcCourseTotals(prisma); // fill each college's rupee total from its total fee and the mock rates
 console.log(`Loaded ${india.length} sample India and ${abroad.length} sample abroad colleges (all DRAFT), ${rates.length} mock exchange rates.`);
 await prisma.$disconnect();
