@@ -10,24 +10,16 @@ import {
   SourcesPanel,
 } from '../../components/admin/colleges/components'
 import {
+  inr,
   KIND_LABEL,
   loadCollege,
+  localFee,
   loadCountryOptions,
   loadSourceOptions,
   loadStateOptions,
   LOCATION_BASIS_LABEL,
 } from '../../components/admin/colleges/data'
-import { ABROAD_FIELDS, ABROAD_MORE_FIELDS, commonFields, INDIA_FIELDS, INTAKE } from '../../components/admin/colleges/fields'
-import { FeeEditor, type FeeResult } from '../../components/admin/colleges/FeeEditor'
-import {
-  bodyOf,
-  planFeeChanges,
-  readFeeRows,
-  sortFeeError,
-  validateFeeRows,
-  type FailedFee,
-  type FeeRefusal,
-} from '../../components/admin/colleges/fee-body'
+import { ABROAD_FIELDS, ABROAD_MORE_FIELDS, commonFields, FEE_FIELDS, INDIA_FIELDS, INTAKE } from '../../components/admin/colleges/fields'
 import { ClosingRankEditor } from '../../components/admin/colleges/ClosingRankEditor'
 import {
   checkDraft,
@@ -73,11 +65,11 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
 }
 
 type RankIntent = 'rank-add' | 'rank-update' | 'rank-delete'
-type Intent = 'save' | 'ready' | 'draft' | 'archive' | 'source-add' | 'source-update' | 'source-remove' | 'faqs' | 'fees' | RankIntent
+type Intent = 'save' | 'ready' | 'draft' | 'archive' | 'source-add' | 'source-update' | 'source-remove' | 'faqs' | RankIntent
 /** `warnings` and `rankId`: closing ranks only (what to look at again, and which row it was). */
 type Done = { ok: true; intent: Intent; message: string; warnings?: string[]; rankId?: string }
 /** `duplicateId`: the existing closing-rank row a 409 points at (the editor highlights it). */
-type Failed = ApiFailure & { intent: Intent; reasons?: string[]; fees?: FeeResult; rankId?: string; duplicateId?: string }
+type Failed = ApiFailure & { intent: Intent; reasons?: string[]; rankId?: string; duplicateId?: string }
 
 const DONE: Record<Intent, string> = {
   save: 'Changes saved.',
@@ -88,7 +80,6 @@ const DONE: Record<Intent, string> = {
   'source-update': 'Source updated.',
   'source-remove': 'Source unlinked.',
   faqs: 'FAQs saved.',
-  fees: 'Fees saved.',
   'rank-add': 'Closing rank added.',
   'rank-update': 'Closing rank saved.',
   'rank-delete': 'Closing rank deleted.',
@@ -99,13 +90,9 @@ const STATUS_INTENTS: Intent[] = ['ready', 'draft', 'archive']
 const RANK_INTENTS: Intent[] = ['rank-add', 'rank-update', 'rank-delete']
 const isRankIntent = (i: Intent): i is RankIntent => RANK_INTENTS.includes(i)
 
-/**
- * The toast for a result. Fees: the fee editor's own summary (rows are marked in the table).
- * Mark ready: the API's sentence (what is missing is listed under the button).
- */
+/** The toast for a result. Mark ready: the API's sentence (what is missing is listed under the button). */
 function toastOf(result: Done | Failed) {
   if ('ok' in result) return success(result.message)
-  if (result.intent === 'fees') return errorToast(result.fees?.formError || failureMessage(result))
   if (result.intent === 'ready') return errorToast(result.formError)
   return errorToast(failureMessage(result))
 }
@@ -127,7 +114,6 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
   const path = { id }
   const linkPath = { id, linkId: String(form.get('linkId') ?? '') }
 
-  if (intent === 'fees') return saveFees(id, form)
   if (isRankIntent(intent)) return saveRank(id, intent, form)
 
   let call
@@ -181,66 +167,6 @@ export async function clientAction({ params, request }: Route.ClientActionArgs):
   // Mark ready: one message per missing detail; keep every one (fieldErrors keeps one per field).
   const fields = (result.error as { error?: { fields?: { message: string }[] } } | undefined)?.error?.fields
   return { ...failure, intent, reasons: fields?.map((f) => f.message) }
-}
-
-const errorFields = (error: unknown) => (error as { error?: { fields?: { path: string; message: string }[] } } | undefined)?.error?.fields
-
-/**
- * One "Save fees" click: a PUT per new or changed year, then a DELETE per removed year, one at a time
- * so each result belongs to one row. Compared with a fresh copy of the college, not the page.
- * Keeps going after a failure; rows that failed come back to the editor with their errors.
- */
-async function saveFees(id: string | undefined, form: FormData): Promise<Done | Failed> {
-  const at = Date.now()
-  const fail = (formError: string, fees: Pick<FeeResult, 'failed' | 'refusals'>): Failed => ({ intent: 'fees', status: 422, formError: '', fieldErrors: {}, fees: { ...fees, formError, at } })
-  const rows = readFeeRows(form)
-  const checks = validateFeeRows(rows)
-  if (checks.some((e) => Object.keys(e).length > 0)) {
-    // Nothing sent: give every row back as typed, with its problems.
-    return fail('Please fix the highlighted fee rows. Nothing was saved.', {
-      failed: rows.map((r, i) => ({ ...r, errors: checks[i] })),
-      refusals: [],
-    })
-  }
-
-  const college = await loadCollege(id)
-  const { puts, deletes } = planFeeChanges(rows, college.fees)
-  if (puts.length + deletes.length === 0) return fail('Nothing was changed.', { failed: [], refusals: [] })
-
-  const failed: FailedFee[] = []
-  const refusals: FeeRefusal[] = []
-  const path = (i: number) => ({ id: college.id, year: Number(rows[i].year) })
-
-  for (const i of [...puts, ...deletes]) {
-    const removing = rows[i].removed
-    const result = await safeCall(
-      removing
-        ? adminApi.DELETE('/admin/colleges/{id}/fees/{year}', { params: { path: path(i) } })
-        : adminApi.PUT('/admin/colleges/{id}/fees/{year}', { params: { path: path(i) }, body: bodyOf(rows[i]) }),
-    )
-    if (result.response.ok) continue
-    // Someone else already deleted that year: the goal is met.
-    if (removing && result.response.status === 404) continue
-    const failure = handleApiError(result)
-    if (result.response.status === 422) {
-      const sorted = sortFeeError(failure.formError, errorFields(result.error))
-      if ('refusal' in sorted) {
-        refusals.push({ year: path(i).year, removing, ...sorted.refusal })
-        failed.push({ ...rows[i], errors: {}, refused: true })
-      } else failed.push({ ...rows[i], errors: sorted.errors })
-    } else failed.push({ ...rows[i], errors: { row: failure.formError } })
-  }
-
-  const total = puts.length + deletes.length
-  if (failed.length === 0) return { ok: true, intent: 'fees', message: DONE.fees }
-  const done = total - failed.length
-  const formError =
-    done === 0
-      ? failed.length === 1
-        ? 'The fee change was not saved. See the highlighted row.'
-        : 'None of the fee changes were saved. See the highlighted rows.'
-      : `Saved ${done} of ${total} fee changes. The rest were not saved; see the highlighted rows.`
-  return fail(formError, { failed, refusals })
 }
 
 /**
@@ -334,13 +260,6 @@ export default function CollegeEdit({ loaderData, actionData }: Route.ComponentP
       <h2>Details</h2>
       <DetailsForm college={college} places={places} failure={failFor('save', 'ready')} />
 
-      <h2>Fees, year by year</h2>
-      <FeeEditor
-        college={college}
-        sources={sources}
-        result={failFor('fees')?.fees}
-      />
-
       {ranks && (
         <>
           <h2 style={{ marginTop: 32 }}>Closing ranks</h2>
@@ -408,7 +327,7 @@ function DetailsForm(props: { college: College; places: Opt[]; failure?: Failed 
   const busy = useNavigation().state !== 'idle'
   const row = college as unknown as Row
   const errors = failure?.fieldErrors ?? {}
-  const fields = [...commonFields(college.kind), ...(college.kind === 'INDIA' ? INDIA_FIELDS : [...ABROAD_FIELDS, ...ABROAD_MORE_FIELDS])]
+  const fields = [...commonFields(college.kind), ...FEE_FIELDS, ...(college.kind === 'INDIA' ? INDIA_FIELDS : [...ABROAD_FIELDS, ...ABROAD_MORE_FIELDS])]
   // The saved values. When they change (a successful save), put them back in the inputs with
   // resetForm(), which also gets the dropdowns right (a plain reset() did not). Status
   // actions and failed saves leave this unchanged, so anything still being typed is kept.
@@ -434,6 +353,10 @@ function DetailsForm(props: { college: College; places: Opt[]; failure?: Failed 
         Fields marked <strong>*</strong> are required. Only what you change is saved.
       </p>
       {commonFields(college.kind).map(input)}
+      <h3>Fee</h3>
+      <p className="hint">One figure for the whole course. Put the fee notice it comes from under Sources.</p>
+      {FEE_FIELDS.map(input)}
+      <FeeInRupees college={college} />
       {college.kind === 'INDIA' ? (
         <>
           <h3>India details</h3>
@@ -455,5 +378,25 @@ function DetailsForm(props: { college: College; places: Opt[]; failure?: Failed 
         {busy ? 'Saving…' : 'Save changes'}
       </button>
     </Form>
+  )
+}
+
+/** The saved fee converted to rupees by the API (never worked out in the browser). */
+function FeeInRupees({ college }: { college: College }) {
+  if (college.totalFee == null) return null
+  const foreign = college.feeCurrency !== 'INR'
+  return (
+    <p className="hint">
+      Saved: <strong>{localFee(college.totalFee, college.feeCurrency)}</strong>
+      {foreign && (
+        <>
+          {' '}= <strong>{inr(college.totalCourseFeeInr)}</strong>
+          {college.feeRateToInr == null
+            ? ` (there is no ${college.feeCurrency} exchange rate yet: add it on the Exchange rates page)`
+            : ` at ₹${college.feeRateToInr} per ${college.feeCurrency}`}
+        </>
+      )}
+      {college.feeCheckedAt && <> · checked on {showDate(college.feeCheckedAt)}</>}
+    </p>
   )
 }

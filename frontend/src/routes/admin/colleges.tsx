@@ -3,7 +3,7 @@ import { Form, Link, useFetcher, useLocation } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { CollegeStatusBadge } from '../../components/admin/colleges/components'
 import {
-  feeYears,
+  localFee,
   KIND_OPTIONS,
   inr,
   loadCountryOptions,
@@ -175,13 +175,15 @@ function Results(props: { first: CollegeListItem[]; firstCursor: string | null; 
                   <td>
                     <CollegeStatusBadge status={c.status} />
                   </td>
-                  <td className="hide-sm">{inr(c.totalCourseFeeInr)}</td>
-                  <td>
-                    {missing === 0 ? 'Complete' : `${missing} missing`}
-                    <span className="hint" style={{ display: 'block', margin: 0 }}>
-                      Fee years {feeYears(c.readiness)}
-                    </span>
+                  <td className="hide-sm">
+                    {inr(c.totalCourseFeeInr)}
+                    {c.feeCurrency && c.feeCurrency !== 'INR' && (
+                      <span className="hint" style={{ display: 'block', margin: 0 }}>
+                        {localFee(c.totalFee, c.feeCurrency)}
+                      </span>
+                    )}
                   </td>
+                  <td>{missing === 0 ? 'Complete' : `${missing} missing`}</td>
                 </tr>
               )
             })}

@@ -113,12 +113,13 @@ export function FieldInput(props: {
         className="input"
         name={f.name}
         type={f.kind === 'number' ? 'number' : f.name === 'url' ? 'url' : 'text'}
-        inputMode={f.kind === 'number' ? 'numeric' : undefined}
+        inputMode={f.kind === 'number' ? (f.step != null && f.step < 1 ? 'decimal' : 'numeric') : undefined}
         defaultValue={String(value)}
         required={f.required}
         maxLength={f.maxLength}
         min={f.min}
         max={f.max}
+        step={f.step}
         {...common}
       />
       <Notes id={id} f={f} error={error} />

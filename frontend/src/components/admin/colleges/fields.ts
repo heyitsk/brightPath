@@ -48,7 +48,7 @@ export function commonFields(kind: Kind): FieldDef[] {
       nullable: true,
       min: 1,
       max: 144,
-      hint: 'Whole course, internship included. Decides how many fee years are needed.',
+      hint: 'Whole course, internship included.',
     },
     { name: 'description', label: 'Description', kind: 'textarea', nullable: true, hint: 'In our own words. Never copied from another site.' },
     { name: 'websiteUrl', label: 'College website', kind: 'text', nullable: true, maxLength: 2000, hint: LINK_HINT },
@@ -56,6 +56,38 @@ export function commonFields(kind: Kind): FieldDef[] {
     { name: 'internalNotes', label: 'Staff notes', kind: 'textarea', nullable: true, hint: 'Never shown on the public site.' },
   ]
 }
+
+/**
+ * The whole-course fee (one figure, not year by year). The API works out the rupee value from the
+ * exchange rate; clearing the amount also clears the currency and date.
+ */
+export const FEE_FIELDS: FieldDef[] = [
+  {
+    name: 'totalFee',
+    label: 'Total course fee',
+    kind: 'number',
+    nullable: true,
+    min: 0,
+    step: 0.01,
+    hint: 'All years together: tuition + hostel + other, in the currency below. Empty = not recorded.',
+  },
+  {
+    name: 'feeCurrency',
+    label: 'Fee currency',
+    kind: 'text',
+    nullable: true,
+    maxLength: 3,
+    hint: '3-letter code such as INR, USD or RUB. Indian colleges use INR if left empty.',
+  },
+  {
+    name: 'feeCheckedAt',
+    label: 'Fee checked on',
+    kind: 'date',
+    nullable: true,
+    noFuture: true,
+    hint: 'Left empty, it becomes today whenever the fee or currency changes.',
+  },
+]
 
 export const INDIA_FIELDS: FieldDef[] = [
   { name: 'india.nmcRecognised', label: 'Recognised by NMC', kind: 'select', nullable: true, options: YES_NO, emptyLabel: NOT_CHECKED, value: (r) => triState(india(r)?.nmcRecognised) },
@@ -122,5 +154,6 @@ export const INTAKE = 'abroad.intakeMonths'
 /** Every FieldDef-driven field of a college of this kind (intake months are handled apart). */
 export const allFields = (kind: Kind): FieldDef[] => [
   ...commonFields(kind),
+  ...FEE_FIELDS,
   ...(kind === 'INDIA' ? INDIA_FIELDS : [...ABROAD_FIELDS, ...ABROAD_MORE_FIELDS]),
 ]

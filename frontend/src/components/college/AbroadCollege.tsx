@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties } from 'react'
 import { collegeLink } from '../../data/navigation'
 import { COMPARE_LIVE } from '../../features'
-import type { AbroadCollegePage, CollegePage } from '../../data/colleges'
+import type { AbroadCollegePage } from '../../data/colleges'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { TalkToCounsellor } from '../site/TalkToCounsellor'
@@ -11,7 +11,7 @@ import { Crumbs } from '../shared/Crumbs'
 import { HOME } from '../shared/home'
 import { Estimate } from '../shared/Estimate'
 import { FaqList } from '../shared/FaqList'
-import { collegeSources, COLLEGE_SOURCES_NOTE, feesChecked, sortedFees } from './college-data'
+import { collegeSources, COLLEGE_SOURCES_NOTE, feeSourceTitle, type Fee } from './college-data'
 import { SourcesList } from '../shared/SourcesList'
 import {
   checkedOn,
@@ -20,23 +20,26 @@ import {
   formatDate,
   formatInr,
   formatInrShort,
+  formatNumber,
   formatRate,
   MONTHS,
   NO_DATE,
   NOT_RECORDED,
 } from '../shared/format'
 
-type FeeLine = CollegePage['fees'][number]
 type Props = { college: AbroadCollegePage }
 
 const ownership = { GOVERNMENT: 'Public', PRIVATE: 'Private', DEEMED: 'Deemed', TRUST: 'Trust' } as const
 
-/** Fee lines are in the college's currency; the page shows rupees at the line's own rate. */
-const inr = (amount: number, line: FeeLine) => Math.round(amount * line.rateToInr)
+/** "at 88.50 per US dollar on 1 Oct 2026": how the fee was converted to rupees. */
+function conversion(fee: Fee): string {
+  const unit = currencyName(fee.currency)
+  const when = fee.rateAsOf ? ` on ${formatDate(fee.rateAsOf)}` : ` (rate ${NO_DATE})`
+  return `at ${formatRate(Number(fee.rateToInr))} per ${unit}${when}`
+}
 
-/** True when every line is in the same currency at the same rate, so one rate can be quoted. */
-const oneRate = (fees: FeeLine[]) =>
-  fees.length > 0 && fees.every((l) => l.currency === fees[0].currency && l.rateToInr === fees[0].rateToInr)
+/** The fee as the college quotes it, e.g. "37,800 USD". */
+const quoted = (fee: Fee) => `${formatNumber(Number(fee.total))} ${fee.currency}`
 
 /**
  * The NEET rule. Staff may set it as the "NEET UG" eligibility entry. Without one, it is the NMC
@@ -106,12 +109,11 @@ export function AbroadCollege({ college }: Props) {
 
 function Header({ college }: Props) {
   const p = college.abroad
-  const fees = college.fees
+  const fee = college.fee
   // The API sends no country code; this decorative line uses the first letters of the country slug.
   const code = (college.country?.slug ?? '').slice(0, 3).toUpperCase()
   const mrz = `COL<${code}<${college.slug.toUpperCase().replaceAll('-', '<')}<<${p.wdoms.id ?? ''}`.padEnd(44, '<')
-  const rate = fees[0]
-  const feeDate = feesChecked(fees)
+  const feeDate = fee?.checkedAt ?? null
   // Facts the API has no value for are left out of the line.
   const lead = [
     [college.city, college.country?.name].filter(Boolean).join(', '),
@@ -120,15 +122,9 @@ function Header({ college }: Props) {
   ]
     .filter(Boolean)
     .join(' · ')
-  let rateNote = 'No fee lines recorded yet'
-  if (rate && oneRate(fees) && rate.currency === 'INR') {
-    rateNote = `Tuition, hostel and fees for ${fees.length} years, in rupees`
-  } else if (rate && oneRate(fees)) {
-    const when = college.feeRatesAsOf ? ` on ${formatDate(college.feeRatesAsOf)}` : ` (rate ${NO_DATE})`
-    rateNote = `Tuition, hostel and fees for ${fees.length} years, at ${formatRate(rate.rateToInr)} per ${currencyName(rate.currency)}${when}`
-  } else if (rate) {
-    rateNote = `Tuition, hostel and fees for ${fees.length} years, at the rates shown in the fee table`
-  }
+  let rateNote = 'Fees not recorded yet'
+  if (fee && fee.currency === 'INR') rateNote = 'Tuition, hostel and other fees for the whole course, in rupees'
+  else if (fee) rateNote = `Tuition, hostel and other fees for the whole course (${quoted(fee)}), ${conversion(fee)}`
 
   return (
     <header className="c-head">
@@ -285,70 +281,45 @@ export function About({ text }: { text: string }) {
 }
 
 function Fees({ college }: Props) {
-  const lines = sortedFees(college.fees)
-  if (!lines.length) {
+  const fee = college.fee
+  if (!fee) {
     return (
       <>
-        <h2>Fees, year by year</h2>
+        <h2>Fees, whole course</h2>
         <p>Fees not recorded yet.</p>
       </>
     )
   }
-  const first = lines[0]
-  const total = lines.reduce((sum, l) => sum + Number(l.totalInr), 0)
-  const checked = feesChecked(lines)
-  const unit = currencyName(first.currency)
-  const when = college.feeRatesAsOf ? ` on ${formatDate(college.feeRatesAsOf)}` : ` (rate ${NO_DATE})`
-  let converted = 'Amounts are in rupees.'
-  if (oneRate(lines) && first.currency !== 'INR') {
-    converted = `Amounts are converted from ${unit}s at ${formatRate(first.rateToInr)} per ${unit}${when}.`
-  } else if (!oneRate(lines)) {
-    converted = `Amounts are converted to rupees at each line's own rate${when}.`
-  }
+  const foreign = fee.currency !== 'INR'
+  const source = feeSourceTitle(college) ?? 'college fee notice'
 
   return (
     <>
-      <h2>Fees, year by year</h2>
+      <h2>Fees, whole course</h2>
       <div className="tbl-wrap">
         <table className="fees-tbl">
-          <thead>
-            <tr>
-              <th>Year</th>
-              <th className="r">Tuition</th>
-              <th className="r hide-sm">Hostel</th>
-              <th className="r hide-sm">Other</th>
-              <th className="r">Total</th>
-            </tr>
-          </thead>
           <tbody>
-            {lines.map((l) => (
-              <tr key={String(l.yearNumber)}>
-                <td>Year {Number(l.yearNumber)}</td>
-                <td className="r">{formatInr(inr(l.tuition, l))}</td>
-                <td className="r hide-sm">{formatInr(inr(l.hostel, l))}</td>
-                <td className="r hide-sm">{formatInr(inr(l.other, l))}</td>
-                <td className="r">
-                  <b>{formatInr(Number(l.totalInr))}</b>
-                </td>
+            {foreign && (
+              <tr>
+                <td>As the college quotes it</td>
+                <td className="r">{quoted(fee)}</td>
               </tr>
-            ))}
+            )}
             <tr>
               <td>
-                <b>Whole course</b>
+                <b>In rupees</b>
               </td>
-              <td className="r" />
-              <td className="r hide-sm" />
-              <td className="r hide-sm" />
               <td className="r">
-                <b>{formatInr(total)}</b>
+                <b>{formatInr(Number(fee.totalInr))}</b>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
       <p className="tbl-note">
-        Total includes hostel and other fees. {converted} Source: {first.source?.title ?? 'college fee notice'}, {checkedOn(checked)}. Food,
-        flights and visa are not included.
+        Tuition, hostel and other college fees for every year of the course, added up.{' '}
+        {foreign ? `Converted ${conversion(fee)}.` : 'Amounts are in rupees.'} Source: {source}, {checkedOn(fee.checkedAt)}. Food, flights and
+        visa are not included.
       </p>
       <Estimate lead="Fees can change." />
     </>

@@ -61,7 +61,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
       { title: `${college.name}, ${country}: MBBS fees and recognition` },
       {
         name: 'description',
-        content: `${college.name} in ${college.city}, ${country}. WDOMS listing, NMC 2021 rules check, NMC alerts and fees year by year${total}. Each fact shows the date it was checked.`,
+        content: `${college.name} in ${college.city}, ${country}. WDOMS listing, NMC 2021 rules check, NMC alerts and the whole-course fee${total}. Each fact shows the date it was checked.`,
       },
     ]
   }

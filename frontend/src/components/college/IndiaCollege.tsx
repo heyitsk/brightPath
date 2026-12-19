@@ -10,7 +10,7 @@ import { Estimate } from '../shared/Estimate'
 import { FaqList } from '../shared/FaqList'
 import { About } from './AbroadCollege'
 import { ClosingRanks } from './ClosingRanks'
-import { collegeSources, COLLEGE_SOURCES_NOTE, feesChecked, sortedFees } from './college-data'
+import { collegeSources, COLLEGE_SOURCES_NOTE, feeSourceTitle } from './college-data'
 import { SourcesList } from '../shared/SourcesList'
 import { checkedOn, formatDate, formatInr, formatInrShort, NO_DATE, NOT_RECORDED } from '../shared/format'
 
@@ -208,8 +208,8 @@ function Header({ college }: Props) {
 }
 
 function Fees({ college }: Props) {
-  const lines = sortedFees(college.fees)
-  if (!lines.length) {
+  const fee = college.fee
+  if (!fee) {
     return (
       <>
         <h2>Fees</h2>
@@ -217,55 +217,24 @@ function Fees({ college }: Props) {
       </>
     )
   }
-  const first = lines[0]
-  // Full years are identical; the last line may be a part year, so it is left out of the comparison.
-  const sameEveryYear = lines.slice(0, -1).every((l) => l.tuition === first.tuition && l.hostel === first.hostel && l.other === first.other)
-  const sum = (key: 'tuition' | 'hostel' | 'other') => lines.reduce((s, l) => s + l[key], 0)
-  // Tuition always shows; hostel and other fees only when some year charges them.
-  const rows = (
-    [
-      ['Tuition', 'tuition'],
-      ['Hostel', 'hostel'],
-      ['Other college fees', 'other'],
-    ] as const
-  ).filter(([, key]) => key === 'tuition' || lines.some((l) => l[key] !== 0))
-  const years = lines.length
-
   return (
     <>
       <h2>Fees</h2>
       <div className="tbl-wrap">
         <table>
-          <thead>
-            <tr>
-              <th>Fee</th>
-              <th className="r">{sameEveryYear ? 'Per year' : 'Year 1'}</th>
-              <th className="r">Whole course</th>
-            </tr>
-          </thead>
           <tbody>
-            {rows.map(([label, key]) => (
-              <tr key={key}>
-                <td>{label}</td>
-                <td className="r">{formatInr(first[key])}</td>
-                <td className="r">{formatInr(sum(key))}</td>
-              </tr>
-            ))}
             <tr>
               <td>
-                <b>Total</b>
+                <b>Whole course</b>
               </td>
               <td className="r">
-                <b>{formatInr(Number(first.totalInr))}</b>
-              </td>
-              <td className="r">
-                <b>{formatInr(lines.reduce((s, l) => s + Number(l.totalInr), 0))}</b>
+                <b>{formatInr(Number(fee.totalInr))}</b>
               </td>
             </tr>
           </tbody>
           <caption>
-            Source: {first.source?.title ?? 'college fee notice'}, {checkedOn(feesChecked(lines))}. Whole course adds {years}{' '}
-            {years === 1 ? 'year' : 'years'}.
+            Tuition, hostel and other college fees for every year of the course, added up. Source: {feeSourceTitle(college) ?? 'college fee notice'},{' '}
+            {checkedOn(fee.checkedAt)}.
           </caption>
         </table>
       </div>

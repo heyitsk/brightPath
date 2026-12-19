@@ -90,8 +90,8 @@ export function inr(v: string | number | null | undefined): string {
   return n == null ? 'Not available yet' : formatInr(n)
 }
 
-/** "x of y" fee years; y is unknown until the course length is set. */
-export function feeYears(r: { feeYearsFilled: string | number; feeYearsRequired: string | number | null }) {
-  const need = num(r.feeYearsRequired)
-  return `${num(r.feeYearsFilled) ?? 0} of ${need ?? '?'}`
+/** "4,500,000 INR" / "37,800.5 USD": the fee as the college quotes it; "Not recorded" while there is none. */
+export function localFee(total: string | number | null | undefined, currency: string | null | undefined): string {
+  const n = num(total)
+  return n == null || !currency ? 'Not recorded' : `${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${currency}`
 }
