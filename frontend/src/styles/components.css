@@ -250,7 +250,7 @@ p a>svg,li a>svg,dd a>svg,.callout a>svg,span a>svg{display:inline-block;vertica
 .explore:hover .mega,.explore:focus-within .mega,.menu-open .mega{display:block}
 .explore:hover .explore-btn svg:last-child,.menu-open .explore-btn svg:last-child{transform:rotate(180deg)}
 .mega-in{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;padding-top:28px;padding-bottom:28px}
-.mega-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px}
+.mega-head{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:6px 10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px}
 .mega-head h2{font-size:1.125rem;display:flex;align-items:center;gap:8px;font-variation-settings:"wdth" 92}
 .mega-head span{font-size:.875rem;color:var(--muted)}
 .mega-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px}
@@ -263,7 +263,7 @@ p a>svg,li a>svg,dd a>svg,.callout a>svg,span a>svg{display:inline-block;vertica
 .mega-col li a:hover{color:var(--violet);text-decoration:underline}
 .mega-all{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-weight:650;font-size:.875rem;color:var(--violet)}
 .mega-next{margin:18px 0 0;font-size:.875rem;color:var(--muted)}
-.mega-india{border-left:1px solid var(--line);padding-left:32px}
+.mega-india{border-left:1px solid var(--line);padding-left:32px;flex:0 0 330px} /* .cover .wrap makes .mega-in flex, so the grid's 330px column never applies; without this the column shrinks and the head wraps */
 .mega-states{margin-bottom:18px!important}
 .mega-states a{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dotted var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:.9375rem}
 .mega-states a span{font-weight:400;color:var(--muted);font-size:.8125rem}
@@ -293,14 +293,14 @@ p a>svg,li a>svg,dd a>svg,.callout a>svg,span a>svg{display:inline-block;vertica
 
 /* two-bar header and dropdown panels: site.css lines 358-386 */
 /* two-bar header */
-.topbar{background:#0d1a38;color:var(--cover-muted);font-size:.875rem;display:none}
+.topbar{background:linear-gradient(90deg,var(--topbar-1) 0%,var(--topbar-2) 60%,var(--topbar-3) 100%);color:var(--ink);font-size:.875rem;display:none}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
-.topbar a{color:var(--cover-ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;font-weight:550}
-.topbar a:hover{color:var(--foil)}
+.topbar a{color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;font-weight:550}
+.topbar a:hover{text-decoration:underline;text-underline-offset:3px}
 .tools{display:flex;gap:2px;margin-left:-10px}
 .top-contact{display:flex;align-items:center;gap:2px}
-.top-contact .top-cta{background:var(--action);color:#fff;border-radius:var(--r);min-height:30px;margin-left:8px;padding:0 12px;font-weight:650}
-.top-contact .top-cta:hover{background:var(--action-hover);color:#fff}
+.top-contact .top-cta{background:transparent;border:1.5px solid var(--ink);color:var(--ink);border-radius:999px;min-height:30px;margin-left:8px;padding:0 14px;font-weight:650}
+.top-contact .top-cta:hover{background:var(--ink);color:#fff;text-decoration:none}
 @media (min-width:1080px){.topbar{display:block}.cover .cover-call{display:none}}
 .drop{position:static}
 .drop-btn{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 9px;background:none;border:0;color:var(--cover-ink);font:inherit;font-size:.9375rem;font-weight:550;cursor:pointer;border-radius:var(--r);white-space:nowrap}
