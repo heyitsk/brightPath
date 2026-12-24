@@ -11,6 +11,9 @@ export type Kind = College['kind']
 export type Status = College['status']
 export type Purpose = College['sources'][number]['purpose']
 
+/** The drafts "Mark all ready" would make live. */
+export type BulkReady = Ok<paths['/admin/colleges/bulk-ready']['get']>
+
 export type Create = Body<paths['/admin/colleges']['post']>
 export type Update = Body<paths['/admin/colleges/{id}']['patch']>
 export type SourceLinkCreate = Body<paths['/admin/colleges/{id}/sources']['post']>

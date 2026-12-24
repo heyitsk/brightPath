@@ -14,7 +14,7 @@ import {
   rejectUnknownFields,
 } from "./college.schemas";
 import {
-  addSourceLink, archiveCollege, createCollege, deleteCollege, getCollege, listColleges, markReady, moveToDraft, removeSourceLink, replaceFaqs, updateCollege, updateSourceLink,
+  addSourceLink, archiveCollege, bulkMarkReady, createCollege, deleteCollege, getCollege, listColleges, markReady, moveToDraft, previewBulkReady, removeSourceLink, replaceFaqs, updateCollege, updateSourceLink,
 } from "./college.service";
 import { dateInput } from "../reference/reference.schemas";
 
@@ -65,6 +65,28 @@ export const collegeAdminRoutes = new Elysia({ tags: ["Admin · Colleges"] })
       response: { 201: Detail, ...errorResponses(401, 403, 422) },
     },
   )
+  // ---- mark ready in bulk ----
+  .get("/admin/colleges/bulk-ready", () => previewBulkReady(), {
+    detail: {
+      summary: "Preview marking all complete drafts ready",
+      description: "Every draft with nothing missing (the same check as Mark ready), A to Z, and how many drafts are still incomplete. Covers all drafts, whatever filter the list shows. Nothing is changed." + note,
+    },
+    response: {
+      200: t.Object({
+        items: t.Array(t.Object({ id: t.String({ format: "uuid" }), name: t.String(), city: t.String(), place: t.Union([t.String(), t.Null()], { description: "State or country" }) })),
+        incomplete: t.Integer({ description: "Drafts that would stay drafts because a required detail is missing" }),
+      }),
+      ...errorResponses(401, 403),
+    },
+  })
+  .post("/admin/colleges/bulk-ready", ({ staff, body }) => bulkMarkReady(staff, body.expectedCount), {
+    body: t.Object({ expectedCount: t.Integer({ minimum: 0, description: "How many colleges the preview listed" }) }),
+    detail: {
+      summary: "Mark all complete drafts ready (publish)",
+      description: "Makes every draft with nothing missing live in one step; incomplete drafts and archived colleges are left alone. If the number of complete drafts is no longer `expectedCount`, nothing is changed and the answer is 409: load the preview again." + note,
+    },
+    response: { 200: t.Object({ marked: t.Integer(), incomplete: t.Integer({ description: "Drafts left as drafts" }) }), ...errorResponses(401, 403, 409, 422) },
+  })
   .get("/admin/colleges/:id", async ({ params }) => ({ college: await getCollege(params.id) }), {
     params: idParam,
     detail: {

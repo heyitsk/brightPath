@@ -266,6 +266,64 @@ describe("Mark ready: nothing incomplete goes live", () => {
   });
 });
 
+describe("mark all complete drafts ready", () => {
+  const bulk = (h: H, expectedCount?: number) =>
+    expectedCount === undefined ? call("/admin/colleges/bulk-ready", { headers: h }) : call("/admin/colleges/bulk-ready", { method: "POST", headers: h, json: { expectedCount } });
+  const statuses = async () => Object.fromEntries((await prisma.college.findMany()).map((c) => [c.name, c.status]));
+
+  test("complete drafts go live together; incomplete, archived and sample ones do not", async () => {
+    const h = await as();
+    await addRate();
+    const src = await newSource(h);
+    const ids: Record<string, string> = {};
+    for (const name of ["Beta", "Alpha", "Old", "Mock"]) {
+      ids[name] = (await createAbroad(h, { name })).id;
+      await completeAbroad(h, ids[name]!, src);
+    }
+    await createAbroad(h, { name: "Incomplete" });
+    await call(`/admin/colleges/${ids.Old}/archive`, { method: "POST", headers: h });
+    const batch = await prisma.importBatch.create({ data: { kind: "MOCK_SAMPLE", filename: "mock", fileSha256: "x", status: "COMMITTED" } });
+    await prisma.college.update({ where: { id: ids.Mock }, data: { importBatchId: batch.id } });
+    await prisma.college.update({ where: { id: ids.Alpha }, data: { totalCourseFeeInr: null } }); // a stale rupee total is refreshed
+
+    const p = await bulk(h);
+    expect(p.status).toBe(200);
+    expect(p.body as any).toEqual({ items: [{ id: ids.Alpha, name: "Alpha", city: "Kazan", place: "Russia" }, { id: ids.Beta, name: "Beta", city: "Kazan", place: "Russia" }], incomplete: 1 });
+    expect((await statuses()).Alpha).toBe("DRAFT"); // the preview writes nothing
+
+    const r = await bulk(h, 2);
+    expect(r.status).toBe(200);
+    expect(r.body as any).toEqual({ marked: 2, incomplete: 1 });
+    expect(await statuses()).toEqual({ Alpha: "READY", Beta: "READY", Old: "ARCHIVED", Mock: "DRAFT", Incomplete: "DRAFT" });
+    const alpha = await prisma.college.findUniqueOrThrow({ where: { id: ids.Alpha } });
+    expect(alpha.readyAt).not.toBeNull();
+    expect(alpha.totalCourseFeeInr).toBe(FEE_INR);
+    for (const n of ["Alpha", "Beta"]) expect(await auditCount("college.ready", ids[n])).toBe(1);
+    expect((await bulk(h, 0)).body as any).toEqual({ marked: 0, incomplete: 1 });
+  });
+
+  test("nothing changes when the list is no longer what was confirmed; two clicks at once publish once", async () => {
+    const h = await as();
+    await addRate();
+    const { id } = await createAbroad(h);
+    await completeAbroad(h, id, await newSource(h));
+    const r = await bulk(h, 2);
+    expect(r.status).toBe(409);
+    expect((r.body as any).error.message).toContain("1 college is complete now, not 2");
+    expect((await statuses())["Kazan Sample University"]).toBe("DRAFT");
+    const both = await Promise.all([bulk(h, 1), bulk(h, 1)]);
+    expect(both.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect(await auditCount("college.ready", id)).toBe(1);
+  });
+
+  test("counsellors cannot use it, and the count is required", async () => {
+    const c = await as("COUNSELLOR");
+    expect((await bulk(c)).status).toBe(403);
+    expect((await bulk(c, 0)).status).toBe(403);
+    expect((await call("/admin/colleges/bulk-ready", { method: "POST", headers: await as(), json: {} })).status).toBe(422);
+  });
+});
+
 describe("a live college can never be edited into an incomplete state", () => {
   test("clearing a required field, the fee or the last source is refused and nothing is saved", async () => {
     const h = await as();
