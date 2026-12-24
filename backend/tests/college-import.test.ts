@@ -389,3 +389,54 @@ describe("everything an Indian college needs to go live (D-294)", () => {
     expect(await only()).toMatchObject({ description: "A public university.", indiaProfile: null, sourceLinks: [{ purpose: "OTHER", source: { kind: "OTHER", url: "https://example.edu/" } }] });
   });
 });
+
+describe("everything a foreign college needs to go live (D-296)", () => {
+  const BASE = "Country,College,City,Ownership,Description,Course length (months),Total fee,Fee currency,Teaching language,Intake,Source link,Source checked on";
+  const SIX = "WDOMS listing,WDOMS checked on,Course length meets NMC 2021,Taught in English for NMC 2021,Internship meets NMC 2021,NMC 2021 checked on";
+  const facts = "Russia,Altai State Medical University,Barnaul,Government,A public university.,72,39000,USD,English,Sep,https://example.edu/fees,2026-12-01";
+  const save = async (a: Awaited<ReturnType<typeof actor>>, text: string) => {
+    const up = await createImport(a, "COLLEGES", "x.csv", csv(text));
+    if (up.preview.canSave) await commitImport(a, up.batch.id);
+    return up.preview;
+  };
+  const profile = () => prisma.collegeAbroadProfile.findFirstOrThrow();
+  const abroad = (v: Partial<CollegeRow["v"]>, line: number) => row({ name: `College ${line}`, ...v }, line);
+
+  test("the six columns complete a draft saved without them, and it can be marked ready; a third upload changes nothing", async () => {
+    const a = await actor();
+    await prisma.fxRate.create({ data: { currency: "USD", rateToInr: 88.5, asOf: new Date("2026-11-01") } });
+    await save(a, `${BASE}\n${facts}\n`);
+    const { id } = await prisma.college.findFirstOrThrow();
+    expect((await getCollege(id)).readiness.missing.map((m) => m.path)).toEqual(["abroad.wdomsListed", "abroad.wdomsCheckedAt", "abroad.nmcLengthOk", "abroad.nmcEnglishOk", "abroad.nmcInternshipOk", "abroad.nmcCheckedAt"]);
+    const full = `${BASE},${SIX}\n${facts},Listed,2026-12-02,Yes,Yes,No,03/12/2026\n`;
+    const p = await save(a, full);
+    expect(p.ignoredColumns).toEqual([]);
+    expect(p.items[0]).toMatchObject({ action: "UPDATE", warnings: [] });
+    expect(p.items[0]!.changes.map((c) => c.uploaded)).toEqual(["LISTED", "2026-12-02", "Yes", "Yes", "No", "2026-12-03"]);
+    expect(await profile()).toMatchObject({ wdomsListed: "LISTED", wdomsCheckedAt: new Date("2026-12-02"), nmcLengthOk: true, nmcEnglishOk: true, nmcInternshipOk: false, nmcCheckedAt: new Date("2026-12-03") });
+    expect((await markReady(a, id)).status).toBe("READY");
+    expect(await save(a, full)).toMatchObject({ canSave: false, counts: { SKIP: 1 }, warningsCount: 0 });
+  });
+
+  test("stored answers are kept, and the file's dates are not put beside them", async () => {
+    const a = await actor();
+    await save(a, `Country,College,City,${SIX}\nRussia,Altai State Medical University,Barnaul,Not listed,,No,,,\n`);
+    const p = await save(a, `Country,College,City,${SIX}\nRussia,Altai State Medical University,Barnaul,Listed,2026-12-02,Yes,Yes,Yes,2026-12-02\n`);
+    const w = p.items[0]!.warnings.join(" ");
+    expect(w).toContain('stored WDOMS listing "NOT_LISTED"');
+    expect(w).toContain('stored Course length meets NMC 2021 "No"');
+    expect(await profile()).toMatchObject({ wdomsListed: "NOT_LISTED", wdomsCheckedAt: null, nmcLengthOk: false, nmcEnglishOk: true, nmcInternshipOk: true, nmcCheckedAt: null });
+  });
+
+  test("unchecked answers stay empty, dates without their answers are ignored, bad values are errors, Indian rows ignore the columns", async () => {
+    const plan = await planCollegeRows([
+      abroad({ wdomsListed: "Not checked", wdomsChecked: "2026-12-02", nmcLength: "Yes", nmc2021Checked: "2026-12-02" }, 2),
+      abroad({ wdomsListed: "Maybe", nmcEnglish: "Partly", wdomsChecked: "soon" }, 3),
+      { line: 4, v: { state: "Goa", name: "Goa College", city: "Panaji", wdomsListed: "Listed", nmcLength: "Yes" } },
+    ]);
+    expect(plan.items[0]!.apply!.abroad).toEqual({ nmcLengthOk: true });
+    expect(plan.items[0]!.warnings).toHaveLength(3);
+    for (const part of ['WDOMS listing "Maybe"', 'Taught in English for NMC 2021 "Partly"', "WDOMS checked on"]) expect(plan.items[1]!.message).toContain(part);
+    expect(plan.items[2]!.warnings).toEqual([expect.stringContaining("only apply to foreign colleges")]);
+  });
+});
