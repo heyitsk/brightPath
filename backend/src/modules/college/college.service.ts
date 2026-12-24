@@ -429,6 +429,57 @@ function failNotReady(missing: Missing[]): never {
   );
 }
 
+// ---- mark ready in bulk (D-295) ----
+
+/** Every draft, split by the same check as `markReady`. Development sample colleges are never offered. */
+async function splitDrafts(db: Db) {
+  const [rows, rates] = await Promise.all([
+    db.college.findMany({ where: { status: "DRAFT" }, include: { ...listInclude, importBatch: { select: { kind: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    loadRates(db),
+  ]);
+  const drafts = rows.filter((c) => c.importBatch?.kind !== "MOCK_SAMPLE");
+  const complete = drafts.filter((c) => readinessOf(c, c._count.sourceLinks, rates).missing.length === 0);
+  return { complete, incomplete: drafts.length - complete.length };
+}
+
+/** What "Mark all ready" would do now. Writes nothing. */
+export async function previewBulkReady() {
+  const { complete, incomplete } = await splitDrafts(prisma);
+  return { items: complete.map((c) => ({ id: c.id, name: c.name, city: c.city, place: c.state?.name ?? c.country?.name ?? null })), incomplete };
+}
+
+/**
+ * Makes every complete draft live, all or nothing. `expectedCount` is the number the person confirmed: if the drafts changed
+ * since then, nothing is saved, so nobody publishes a college they were not shown.
+ */
+export async function bulkMarkReady(actor: AuditActor, expectedCount: number) {
+  return prisma.$transaction(
+    async (tx) => {
+      // Two people pressing the button at once: the second waits here, then finds nothing left to do.
+      await tx.$queryRaw`SELECT "id" FROM "colleges" WHERE "status" = 'DRAFT' ORDER BY "id" FOR UPDATE`;
+      const { complete, incomplete } = await splitDrafts(tx);
+      if (complete.length !== expectedCount) {
+        throw AppError.conflict(`The list has changed: ${complete.length} ${complete.length === 1 ? "college is" : "colleges are"} complete now, not ${expectedCount}. Nothing was changed. Check the list and try again.`);
+      }
+      const ids = complete.map((c) => c.id);
+      if (ids.length) {
+        await recalcCourseTotals(tx, ids);
+        const totals = new Map((await tx.college.findMany({ where: { id: { in: ids } }, select: { id: true, totalCourseFeeInr: true } })).map((c) => [c.id, c.totalCourseFeeInr]));
+        await tx.college.updateMany({ where: { id: { in: ids } }, data: { status: "READY", readyAt: new Date() } });
+        // One audit row per college, as when it is marked ready on its own.
+        await tx.auditLog.createMany({
+          data: ids.map((id) => ({
+            actorId: actor.id, actorEmail: actor.email, ipHash: actor.ipHash ?? null, action: "college.ready", entityType: "College", entityId: id,
+            before: { status: "DRAFT" }, after: { status: "READY", totalCourseFeeInr: totals.get(id) ?? null, bulk: true },
+          })),
+        });
+      }
+      return { marked: ids.length, incomplete };
+    },
+    { timeout: 60_000, maxWait: 10_000 },
+  );
+}
+
 /** Takes a live or archived college back to draft (no longer public). */
 export async function moveToDraft(actor: AuditActor, id: string) {
   const before = await loadFull(prisma, id);

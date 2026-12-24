@@ -62,9 +62,16 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   return { data, countries, states, query, saved: sp.get('saved') }
 }
 
+/** The toast after a redirect here: `deleted`, or `ready-12` when 12 colleges were marked ready at once. */
+function savedMessage(saved: string | null) {
+  if (saved === 'deleted') return success('College deleted.')
+  const marked = /^ready-(\d+)$/.exec(saved ?? '')
+  return marked ? success(`${formatNumber(Number(marked[1]))} ${marked[1] === '1' ? 'college is' : 'colleges are'} now live.`) : null
+}
+
 export default function Colleges({ loaderData }: Route.ComponentProps) {
   const { data, countries, states, query, saved } = loaderData
-  useResultToast(saved, saved === 'deleted' ? success('College deleted.') : null)
+  useResultToast(saved, savedMessage(saved))
   const { search } = useLocation()
   const filtered = Object.keys(query).length > 0
   // The inputs are uncontrolled, so put the URL's values back in after each navigation
@@ -95,6 +102,11 @@ export default function Colleges({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHead title="Colleges" action={{ to: '/admin/colleges/new', label: 'New college' }} />
+      <p style={{ margin: '12px 0 0' }}>
+        <Link className="btn btn-secondary" to="/admin/colleges/mark-ready">
+          Mark all complete colleges ready
+        </Link>
+      </p>
 
       <Form method="get" className="adm-filters" ref={formRef}>
         <div className="field" style={{ ...FIELD_STYLE, flexBasis: 180 }}>

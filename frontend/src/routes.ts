@@ -48,6 +48,7 @@ export default [
     route('neet/:year/publish', 'routes/admin/neet-publish.tsx'),
     route('colleges', 'routes/admin/colleges.tsx'),
     route('colleges/new', 'routes/admin/colleges-new.tsx'),
+    route('colleges/mark-ready', 'routes/admin/colleges-ready.tsx'),
     route('colleges/:id', 'routes/admin/college-edit.tsx'),
     route('colleges/:id/delete', 'routes/admin/college-delete.tsx'),
     route('fx-rates', 'routes/admin/fx-rates.tsx'),
