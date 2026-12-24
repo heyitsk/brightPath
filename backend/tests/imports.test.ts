@@ -99,6 +99,7 @@ describe("templates", () => {
     expect(t.headers.get("content-type")).toContain("text/csv");
     expect(t.headers.get("content-disposition")).toContain("colleges-template.csv");
     expect(t.text.split("\r\n")[0]).toContain("Course length (months),Total fee,Fee currency,Fee checked on");
+    expect(t.text.split("\r\n")[0]).toContain("Description,NMC recognised,NMC checked on,Source link,Source checked on");
 
     const up = await upload(h, "COLLEGES", csv(t.text), "template.csv");
     expect(up.status).toBe(201);
@@ -154,7 +155,7 @@ describe("the upload -> preview -> save workflow", () => {
     await newCollege(h, "Altai State Medical University");
     expect(body(await call(`/admin/imports/${id}`, { headers: h })).preview.counts).toMatchObject({ CREATE: 0, UNCHANGED: 1 });
     const saved = await commit(h, id);
-    expect(body(saved).result).toEqual({ created: 0, updated: 0, feesSet: 0 });
+    expect(body(saved).result).toEqual({ created: 0, updated: 0, feesSet: 0, sourcesLinked: 0 });
     expect(await prisma.college.count()).toBe(1);
   });
 
@@ -172,7 +173,7 @@ describe("the upload -> preview -> save workflow", () => {
     expect(await prisma.college.count()).toBe(0);
 
     const ok = await commit(h, id, { skipBadRows: true });
-    expect(body(ok).result).toEqual({ created: 2, updated: 0, feesSet: 0 });
+    expect(body(ok).result).toEqual({ created: 2, updated: 0, feesSet: 0, sourcesLinked: 0 });
     const detail = body(await call(`/admin/imports/${id}`, { headers: h }));
     expect(detail.errors).toEqual([{ line: 3, label: "Bad One", message: expect.stringContaining("Atlantis") }]); // kept as a record
   });
@@ -278,7 +279,7 @@ describe("total fee column of the college upload (D-293)", () => {
     expect(await prisma.college.count()).toBe(0);
 
     const saved = await commit(h, body(up).batch.id);
-    expect(body(saved).result).toEqual({ created: 2, updated: 0, feesSet: 2 });
+    expect(body(saved).result).toEqual({ created: 2, updated: 0, feesSet: 2, sourcesLinked: 0 });
     const kazan = await prisma.college.findFirstOrThrow({ where: { name: "Kazan Sample University" } });
     expect(await feeOf(kazan.id)).toEqual({ totalFee: 37800, feeCurrency: "USD", feeCheckedAt: "2026-11-01", totalCourseFeeInr: Math.round(37800 * 88.5) });
     const pune = await prisma.college.findFirstOrThrow({ where: { name: "Pune Sample College" } });

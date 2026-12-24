@@ -4,6 +4,7 @@ import { prisma } from "../src/lib/prisma";
 import { slugify, slugifyShort } from "../src/lib/slug";
 import { COLLEGE_NEEDS, COLLEGE_SHEETS, COLLEGE_SPEC, collegeHeaderOk, planCollegeRows, type CollegeRow } from "../src/modules/college/college-import";
 import { MAX_ROWS, extractRecords, parseAmount, parseCheckedDate, parseMonths, parseWholeNumber, readTable } from "../src/modules/imports/table";
+import { getCollege, markReady } from "../src/modules/college/college.service";
 import { commitImport, createImport } from "../src/modules/imports/imports.service";
 import { seedReferenceData } from "../prisma/seed/reference";
 import { cleanup, createStaff } from "./admin-helpers";
@@ -231,8 +232,8 @@ describe("saving: createImport + commitImport", () => {
     expect(preview).toMatchObject({ totalRows: 2, canSave: true, hasErrors: false, counts: { CREATE: 2 } });
     expect(await prisma.college.count()).toBe(0);
     const saved = await commitImport(a, batch.id);
-    expect(saved.result).toEqual({ created: 2, updated: 0, feesSet: 0 });
-    expect(saved.batch).toMatchObject({ status: "COMMITTED", result: { created: 2, updated: 0, feesSet: 0 } });
+    expect(saved.result).toEqual({ created: 2, updated: 0, feesSet: 0, sourcesLinked: 0 });
+    expect(saved.batch).toMatchObject({ status: "COMMITTED", result: { created: 2, updated: 0, feesSet: 0, sourcesLinked: 0 } });
 
     const colleges = await prisma.college.findMany({ include: { abroadProfile: true, country: true }, orderBy: { name: "asc" } });
     for (const c of colleges) {
@@ -310,5 +311,81 @@ describe("saving: createImport + commitImport", () => {
     const saved = await commitImport(a, batch.id, { skipBadRows: true });
     expect(saved.result.created).toBe(1);
     expect(await prisma.college.count()).toBe(1);
+  });
+});
+
+describe("everything an Indian college needs to go live (D-294)", () => {
+  // The headings and values of the client's real file.
+  const HEAD = "State,College,City,Ownership,Course length (months),MBBS seats,Hospital,Total fee";
+  const DETAILS = "Description,NMC recognised,NMC checked on,Source link,Source checked on";
+  const LINK = "https://nmc.org.in/whats-new/download/1870";
+  const facts = (name: string) => `Maharashtra,${name},Pune,Trust,66,150,Sample Hospital,7260000`;
+  const save = async (a: Awaited<ReturnType<typeof actor>>, text: string) => {
+    const up = await createImport(a, "COLLEGES", "in.csv", csv(text));
+    return { ...up, saved: up.preview.canSave ? await commitImport(a, up.batch.id) : null };
+  };
+  const only = () => prisma.college.findFirstOrThrow({ include: { indiaProfile: true, sourceLinks: { include: { source: true } } } });
+
+  test("one upload is enough to mark the college ready", async () => {
+    const a = await actor();
+    const { preview, saved } = await save(a, `${HEAD},${DETAILS}\n${facts("One")},A trust-run college.,Yes,2026-12-15,${LINK},15/12/2026\n${facts("Two")},Another college.,Yes (by Act of Parliament),2026-12-15,${LINK},2026-12-15\n`);
+    expect(preview.ignoredColumns).toEqual([]);
+    expect(saved!.result).toEqual({ created: 2, updated: 0, feesSet: 2, sourcesLinked: 2 });
+    const c = await prisma.college.findFirstOrThrow({ where: { name: "One" }, include: { indiaProfile: true, sourceLinks: true } });
+    expect(c).toMatchObject({ status: "DRAFT", description: "A trust-run college.", indiaProfile: { nmcRecognised: true, nmcRecognitionCheckedAt: new Date("2026-12-15") } });
+    expect(c.sourceLinks).toMatchObject([{ purpose: "NMC_RECOGNITION", checkedAt: new Date("2026-12-15"), checkedById: a.id }]);
+    expect(await prisma.source.findMany({ where: { url: LINK } })).toMatchObject([{ kind: "NMC", title: "nmc.org.in", createdById: a.id }]); // shared, not one per college
+    expect((await getCollege(c.id)).readiness).toEqual({ canMarkReady: true, missing: [] });
+    expect((await markReady(a, c.id)).status).toBe("READY");
+  });
+
+  test("uploading again with the new columns completes the drafts saved without them; a third upload changes nothing", async () => {
+    const a = await actor();
+    await save(a, `${HEAD}\n${facts("One")}\n`);
+    expect((await getCollege((await only()).id)).readiness.missing.map((m) => m.path)).toEqual(["description", "india.nmcRecognised", "india.nmcRecognitionCheckedAt", "sources"]);
+    const full = `${HEAD},${DETAILS}\n${facts("One")},A trust-run college.,Yes,2026-12-15,${LINK},2026-12-15\n`;
+    const { preview, saved } = await save(a, full);
+    expect(preview.items[0]).toMatchObject({ action: "UPDATE", warnings: [] });
+    expect(preview.items[0]!.changes).toEqual([
+      { field: "description", current: null, uploaded: "A trust-run college." },
+      { field: "NMC recognised", current: null, uploaded: "Yes" },
+      { field: "NMC checked on", current: null, uploaded: "2026-12-15" },
+      { field: "source", current: null, uploaded: LINK },
+    ]);
+    expect(saved!.result).toEqual({ created: 0, updated: 1, feesSet: 0, sourcesLinked: 1 });
+    expect((await getCollege((await only()).id)).readiness.canMarkReady).toBe(true);
+    expect((await save(a, full)).preview).toMatchObject({ canSave: false, counts: { UNCHANGED: 1 }, warningsCount: 0 });
+  });
+
+  test("stored answers and sources are kept; the file's date is never put beside a different answer", async () => {
+    const a = await actor();
+    await save(a, `${HEAD},${DETAILS}\n${facts("One")},Ours.,No,,${LINK},2026-12-01\n`);
+    const { preview } = await save(a, `${HEAD},${DETAILS}\n${facts("One")},Theirs.,Yes,2026-12-15,https://example.org/list,2026-12-15\n`);
+    const w = preview.items[0]!.warnings.join(" ");
+    for (const part of ['stored description "Ours."', 'stored NMC recognised "No" (the file says "Yes")', `stored source "${LINK}"`]) expect(w).toContain(part);
+    expect(preview.items[0]).toMatchObject({ action: "UNCHANGED", changes: [] });
+    expect(await only()).toMatchObject({ indiaProfile: { nmcRecognised: false, nmcRecognitionCheckedAt: null } });
+  });
+
+  test("an unconfirmed college stays unanswered with a warning; bad values are errors", async () => {
+    const india = (v: Partial<CollegeRow["v"]>, line: number): CollegeRow => ({ line, v: { state: "Goa", name: `College ${line}`, city: "Panaji", ...v } });
+    const plan = await planCollegeRows([
+      india({ nmcRecognised: "Not confirmed", nmcChecked: "2026-12-15" }, 2),
+      india({ nmcChecked: "2026-12-15", sourceChecked: "2026-12-15" }, 3),
+      india({ nmcRecognised: "Maybe", nmcChecked: "soon", sourceLink: "nmc.org.in", description: "x".repeat(5001) }, 4),
+    ]);
+    expect(plan.items[0]).toMatchObject({ action: "CREATE", apply: { india: {}, source: null } });
+    expect(plan.items[0]!.warnings[0]).toContain("cannot go live until it is Yes or No");
+    expect(plan.items[1]!.apply!.india).toEqual({});
+    expect(plan.items[1]!.warnings).toHaveLength(2);
+    for (const part of ['NMC recognised "Maybe"', "NMC checked on", "Source link", "longer than 5000"]) expect(plan.items[2]!.message).toContain(part);
+  });
+
+  test("a foreign college takes the description and source; the NMC recognition columns are ignored with a warning", async () => {
+    const a = await actor();
+    const { preview, saved } = await save(a, `Country,College,City,${DETAILS}\nRussia,Altai State Medical University,Barnaul,A public university.,Yes,2026-12-15,https://example.edu,2026-12-15\n`);
+    expect(preview.items[0]!.warnings[0]).toContain("only apply to Indian colleges");
+    expect(saved!.result).toMatchObject({ created: 1, sourcesLinked: 1 });
+    expect(await only()).toMatchObject({ description: "A public university.", indiaProfile: null, sourceLinks: [{ purpose: "OTHER", source: { kind: "OTHER", url: "https://example.edu/" } }] });
   });
 });

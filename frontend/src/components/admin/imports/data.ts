@@ -14,7 +14,7 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
   {
     value: 'COLLEGES',
     label: 'Colleges',
-    hint: 'A list of colleges in India or abroad, each with its total course fee (columns "Total fee" and "Fee currency"; INR if empty for Indian colleges). New colleges start as drafts; stored details are never overwritten, except the fee, which a new upload replaces.',
+    hint: 'A list of colleges in India or abroad, each with its total course fee (columns "Total fee" and "Fee currency"; INR if empty for Indian colleges). To mark an Indian college ready, also fill "Description", "NMC recognised" (Yes or No), "NMC checked on", "Source link" and "Source checked on". New colleges start as drafts; stored details are never overwritten, except the fee, which a new upload replaces.',
   },
   {
     value: 'CLOSING_RANKS',
@@ -54,6 +54,7 @@ const RESULT_LABEL: Record<string, string> = {
   colleges: 'Colleges re-priced',
   sourcesCreated: 'Sources added',
   feesSet: 'Fees set',
+  sourcesLinked: 'Sources linked',
 }
 const RESULT_LABEL_BY_KIND: Partial<Record<Batch['kind'], Record<string, string>>> = {
   CLOSING_RANKS: { colleges: 'Colleges with changed ranks' },
