@@ -10,8 +10,9 @@
 //  - Problems are reported per row with the file's row number; one bad row never blocks the others.
 //  - The fee is the exception (D-293): a "Total fee" in the file REPLACES the stored one (re-uploading new fees is the point),
 //    and the preview lists old -> new first. A live college is never left with a fee that cannot be shown in rupees.
-//  - The file can carry every detail an Indian college needs to go live (D-294), including the description, NMC recognition and
-//    one source. The source is linked as the NMC recognition evidence (India) or as "Other" (abroad); a college that already has
+//  - The file can carry every detail a college needs to go live: Indian (D-294) and foreign, with the WDOMS listing and the three
+//    NMC 2021 answers (D-296). A check date is saved only beside the answers it was given with.
+//    The source is linked as the NMC recognition evidence (India) or as "Other" (abroad); a college that already has
 //    a source for that purpose keeps it.
 import type { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
@@ -25,7 +26,8 @@ export type CollegeField =
   | "kind" | "country" | "state" | "name" | "city" | "ownership" | "established" | "courseLength" | "website" | "verified" | "note"
   | "teachingLanguage" | "intake" | "internship" | "seatsForIndians" | "mbbsSeats" | "hospital" | "hospitalBeds"
   | "totalFee" | "feeCurrency" | "feeChecked"
-  | "description" | "nmcRecognised" | "nmcChecked" | "sourceLink" | "sourceChecked";
+  | "description" | "nmcRecognised" | "nmcChecked" | "sourceLink" | "sourceChecked"
+  | "wdomsListed" | "wdomsChecked" | "nmcLength" | "nmcEnglish" | "nmcInternship" | "nmc2021Checked";
 
 export const COLLEGE_SHEETS = ["All colleges", "Colleges", "Sheet1"] as const;
 export const COLLEGE_SPEC: Spec<CollegeField> = {
@@ -55,6 +57,12 @@ export const COLLEGE_SPEC: Spec<CollegeField> = {
   nmcChecked: ["nmc checked on", "nmc recognition checked on", "nmc checked"],
   sourceLink: ["source link", "source url"],
   sourceChecked: ["source checked on", "source checked"],
+  wdomsListed: ["wdoms listing", "wdoms listed", "listed in wdoms", "wdoms"],
+  wdomsChecked: ["wdoms checked on", "wdoms checked"],
+  nmcLength: ["course length meets nmc 2021", "course length meets nmc 2021 rules"],
+  nmcEnglish: ["taught in english for nmc 2021", "taught in english as nmc 2021 rules need", "english meets nmc 2021"],
+  nmcInternship: ["internship meets nmc 2021", "internship meets nmc 2021 rules"],
+  nmc2021Checked: ["nmc 2021 checked on", "nmc 2021 answers checked on"],
 };
 export const collegeHeaderOk = (found: ReadonlySet<CollegeField>) => found.has("name") && (found.has("country") || found.has("state"));
 export const COLLEGE_NEEDS = 'at least the columns "College" and "Country" (for India colleges "State")';
@@ -70,11 +78,20 @@ const OWNERSHIP: Record<string, "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST"> =
   government: "GOVERNMENT", govt: "GOVERNMENT", public: "GOVERNMENT", private: "PRIVATE", deemed: "DEEMED", "deemed university": "DEEMED", trust: "TRUST",
 };
 /** null = the file says it is not confirmed yet, which is the same as "not recorded". */
-const NMC_ANSWERS: Record<string, boolean | null> = {
-  yes: true, y: true, true: true, recognised: true, recognized: true, "yes (by act of parliament)": true,
-  no: false, n: false, false: false, "not recognised": false, "not recognized": false,
+const YES_NO: Record<string, boolean | null> = {
+  yes: true, y: true, true: true, no: false, n: false, false: false,
   "not confirmed": null, "not checked": null, "not checked yet": null, unknown: null, na: null, "n/a": null, "-": null, "—": null,
 };
+const NMC_ANSWERS: Record<string, boolean | null> = {
+  ...YES_NO, recognised: true, recognized: true, "yes (by act of parliament)": true, "not recognised": false, "not recognized": false,
+};
+const WDOMS_ANSWERS: Record<string, boolean | null> = { ...YES_NO, listed: true, "not listed": false };
+/** The three NMC 2021 answers: file column, stored field, name in messages. */
+const NMC_2021 = [
+  ["nmcLength", "nmcLengthOk", "Course length meets NMC 2021"],
+  ["nmcEnglish", "nmcEnglishOk", "Taught in English for NMC 2021"],
+  ["nmcInternship", "nmcInternshipOk", "Internship meets NMC 2021"],
+] as const;
 const KINDS: Record<string, "INDIA" | "ABROAD"> = { india: "INDIA", indian: "INDIA", abroad: "ABROAD", foreign: "ABROAD", overseas: "ABROAD", international: "ABROAD" };
 
 /** What committing one row changes. For CREATE it is the whole college; for UPDATE only the fields being filled. */
@@ -202,6 +219,7 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
         if (d && india.nmcRecognised !== undefined) india.nmcRecognitionCheckedAt = d;
         else if (d && !v.nmcRecognised) warnings.push("NMC checked on was given without NMC recognised, so it was ignored.");
       }
+      if (v.wdomsListed || v.wdomsChecked || v.nmc2021Checked || NMC_2021.some(([f]) => v[f])) warnings.push("The WDOMS and NMC 2021 columns only apply to foreign colleges, so they were ignored.");
       for (const f of ["teachingLanguage", "intake", "internship", "seatsForIndians"] as const) if (v[f]) warnings.push(`The ${f === "seatsForIndians" ? "Seats for Indians" : f === "teachingLanguage" ? "Teaching language" : f === "intake" ? "Intake" : "Internship"} column only applies to foreign colleges, so it was ignored.`);
     } else {
       if (v.teachingLanguage) abroad.teachingLanguage = v.teachingLanguage;
@@ -209,6 +227,27 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
       if (v.internship) { const n = take(parseWholeNumber("Internship months", v.internship, 0, 60)); if (n !== undefined) abroad.internshipMonths = n; }
       if (v.seatsForIndians) { const n = take(parseWholeNumber("Seats for Indians", v.seatsForIndians, 0, 5000)); if (n !== undefined) abroad.seatsForIndians = n; }
       for (const f of ["mbbsSeats", "hospital", "hospitalBeds"] as const) if (v[f]) warnings.push(`The ${f === "mbbsSeats" ? "MBBS seats" : f === "hospital" ? "Hospital" : "Hospital beds"} column only applies to Indian colleges, so it was ignored.`);
+      const answer = (label: string, text: string | undefined, known: Record<string, boolean | null>, use: string): boolean | undefined => {
+        if (!text) return undefined;
+        const a = known[text.toLowerCase()];
+        if (a === undefined) problems.push(`${label} "${text}" is not known. Use ${use} (or leave it empty if it is not checked yet).`);
+        else if (a === null) warnings.push(`${label} is "${text}", so it stays empty. The college cannot go live until it is ${use}.`);
+        return a ?? undefined;
+      };
+      const listed = answer("WDOMS listing", v.wdomsListed, WDOMS_ANSWERS, "Listed or Not listed");
+      if (listed !== undefined) abroad.wdomsListed = listed ? "LISTED" : "NOT_LISTED";
+      for (const [f, key, label] of NMC_2021) { const a = answer(label, v[f], YES_NO, "Yes or No"); if (a !== undefined) abroad[key] = a; }
+      // A date without its answers would vouch for whatever is entered later.
+      if (v.wdomsChecked) {
+        const d = take(parseCheckedDate("WDOMS checked on", v.wdomsChecked));
+        if (d && listed !== undefined) abroad.wdomsCheckedAt = d;
+        else if (d) warnings.push("WDOMS checked on was given without a WDOMS listing answer, so it was ignored.");
+      }
+      if (v.nmc2021Checked) {
+        const d = take(parseCheckedDate("NMC 2021 checked on", v.nmc2021Checked));
+        if (d && NMC_2021.every(([, key]) => abroad[key] !== undefined)) abroad.nmcCheckedAt = d;
+        else if (d) warnings.push("NMC 2021 checked on was given without all three NMC 2021 answers, so it was ignored.");
+      }
       if (v.nmcRecognised || v.nmcChecked) warnings.push("The NMC recognised and NMC checked on columns only apply to Indian colleges, so they were ignored.");
     }
 
@@ -302,6 +341,12 @@ export async function planCollegeRows(rows: CollegeRow[]): Promise<Plan<CollegeA
       consider("intake months", match.abroadProfile?.intakeMonths, abroad.intakeMonths, fillAbroad, "intakeMonths");
       consider("internship months", match.abroadProfile?.internshipMonths, abroad.internshipMonths, fillAbroad, "internshipMonths");
       consider("seats for Indians", match.abroadProfile?.seatsForIndians, abroad.seatsForIndians, fillAbroad, "seatsForIndians");
+      const p = match.abroadProfile;
+      const storedListing = p && p.wdomsListed !== "UNKNOWN" ? p.wdomsListed : null;
+      consider("WDOMS listing", storedListing, abroad.wdomsListed, fillAbroad, "wdomsListed");
+      if (storedListing === null || storedListing === abroad.wdomsListed) consider("WDOMS checked on", p?.wdomsCheckedAt, abroad.wdomsCheckedAt, fillAbroad, "wdomsCheckedAt");
+      for (const [, key, label] of NMC_2021) consider(label, p?.[key], abroad[key], fillAbroad, key);
+      if (NMC_2021.every(([, key]) => p?.[key] == null || p[key] === abroad[key])) consider("NMC 2021 checked on", p?.nmcCheckedAt, abroad.nmcCheckedAt, fillAbroad, "nmcCheckedAt");
     }
     let addSource: CollegeApply["source"] = null;
     if (source) {

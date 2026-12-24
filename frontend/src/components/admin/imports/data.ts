@@ -14,7 +14,7 @@ export const KINDS: { value: UploadKind; label: string; hint: string }[] = [
   {
     value: 'COLLEGES',
     label: 'Colleges',
-    hint: 'A list of colleges in India or abroad, each with its total course fee (columns "Total fee" and "Fee currency"; INR if empty for Indian colleges). To mark an Indian college ready, also fill "Description", "NMC recognised" (Yes or No), "NMC checked on", "Source link" and "Source checked on". New colleges start as drafts; stored details are never overwritten, except the fee, which a new upload replaces.',
+    hint: 'A list of colleges in India or abroad, each with its total course fee (columns "Total fee" and "Fee currency"; INR if empty for Indian colleges). To mark an Indian college ready, also fill "Description", "NMC recognised" (Yes or No), "NMC checked on", "Source link" and "Source checked on". A foreign college needs the description and source too, plus the "WDOMS" and "NMC 2021" columns in the template. New colleges start as drafts; stored details are never overwritten, except the fee, which a new upload replaces.',
   },
   {
     value: 'CLOSING_RANKS',

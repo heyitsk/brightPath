@@ -99,7 +99,7 @@ describe("templates", () => {
     expect(t.headers.get("content-type")).toContain("text/csv");
     expect(t.headers.get("content-disposition")).toContain("colleges-template.csv");
     expect(t.text.split("\r\n")[0]).toContain("Course length (months),Total fee,Fee currency,Fee checked on");
-    expect(t.text.split("\r\n")[0]).toContain("Description,NMC recognised,NMC checked on,Source link,Source checked on");
+    expect(t.text.split("\r\n")[0]).toContain("Description,NMC recognised,NMC checked on,Source link,Source checked on,WDOMS listing,WDOMS checked on,Course length meets NMC 2021,Taught in English for NMC 2021,Internship meets NMC 2021,NMC 2021 checked on");
 
     const up = await upload(h, "COLLEGES", csv(t.text), "template.csv");
     expect(up.status).toBe(201);
