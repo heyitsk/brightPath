@@ -2,7 +2,7 @@
 //
 //   bun run scripts/load-colleges.ts "<file>" [--closing-ranks] [--dry-run] [--skip-bad-rows]
 //
-// Without a flag the file is a college list (columns Country/State, College, City, ..., Total fee, Fee currency);
+// Without a flag the file is a college list (columns Country/State, College, City, ..., Total fee, Fee currency, Description, NMC recognised, Source link);
 // --closing-ranks = closing ranks (College, Counselling body, Year, Quota, Category, Round, Closing rank, Source URL ...).
 // Prerequisite: `bun run db:seed` (countries and states must exist).
 // Prints the preview, then saves. Safe to re-run: existing colleges are never overwritten (empty fields are filled), except

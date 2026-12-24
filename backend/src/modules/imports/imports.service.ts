@@ -173,7 +173,7 @@ export async function commitImport(actor: AuditActor, id: string, opts: { skipBa
       const claimed = await tx.importBatch.updateMany({ where: { id, status: "VALIDATED" }, data: { status: "COMMITTED", committedAt: new Date() } });
       if (claimed.count !== 1) throw AppError.conflict("This import was just saved by someone else.");
       const done = kind === "COLLEGES"
-        ? await applyCollegePlan(tx, plan as Plan<never>, id)
+        ? await applyCollegePlan(tx, plan as Plan<never>, id, actor.id)
         : await applyClosingPlan(tx, plan as Plan<never>, actor.id);
       await tx.importBatch.update({ where: { id }, data: { stats: { counts: plan.counts, result: done }, errors: errorList(plan) } });
       await audit(tx, { actor, action: "import.commit", entityType: "ImportBatch", entityId: id, after: { kind, filename: batch.filename, counts: plan.counts, result: done, skippedBadRows: opts.skipBadRows ? plan.counts.ERROR : 0 } });
@@ -205,9 +205,9 @@ export function templateCsv(kind: UploadKind): string {
         ["Example Government Medical College", "Maharashtra", "MH-CET", "2025", "State", "OBC", "No", "1", "18320", "612", "1450", "", "https://cetcell.mahacet.org/example-cutoff.pdf", "Maharashtra 2025 round 1 cut-off", "2026-11-01"],
       ]
     : [
-        ["Kind", "Country", "State", "College", "City", "Ownership", "Established", "Course length (months)", "Total fee", "Fee currency", "Fee checked on", "Website", "Teaching language", "Intake", "Internship months", "Seats for Indians", "MBBS seats", "Hospital", "Hospital beds", "Verified", "Note"],
-        ["Abroad", "Russia", "", "Example State Medical University", "Kazan", "Government", "1804", "72", "37800", "USD", "2026-11-01", "https://example.edu", "English", "Sep", "12", "", "", "", "", "Checked online", "Example row: delete me"],
-        ["India", "", "Maharashtra", "Example Government Medical College", "Pune", "Government", "1960", "66", "450000", "INR", "2026-11-01", "", "", "", "", "", "150", "Example Teaching Hospital", "800", "", "Example row: delete me"],
+        ["Kind", "Country", "State", "College", "City", "Ownership", "Established", "Course length (months)", "Total fee", "Fee currency", "Fee checked on", "Website", "Teaching language", "Intake", "Internship months", "Seats for Indians", "MBBS seats", "Hospital", "Hospital beds", "Description", "NMC recognised", "NMC checked on", "Source link", "Source checked on", "Verified", "Note"],
+        ["Abroad", "Russia", "", "Example State Medical University", "Kazan", "Government", "1804", "72", "37800", "USD", "2026-11-01", "https://example.edu", "English", "Sep", "12", "", "", "", "", "Public medical university in Kazan, teaching in English.", "", "", "https://example.edu/admissions", "2026-11-01", "Checked online", "Example row: delete me"],
+        ["India", "", "Maharashtra", "Example Government Medical College", "Pune", "Government", "1960", "66", "450000", "INR", "2026-11-01", "", "", "", "", "", "150", "Example Teaching Hospital", "800", "Government medical college in Pune with its own teaching hospital.", "Yes", "2026-11-01", "https://www.nmc.org.in/example-college-list", "2026-11-01", "", "Example row: delete me"],
       ];
   const cell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
