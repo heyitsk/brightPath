@@ -17,10 +17,9 @@
   --cover-2: #22356a;
   --cover-ink: #eef2fa;
   --cover-muted: #b9c4de;
-  /* Top strip gradient: user request 2026-12-23 (overrides v3 "no gradients"); light so --ink text passes AA */
-  --topbar-1: #dcecff;
-  --topbar-2: #d4f1f7;
-  --topbar-3: #cff5f2;
+  --topbar-bg: #f6efdc;
+  --topbar-line: #e6d9b3;
+  --topbar-icon: #8a6a1c;
   --foil: #d4b25e;
   --violet: #4a3a8f;
   --green: #1b6648;

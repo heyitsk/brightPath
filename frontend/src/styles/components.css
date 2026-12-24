@@ -293,10 +293,11 @@ p a>svg,li a>svg,dd a>svg,.callout a>svg,span a>svg{display:inline-block;vertica
 
 /* two-bar header and dropdown panels: site.css lines 358-386 */
 /* two-bar header */
-.topbar{background:linear-gradient(90deg,var(--topbar-1) 0%,var(--topbar-2) 60%,var(--topbar-3) 100%);color:var(--ink);font-size:.875rem;display:none}
+.topbar{background:var(--topbar-bg);border-bottom:1px solid var(--topbar-line);color:var(--ink);font-size:.875rem;display:none}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
 .topbar a{color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;font-weight:550}
 .topbar a:hover{text-decoration:underline;text-underline-offset:3px}
+.topbar a svg{color:var(--topbar-icon)}
 .tools{display:flex;gap:2px;margin-left:-10px}
 .top-contact{display:flex;align-items:center;gap:2px}
 .top-contact .top-cta{background:transparent;border:1.5px solid var(--ink);color:var(--ink);border-radius:999px;min-height:30px;margin-left:8px;padding:0 14px;font-weight:650}
