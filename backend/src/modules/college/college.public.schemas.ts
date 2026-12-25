@@ -58,9 +58,9 @@ export const CollegeListSchema = t.Object({
       countries: t.Array(Count({ slug: t.String(), name: t.String() })),
       states: t.Array(Count({ slug: t.String(), name: t.String(), code: t.String() })),
       ownership: t.Array(Count({ value: PublicOwnershipSchema })),
-      totalFeeInr: t.Object({ min: nullable(t.Integer()), max: nullable(t.Integer()) }, { description: "Cheapest and dearest whole-course fee among all listed colleges, for a budget slider" }),
+      totalFeeInr: t.Object({ min: nullable(t.Integer()), max: nullable(t.Integer()) }, { description: "Cheapest and dearest whole-course fee among all listed colleges (of the requested `kind`, if given), for a budget slider" }),
     },
-    { description: "Filter options with counts, computed over ALL listed colleges (not narrowed by the current filters, so the options do not jump around)" },
+    { description: "Filter options with counts, computed over ALL listed colleges (not narrowed by the current filters, so the options do not jump around). The one exception is `kind`: when it is given, `ownership` and `totalFeeInr` cover only that kind. `countries` always counts foreign colleges and `states` Indian ones" },
   ),
 });
 
