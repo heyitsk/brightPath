@@ -183,7 +183,7 @@ export function buildNavigation(data: ExploreResponse | null, india: ExploreIndi
 
   return {
     explore: {
-      abroadNote: 'Every college is listed in WDOMS. Alerts shown in red.',
+      abroadNote: 'WDOMS listing and NMC alerts are shown on each college.',
       countries,
       nextCountries: explore.comingSoon.slice(0, NEXT_COUNTRIES).map((c) => c.name),
       indiaNote: 'Fees and closing ranks',
