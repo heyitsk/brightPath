@@ -4,6 +4,7 @@ import { apiFor } from '../api/client.server'
 import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
 import { CollegeRecord } from '../components/college/CollegeRecord'
+import { COLLEGE_TYPES as TYPES } from '../components/college/college-data'
 import { Crumbs } from '../components/shared/Crumbs'
 import { formatNumber } from '../components/shared/format'
 import { HOME } from '../components/shared/home'
@@ -22,13 +23,7 @@ const PAGE_SIZE = 24
 const MAX_PAGE = 1000
 const MAX_Q = 100
 
-/* Filter values as they appear in the URL. */
-const TYPES = {
-  government: { label: 'Government', ownership: 'GOVERNMENT' },
-  private: { label: 'Private', ownership: 'PRIVATE' },
-  deemed: { label: 'Deemed university', ownership: 'DEEMED' },
-  trust: { label: 'Trust', ownership: 'TRUST' },
-} as const
+/* Filter values as they appear in the URL (types: COLLEGE_TYPES). */
 type Type = keyof typeof TYPES
 const TYPE_KEYS = Object.keys(TYPES) as Type[]
 

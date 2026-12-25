@@ -1,9 +1,13 @@
 import type { Ref } from 'react'
-import { hasAbroad, type Navigation } from '../../data/navigation'
+import { hasAbroad, hasExplore, type Navigation } from '../../data/navigation'
 import { Icon } from '../Icon'
+import { formatNumber } from '../shared/format'
+import { CollegeSearch, ViewAllColleges } from './CollegeSearch'
 import { MenuLink } from './MenuLink'
 
 export const MOBILE_NAV_ID = 'mnav'
+/** States in the phone sheet (the desktop menu shows six). */
+const PHONE_STATES = 5
 
 /** Menu button below 1080 px. Opens the navy sheet. */
 export function MobileNavButton({
@@ -37,12 +41,11 @@ export function MobileNavButton({
  */
 export function MobileNav({ navigation, open }: { navigation: Navigation; open: boolean }) {
   const { explore, dropdowns, tools, about, contact } = navigation
-  // The phone sheet has no finder button, so "Study in India" needs colleges or states.
-  const india = explore.indiaColleges.length > 0 || explore.states.length > 0
+  const { india } = explore
   const links = [...tools.map((t) => t.item), about, contact].filter((item) => item.published)
   return (
     <nav className={open ? 'mobile-nav open' : 'mobile-nav'} id={MOBILE_NAV_ID} aria-label="Main">
-      {(hasAbroad(explore) || india) && (
+      {hasExplore(explore) && (
         <>
           <p className="m-title">Explore colleges</p>
           <div className="m-explore">
@@ -85,41 +88,41 @@ export function MobileNav({ navigation, open }: { navigation: Navigation; open: 
               </>
             )}
             {india && (
-              <>
-                <p className="m-label">
-                  <Icon name="flag" size={16} /> Study in India
-                </p>
-                {explore.indiaColleges.length > 0 && (
-                  <details>
-                    <summary>
-                      Colleges in India
-                      <Icon name="chevron" size={18} />
-                    </summary>
-                    <ul>
-                      {explore.indiaColleges.map((college) => (
-                        <li key={college.href}>
-                          <MenuLink item={college} />
-                        </li>
+              <details>
+                <summary>
+                  <span className="m-flag">
+                    <Icon name="flag" size={16} />
+                  </span>
+                  Study in India
+                  <Icon name="chevron" size={18} />
+                </summary>
+                <div className="m-india">
+                  <CollegeSearch button="btn-light" />
+                  {india.types.length > 0 && (
+                    <div className="chips">
+                      {india.types.map((t) => (
+                        <MenuLink className="chip" key={t.href} item={t}>
+                          <span>
+                            {t.label} ({formatNumber(t.count)})
+                          </span>
+                        </MenuLink>
                       ))}
-                    </ul>
-                  </details>
-                )}
-                {explore.states.length > 0 && (
-                  <details>
-                    <summary>
-                      NEET counselling by state
-                      <Icon name="chevron" size={18} />
-                    </summary>
+                    </div>
+                  )}
+                  {india.states.length > 0 && (
                     <ul>
-                      {explore.states.map((s) => (
+                      {india.states.slice(0, PHONE_STATES).map((s) => (
                         <li key={s.href}>
-                          <MenuLink item={s} />
+                          <MenuLink item={s}>
+                            {s.label} <span className="cnt">{formatNumber(s.count)}</span>
+                          </MenuLink>
                         </li>
                       ))}
                     </ul>
-                  </details>
-                )}
-              </>
+                  )}
+                  <ViewAllColleges total={india.total} />
+                </div>
+              </details>
             )}
           </div>
         </>

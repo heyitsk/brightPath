@@ -1,0 +1,30 @@
+/*
+  "Study in India" in the Explore menu and the phone sheet. Not part of the v3 reference, so it
+  lives here rather than in components.css; existing components and tokens only.
+*/
+@layer components {
+.menu-search{display:flex;gap:8px;margin:0}
+.menu-search .input{flex:1;min-width:0}
+.menu-search .btn{flex:none;padding:0 14px}
+
+/* desktop: a full-width row above "Study abroad" */
+.mega-in{flex-wrap:wrap}
+.mega-abroad{flex:1 1 100%;min-width:0}
+.mega-india{flex:1 1 100%;min-width:0;border-left:0;padding-left:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px}
+@media (min-width:1200px){.mega-india{grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr))}}
+.mega-india>*{min-width:0}
+.mega-india h3{font-size:1rem;margin-bottom:6px}
+.mega-india .menu-search{margin-bottom:12px}
+.mega-india .mega-states{margin-bottom:10px!important}
+.mega-india+.mega-abroad{border-top:1px solid var(--line);padding-top:28px}
+
+/* phone sheet */
+.m-explore summary .m-flag{display:inline-flex;color:var(--cover-muted)}
+.m-explore details summary .m-flag svg{margin:0;transform:none}
+.m-india{display:grid;gap:14px;padding:4px var(--gut) 18px}
+.m-india>*{min-width:0}
+.m-india ul{padding:0}
+.m-india li .cnt{margin-left:auto}
+.mobile-nav .m-india .chip{display:inline-flex;min-height:44px;padding:0;border:0;color:var(--ink)}
+.mobile-nav .m-india .btn-primary{padding:0 20px;border:2px solid transparent;color:#fff;font-weight:680}
+}

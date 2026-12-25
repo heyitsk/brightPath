@@ -90,7 +90,7 @@ export const meta: Route.MetaFunction = ({ error }) => {
 /**
  * Site config (brand, contact slots, finder gate size, disclaimer texts) and menu data
  * for every page. Disclaimer and regulator wording must come from /site/config, never be
- * typed into the frontend. Menus come from GET /navigation/explore; getNavigation() never
+ * typed into the frontend. Menus come from getNavigation(), which never
  * throws, so only a /site/config failure stops the page.
  */
 export async function loader({ request, url, context }: Route.LoaderArgs) {
@@ -110,7 +110,7 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
     admin: false as const,
     siteConfig,
     navigation: siteConfig.site.publicLaunched
-      ? await getNavigation(apiFor(request), exploreLoaderFor(request, context))
+      ? await getNavigation(apiFor(request), exploreLoaderFor(request, context), siteConfig.featured.colleges)
       : CLOSED_NAVIGATION,
     // Year for the footer copyright line, fixed on the server so hydration matches.
     year,

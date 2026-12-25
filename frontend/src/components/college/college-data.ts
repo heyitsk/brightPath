@@ -19,6 +19,14 @@ const OWNERSHIP = {
   ABROAD: { GOVERNMENT: 'Public university', PRIVATE: 'Private university', DEEMED: 'Deemed university', TRUST: 'Trust' },
 } as const
 
+/** The types of Indian college, keyed by their value in the /colleges?type= address. */
+export const COLLEGE_TYPES = {
+  government: { label: OWNERSHIP.INDIA.GOVERNMENT, ownership: 'GOVERNMENT' },
+  private: { label: OWNERSHIP.INDIA.PRIVATE, ownership: 'PRIVATE' },
+  deemed: { label: OWNERSHIP.INDIA.DEEMED, ownership: 'DEEMED' },
+  trust: { label: OWNERSHIP.INDIA.TRUST, ownership: 'TRUST' },
+} as const
+
 /** "Pune, Maharashtra · Government" for an Indian college, "Kazan · Public university" for one abroad. */
 export function collegePlace(c: CollegeCard): string {
   const where = c.kind === 'INDIA' ? [c.city, c.state?.name].filter(Boolean).join(', ') : c.city
