@@ -1,7 +1,7 @@
 /*
-  Menu, footer and tab bar data. Countries, states and their colleges come from
-  GET /navigation/explore (see navigation.server.ts); labels and fixed links stay here, as the
-  handoff says. Components only depend on the Navigation type below.
+  Menu, footer and tab bar data. Countries, their colleges and the state pages come from
+  GET /navigation/explore, "Study in India" from GET /colleges/ (see navigation.server.ts);
+  labels and fixed links stay here, as the handoff says. Components only depend on the Navigation type below.
 
   Every item carries its real URL and a `published` flag. A fixed page is published when it is in
   FIXED_PAGES; a country or state page when the API says it has one (`hasPage`), which means staff
@@ -35,9 +35,17 @@ export type ExploreCountry = NavItem & {
   mobileColleges: NavItem[]
 }
 
-export type ExploreState = NavItem & {
-  /** Number of live colleges in the state; null = unknown, no count is shown. */
-  count: number | null
+/** A link to a filtered college list, with the number of colleges in it. */
+export type CountItem = NavItem & { count: number }
+
+/** "Study in India": blocks of a fixed size, however many colleges are ready. An empty one is not shown. */
+export type ExploreIndia = {
+  /** Ready Indian colleges; null = unknown, no count is shown. */
+  total: number | null
+  types: CountItem[]
+  /** The states with the most colleges. */
+  states: CountItem[]
+  popular: NavItem[]
 }
 
 export type DropMenu = {
@@ -58,10 +66,8 @@ export type Navigation = {
     countries: ExploreCountry[]
     nextCountries: string[]
     indiaNote: string
-    /** Ready Indian colleges, filled in by getNavigation() from GET /colleges/?kind=INDIA. */
-    indiaColleges: NavItem[]
-    states: ExploreState[]
-    findColleges: NavItem
+    /** Filled in by getNavigation(); null when no Indian college is ready. */
+    india: ExploreIndia | null
   }
   /** Slugs of the country and state pages that exist, for links in page bodies (usePlaceLink()). */
   pages: { countries: string[]; states: string[] }
@@ -83,6 +89,11 @@ const FIXED_PAGES = new Set<string>(['/', '/neet-rank-predictor', '/colleges', '
 /** True when the fixed page at this path exists, so links to it may be followed. */
 export const isLive = (href: string) => FIXED_PAGES.has(href)
 
+const item = (label: string, href: string): NavItem => ({ label, href, published: FIXED_PAGES.has(href) })
+
+/** The list of Indian colleges. */
+export const COLLEGES = item('Colleges', '/colleges')
+
 export const countryHref = (slug: string) => `/mbbs-abroad/${slug}`
 export const stateHref = (slug: string) => `/neet-counselling/${slug}`
 
@@ -100,8 +111,6 @@ function slugify(label: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 }
-
-const item = (label: string, href: string): NavItem => ({ label, href, published: FIXED_PAGES.has(href) })
 
 /** Columns of the "MBBS Destination" menu. A country not named here goes in the last column. */
 const REGIONS: { title: string; slugs: string[] }[] = [
@@ -128,7 +137,7 @@ const NO_EXPLORE: ExploreResponse = { countries: [], comingSoon: [], states: [],
  * The whole navigation from the explore data (null = not available: no countries or states).
  * Before publishedOnly(): unpublished items are still in it.
  */
-export function buildNavigation(data: ExploreResponse | null, indiaColleges: NavItem[] = []): Navigation {
+export function buildNavigation(data: ExploreResponse | null, india: ExploreIndia | null = null): Navigation {
   const explore = data ?? NO_EXPLORE
   const countryPages = explore.countries.filter((c) => c.hasPage)
   const statePages = explore.states.filter((s) => s.hasPage)
@@ -183,9 +192,7 @@ export function buildNavigation(data: ExploreResponse | null, indiaColleges: Nav
       countries,
       nextCountries: explore.comingSoon.slice(0, NEXT_COUNTRIES).map((c) => c.name),
       indiaNote: 'Fees and closing ranks',
-      indiaColleges,
-      states: statePages.map((s, i) => ({ ...statePageItems[i], count: Number(s.liveCollegeCount) })),
-      findColleges: { ...collegeFinder, label: 'Find my colleges' },
+      india,
     },
     pages: { countries: countryPages.map((c) => c.slug), states: statePages.map((s) => s.slug) },
 
@@ -409,11 +416,8 @@ type Explore = Navigation['explore']
  */
 export const hasAbroad = (explore: Explore) =>
   explore.countries.some((c) => c.published || c.colleges.some((college) => college.published))
-/** "Study in India" has something to show: listed colleges, a state page or the finder. */
-export const hasIndia = (explore: Explore) =>
-  explore.indiaColleges.length > 0 || explore.states.length > 0 || explore.findColleges.published
 /** The "Explore colleges" menu has something to show. */
-export const hasExplore = (explore: Explore) => hasAbroad(explore) || hasIndia(explore)
+export const hasExplore = (explore: Explore) => hasAbroad(explore) || explore.india !== null
 
 const published = (items: NavItem[]) => items.filter((i) => i.published)
 
@@ -438,12 +442,7 @@ export function publishedOnly(nav: Navigation): Navigation {
     .filter((menu) => menu.primary.published || menu.columns.length > 0 || menu.mobileItems.length > 0)
   return {
     ...nav,
-    explore: {
-      ...nav.explore,
-      countries,
-      indiaColleges: published(nav.explore.indiaColleges),
-      states: nav.explore.states.filter((s) => s.published),
-    },
+    explore: { ...nav.explore, countries },
     dropdowns,
     tools: nav.tools.filter((t) => t.item.published),
     footer: nav.footer

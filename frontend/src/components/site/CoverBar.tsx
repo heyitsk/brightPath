@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router'
-import { hasAbroad, hasExplore, hasIndia, type DropMenu as DropMenuData, type Navigation } from '../../data/navigation'
+import {
+  COLLEGES,
+  hasAbroad,
+  hasExplore,
+  type CountItem,
+  type DropMenu as DropMenuData,
+  type ExploreIndia,
+  type Navigation,
+} from '../../data/navigation'
 import { Icon } from '../Icon'
+import { formatNumber } from '../shared/format'
 import { Brand } from './Brand'
+import { CollegeSearch, ViewAllColleges } from './CollegeSearch'
 import { MenuLink } from './MenuLink'
 import { MobileNav, MobileNavButton } from './MobileNav'
 import { telHref, useRootData } from './config'
@@ -185,6 +195,12 @@ function stateClass(base: string, openClass: string, { isOpen, hydrated }: MenuP
 function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['explore'] }) {
   const { rootRef, buttonRef, onKeyDown, onBlur } = useDisclosure(props)
   const panelId = 'mega'
+  /** Typing in the search box keeps the menu open when the mouse drifts off it. */
+  const onPointerLeave = (e: React.PointerEvent) => {
+    const focused = document.activeElement
+    if (focused instanceof HTMLInputElement && rootRef.current?.contains(focused)) return
+    props.onPointerLeave(e)
+  }
   return (
     <div
       ref={rootRef}
@@ -192,7 +208,7 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       onPointerEnter={props.onPointerEnter}
-      onPointerLeave={props.onPointerLeave}
+      onPointerLeave={onPointerLeave}
     >
       <button
         ref={buttonRef}
@@ -209,6 +225,7 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
       <div className="mega" id={panelId} role="region" aria-label="Explore colleges">
         {/* .cover .wrap centres its items vertically; the menu columns start at the top instead. */}
         <div className="wrap mega-in" style={{ alignItems: 'start' }}>
+          {explore.india && <IndiaPart india={explore.india} note={explore.indiaNote} />}
           {hasAbroad(explore) && (
             <div className="mega-abroad">
               <div className="mega-head">
@@ -247,47 +264,68 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
               )}
             </div>
           )}
-          {hasIndia(explore) && (
-            <div className="mega-india">
-              <div className="mega-head">
-                <h2>
-                  <Icon name="flag" size={18} /> Study in India
-                </h2>
-                <span>{explore.indiaNote}</span>
-              </div>
-              {explore.indiaColleges.length > 0 && (
-                <div className="mega-col">
-                  <ul>
-                    {explore.indiaColleges.map((college) => (
-                      <li key={college.href}>
-                        <MenuLink item={college} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {explore.states.length > 0 && (
-                <ul className="mega-states">
-                  {explore.states.map((s) => (
-                    <li key={s.href}>
-                      <MenuLink item={s}>
-                        {s.label}
-                        {s.count != null && <span>{s.count === 1 ? '1 college' : `${s.count} colleges`}</span>}
-                      </MenuLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {explore.findColleges.published && (
-                <MenuLink className="btn btn-primary btn-block" item={explore.findColleges}>
-                  {explore.findColleges.label} <Icon name="arrow" size={18} />
-                </MenuLink>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </div>
+  )
+}
+
+/** "Study in India": search, types, states and popular colleges, all leading to /colleges or a college page. */
+function IndiaPart({ india, note }: { india: ExploreIndia; note: string }) {
+  return (
+    <div className="mega-india">
+      <div>
+        <div className="mega-head">
+          <h2>
+            <Icon name="flag" size={18} /> Study in India
+          </h2>
+          <span>{note}</span>
+        </div>
+        <CollegeSearch button="btn-secondary" />
+        <ViewAllColleges total={india.total} />
+      </div>
+      {india.types.length > 0 && (
+        <div>
+          <h3>By type</h3>
+          <CountList items={india.types} />
+        </div>
+      )}
+      {india.states.length > 0 && (
+        <div>
+          <h3>By state</h3>
+          <CountList items={india.states} />
+          <MenuLink className="mega-all" item={COLLEGES}>
+            All states <Icon name="arrow" size={14} />
+          </MenuLink>
+        </div>
+      )}
+      {india.popular.length > 0 && (
+        <div className="mega-col">
+          <h3>Popular colleges</h3>
+          <ul>
+            {india.popular.map((college) => (
+              <li key={college.href}>
+                <MenuLink item={college} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CountList({ items }: { items: CountItem[] }) {
+  return (
+    <ul className="mega-states">
+      {items.map((i) => (
+        <li key={i.href}>
+          <MenuLink item={i}>
+            {i.label} <span>{i.count === 1 ? '1 college' : `${formatNumber(i.count)} colleges`}</span>
+          </MenuLink>
+        </li>
+      ))}
+    </ul>
   )
 }
 
