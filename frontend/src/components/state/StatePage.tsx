@@ -155,7 +155,12 @@ function Steps({ page }: Props) {
 function CollegeTable({ page }: Props) {
   const { state, colleges, collegesTotal } = page
   const years = page.closingRankYears
-  const allColleges = link(`See all colleges in ${state.name}`, '/college-finder')
+  const allColleges: NavItem = {
+    label: `See all colleges in ${state.name}`,
+    href: `/colleges?state=${state.slug}`,
+    // The list ignores a state that has no colleges and would show every college.
+    published: isLive('/colleges') && colleges.length > 0,
+  }
 
   return (
     <>

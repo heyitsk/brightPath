@@ -1,0 +1,29 @@
+/* College list page: layout only, over existing components and tokens. */
+@layer components {
+.college-list{display:grid;gap:24px;padding-bottom:64px}
+.college-list>*{min-width:0}
+.college-filters fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+.college-filters .legend{margin-bottom:4px;padding:0}
+.college-filters .check{align-items:center;cursor:pointer}
+.college-filters .check input{margin:0}
+.filters-toggle{margin-bottom:16px}
+.filters-toggle summary{list-style:none}
+.filters-toggle summary::-webkit-details-marker{display:none}
+.filters-toggle summary svg{transition:transform .2s ease-out}
+.filters-toggle[open] summary svg{transform:rotate(180deg)}
+/* The filters follow the toggle instead of sitting in it, so wide screens show them with no script. */
+@media(max-width:819.98px){.filters-toggle:not([open])+.filters-body{display:none}}
+@media(min-width:820px){.college-list{grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start}.filters-toggle{display:none}}
+.college-count{font-size:1.5rem;margin-bottom:12px}
+.college-list .chips{align-items:center;margin-bottom:16px}
+.college-list .chip{color:var(--ink);text-decoration:none}
+.college-list .chip span{overflow-wrap:anywhere}
+.college-list .chip svg{flex:none}
+.college-list .clear-all{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+.college-pager ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 0;padding:0}
+.college-pager .btn{min-width:48px;padding:0 12px}
+.college-pager [aria-current="page"]{background:var(--cover);border-color:var(--cover);color:#fff}
+.college-empty{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px 22px}
+.college-empty h2{font-size:1.25rem}
+.college-empty p{margin:10px 0 0}
+}

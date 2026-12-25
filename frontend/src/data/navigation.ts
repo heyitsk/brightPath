@@ -78,7 +78,7 @@ export type Navigation = {
 /* Fixed pages that are open to the public. Everything else with a fixed address stays unpublished.
    College pages are not listed here: a college from the API always has a page (collegeLink()).
    Country, state, guide and site pages are not listed either: they exist when the API says so. */
-const FIXED_PAGES = new Set<string>(['/', '/neet-rank-predictor', '/news', '/privacy'])
+const FIXED_PAGES = new Set<string>(['/', '/neet-rank-predictor', '/colleges', '/news', '/privacy'])
 
 /** True when the fixed page at this path exists, so links to it may be followed. */
 export const isLive = (href: string) => FIXED_PAGES.has(href)
