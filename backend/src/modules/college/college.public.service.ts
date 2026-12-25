@@ -146,18 +146,23 @@ export async function listPublicColleges(q: ListQuery) {
   const [rows, total, facets] = await Promise.all([
     prisma.college.findMany({ where, include: cardInclude, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.college.count({ where }),
-    facetsOf(),
+    facetsOf(q.kind),
   ]);
   return { items: await cards(rows), total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)), facets };
 }
 
-/** Filter options with counts over ALL listed colleges. */
-async function facetsOf() {
+/**
+ * Filter options with counts over ALL listed colleges, whatever filters are set (D-122). `kind` is the one exception (D-297):
+ * it picks the list (Indian or foreign) rather than narrowing it, so ownership counts and the fee range follow it.
+ * Countries and states need no such rule: each belongs to one kind only.
+ */
+async function facetsOf(kind?: ListQuery["kind"]) {
+  const listed: Prisma.CollegeWhereInput = kind ? { AND: [publicWhere, { kind }] } : publicWhere;
   const [byCountry, byState, byOwnership, fee] = await Promise.all([
     prisma.college.groupBy({ by: ["countryId"], where: { AND: [publicWhere, { kind: "ABROAD" }] }, _count: { _all: true } }),
     prisma.college.groupBy({ by: ["stateId"], where: { AND: [publicWhere, { kind: "INDIA" }] }, _count: { _all: true } }),
-    prisma.college.groupBy({ by: ["ownership"], where: publicWhere, _count: { _all: true } }),
-    prisma.college.aggregate({ where: publicWhere, _min: { totalCourseFeeInr: true }, _max: { totalCourseFeeInr: true } }),
+    prisma.college.groupBy({ by: ["ownership"], where: listed, _count: { _all: true } }),
+    prisma.college.aggregate({ where: listed, _min: { totalCourseFeeInr: true }, _max: { totalCourseFeeInr: true } }),
   ]);
   const [countries, states] = await Promise.all([
     prisma.country.findMany({ where: { id: { in: byCountry.map((c) => c.countryId).filter((x): x is string => x !== null) } }, select: { id: true, slug: true, name: true } }),

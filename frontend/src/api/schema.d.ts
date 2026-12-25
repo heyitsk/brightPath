@@ -102,7 +102,7 @@ export interface paths {
         };
         /**
          * List colleges
-         * @description The college directory. Only colleges that staff have marked ready are listed, and a foreign college only once its country is live. Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. `facets` gives the filter options with counts. Supports `ETag` / `If-None-Match`. Unknown country or state slugs simply match nothing.
+         * @description The college directory. Only colleges that staff have marked ready are listed, and a foreign college only once its country is live. Each item is a card with the chips (NMC alert, NMC recognition, WDOMS, NMC 2021 rules), the whole-course fee in rupees, the MBBS seats (Indian colleges) and the date its data was last checked. `facets` gives the filter options with counts; `ownership` and `totalFeeInr` follow `kind` when it is given. Supports `ETag` / `If-None-Match`. Unknown country or state slugs simply match nothing.
          */
         get: operations["getColleges"];
         put?: never;
@@ -2898,7 +2898,7 @@ export interface operations {
                         page: string | number;
                         pageSize: string | number;
                         totalPages: string | number;
-                        /** @description Filter options with counts, computed over ALL listed colleges (not narrowed by the current filters, so the options do not jump around) */
+                        /** @description Filter options with counts, computed over ALL listed colleges (not narrowed by the current filters, so the options do not jump around). The one exception is `kind`: when it is given, `ownership` and `totalFeeInr` cover only that kind. `countries` always counts foreign colleges and `states` Indian ones */
                         facets: {
                             countries: {
                                 slug: string;
@@ -2916,7 +2916,7 @@ export interface operations {
                                 value: "GOVERNMENT" | "PRIVATE" | "DEEMED" | "TRUST";
                                 count: string | number;
                             }[];
-                            /** @description Cheapest and dearest whole-course fee among all listed colleges, for a budget slider */
+                            /** @description Cheapest and dearest whole-course fee among all listed colleges (of the requested `kind`, if given), for a budget slider */
                             totalFeeInr: {
                                 min: (string | number) | null;
                                 max: (string | number) | null;

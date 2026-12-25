@@ -325,6 +325,20 @@ describe("the list", () => {
     expect(f.totalFeeInr).toEqual({ min: 39000, max: 1681500 });
   });
 
+  test("ownership counts and the fee range follow kind, but still no other filter (D-297)", async () => {
+    await fixture();
+    const india = body(await call("/colleges?kind=INDIA&ownership=PRIVATE&state=maharashtra")).facets;
+    expect(india.ownership).toEqual([{ value: "GOVERNMENT", count: 1 }, { value: "PRIVATE", count: 1 }]);
+    expect(india.totalFeeInr).toEqual({ min: 39000, max: 609000 });
+    const abroad = body(await call("/colleges?kind=ABROAD&country=kazakhstan")).facets;
+    expect(abroad.ownership).toEqual([{ value: "GOVERNMENT", count: 2 }, { value: "PRIVATE", count: 1 }]);
+    expect(abroad.totalFeeInr.max).toBe(1681500);
+    expect(abroad.totalFeeInr.min).toBeGreaterThan(609000);
+    // Countries and states are the same whichever list is asked for.
+    expect([india.countries, india.states]).toEqual([abroad.countries, abroad.states]);
+    expect([india.countries.length, india.states.length]).toEqual([2, 2]);
+  });
+
   test("an empty catalogue is a valid, empty answer", async () => {
     const r = body(await call("/colleges"));
     expect(r).toMatchObject({ items: [], total: 0, totalPages: 1, facets: { countries: [], states: [], ownership: [], totalFeeInr: { min: null, max: null } } });
