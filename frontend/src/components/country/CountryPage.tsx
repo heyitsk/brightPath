@@ -1,5 +1,5 @@
 import type { CountryPageData } from '../../data/places.server'
-import { isLive, type NavItem } from '../../data/navigation'
+import { abroadListHref, isLive, type NavItem } from '../../data/navigation'
 import { CollegeRecord } from '../college/CollegeRecord'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
@@ -224,7 +224,11 @@ function Valid({ page, first }: Props & { first: boolean }) {
 
 function Colleges({ page }: Props) {
   const { country, colleges } = page
-  const allColleges = link(`See all ${page.collegesTotal} colleges in ${country.name}`, '/college-finder')
+  const allColleges: NavItem = {
+    label: `See all ${page.collegesTotal} colleges in ${country.name}`,
+    href: abroadListHref(country.slug),
+    published: isLive('/colleges') && page.collegesTotal > SHOWN,
+  }
   const allListed = colleges.length > 0 && colleges.every((c) => c.badges.wdomsListed === 'LISTED')
   return (
     <>
@@ -246,7 +250,7 @@ function Colleges({ page }: Props) {
       ) : (
         <p>No colleges in {country.name} are on our list yet.</p>
       )}
-      {page.collegesTotal > SHOWN && allColleges.published && (
+      {allColleges.published && (
         <p style={{ marginTop: 16 }}>
           <MenuLink className="btn btn-secondary" item={allColleges} />
         </p>

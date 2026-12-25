@@ -13,7 +13,7 @@ import {
 } from './navigation'
 
 /**
- * Menu, footer and tab bar data. Countries, their colleges and the state pages come from
+ * Menu, footer and tab bar data. Countries and the state pages come from
  * GET /navigation/explore; "Study in India" from loadIndia(). `featured` is the site config's
  * featured colleges. The result goes through publishedOnly(), so only links to live pages reach
  * the menus, footer and tab bar.
