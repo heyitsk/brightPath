@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router'
 import {
+  abroadTotal,
   COLLEGES,
   hasAbroad,
   hasExplore,
@@ -195,6 +196,7 @@ function stateClass(base: string, openClass: string, { isOpen, hydrated }: MenuP
 function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['explore'] }) {
   const { rootRef, buttonRef, onKeyDown, onBlur } = useDisclosure(props)
   const panelId = 'mega'
+  const total = abroadTotal(explore)
   /** Typing in the search box keeps the menu open when the mouse drifts off it. */
   const onPointerLeave = (e: React.PointerEvent) => {
     const focused = document.activeElement
@@ -234,31 +236,24 @@ function ExploreMenu({ explore, ...props }: MenuProps & { explore: Navigation['e
                 </h2>
                 <span>{explore.abroadNote}</span>
               </div>
-              <div className="mega-grid">
+              <ul className="mega-grid mega-countries">
                 {explore.countries.map((c) => (
-                  <div className="mega-col" key={c.href}>
-                    <h3>{c.published ? <MenuLink item={c} /> : c.label}</h3>
-                    {c.alert && (
-                      <span className="mark red mega-alert">
-                        <Icon name="alert" size={12} /> {c.alert.menu}
+                  <li key={c.href}>
+                    <MenuLink item={c}>
+                      <b>{c.label}</b>{' '}
+                      <span>
+                        {c.count > 0 && collegeCount(c.count)}{' '}
+                        {c.alert && (
+                          <span className="mark red mega-alert">
+                            <Icon name="alert" size={12} /> NMC alert
+                          </span>
+                        )}
                       </span>
-                    )}
-                    <ul>
-                      {c.colleges.map((college) => (
-                        <li key={college.href}>
-                          <MenuLink item={college} />
-                        </li>
-                      ))}
-                    </ul>
-                    {c.published && c.total != null && (
-                      <MenuLink className="mega-all" item={c}>
-                        {c.total === 1 ? 'The 1 college' : `All ${c.total} colleges`} in {c.label.replace(/^MBBS in /, '')}{' '}
-                        <Icon name="arrow" size={14} />
-                      </MenuLink>
-                    )}
-                  </div>
+                    </MenuLink>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              {total > 0 && <ViewAllColleges total={total} abroad />}
               {explore.nextCountries.length > 0 && (
                 <p className="mega-next">Coming next: {explore.nextCountries.join(', ')}</p>
               )}
@@ -315,13 +310,15 @@ function IndiaPart({ india, note }: { india: ExploreIndia; note: string }) {
   )
 }
 
+const collegeCount = (n: number) => (n === 1 ? '1 college' : `${formatNumber(n)} colleges`)
+
 function CountList({ items }: { items: CountItem[] }) {
   return (
     <ul className="mega-states">
       {items.map((i) => (
         <li key={i.href}>
           <MenuLink item={i}>
-            {i.label} <span>{i.count === 1 ? '1 college' : `${formatNumber(i.count)} colleges`}</span>
+            {i.label} <span>{collegeCount(i.count)}</span>
           </MenuLink>
         </li>
       ))}

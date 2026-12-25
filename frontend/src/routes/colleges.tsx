@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { CollegeRecord } from '../components/college/CollegeRecord'
 import { COLLEGE_TYPES as TYPES } from '../components/college/college-data'
 import { Crumbs } from '../components/shared/Crumbs'
+import { Estimate } from '../components/shared/Estimate'
 import { formatNumber } from '../components/shared/format'
 import { HOME } from '../components/shared/home'
 import { PageError } from '../components/shared/PageError'
@@ -39,7 +40,9 @@ const SORTS = { name: 'Name, A to Z', fee_asc: 'Fees, lowest first', fee_desc: '
 type Sort = keyof typeof SORTS
 
 /** The filters as the page uses them: empty string means "not set". */
-type Filters = { q: string; state: string; type: Type | ''; budget: Budget | ''; sort: Sort }
+type Filters = { q: string; country: string; state: string; type: Type | ''; budget: Budget | ''; sort: Sort }
+/** `country` for every foreign college; '' is India, anything else a country's slug. */
+const ABROAD = 'abroad'
 
 /** The value when it is one of the options, else ''. */
 const pick = <K extends string>(options: Record<K, unknown>, value: string | null): K | '' =>
@@ -53,6 +56,7 @@ function readFilters(p: URLSearchParams): Filters {
       .trim()
       .slice(0, MAX_Q)
       .replace(/[\uD800-\uDBFF]$/, ''),
+    country: p.get('country') ?? '',
     state: p.get('state') ?? '',
     type: pick(TYPES, p.get('type')),
     budget: pick(BUDGETS, p.get('budget')),
@@ -66,7 +70,8 @@ function readPage(value: string | null): number {
 
 function toQuery(f: Filters, page: number): CollegeListQuery {
   return {
-    kind: 'INDIA',
+    kind: f.country ? 'ABROAD' : 'INDIA',
+    country: f.country && f.country !== ABROAD ? f.country : undefined,
     page,
     pageSize: PAGE_SIZE,
     sort: f.sort,
@@ -82,6 +87,7 @@ function toQuery(f: Filters, page: number): CollegeListQuery {
 function hrefFor(f: Filters, page = 1): string {
   const p = new URLSearchParams()
   if (f.q) p.set('q', f.q)
+  if (f.country) p.set('country', f.country)
   if (f.state) p.set('state', f.state)
   if (f.type) p.set('type', f.type)
   if (f.budget) p.set('budget', f.budget)
@@ -91,25 +97,52 @@ function hrefFor(f: Filters, page = 1): string {
   return qs ? `${PATH}?${qs}` : PATH
 }
 
+/** Narrowed within its country (or within India). */
 const isFiltered = (f: Filters) => Boolean(f.q || f.state || f.type || f.budget)
+/** The same country's full list. */
+const clearHref = ({ country }: Filters) => hrefFor({ q: '', country, state: '', type: '', budget: '', sort: 'name' })
 
-/** Ready Indian colleges from GET /colleges/, with the filter choices and how many colleges each has. */
+/** Ready colleges from GET /colleges/ (Indian ones, or foreign ones with ?country=), with the filter choices and their counts. */
 export async function loader({ request, url, context }: Route.LoaderArgs) {
   const api = apiFor(request)
+  const filters = readFilters(url.searchParams)
+  const abroad = filters.country !== ''
   // facets.ownership also counts foreign colleges, so each type's count is asked for on its own.
   const [all, ...ofType] = await Promise.all([
     listColleges(api, { kind: 'INDIA', pageSize: 1 }),
-    ...TYPE_KEYS.map((t) => listColleges(api, { kind: 'INDIA', ownership: TYPES[t].ownership, pageSize: 1 })),
+    // Only a count: without it the page still works.
+    ...(abroad ? [] : TYPE_KEYS).map((t) =>
+      listColleges(api, { kind: 'INDIA', ownership: TYPES[t].ownership, pageSize: 1 }).catch(() => null),
+    ),
   ])
+  const countries = all.facets.countries
+    .map((c) => ({ value: c.slug, label: c.name, count: Number(c.count) }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => a.label.localeCompare(b.label, 'en'))
+  // No foreign college is live: the page is the list of Indian colleges.
+  if (abroad && countries.length === 0) {
+    const params = new URLSearchParams(url.searchParams)
+    params.delete('country')
+    throw redirect(params.size ? `${PATH}?${params}` : PATH)
+  }
+  const country = countries.find((c) => c.value === filters.country)
+  if (abroad) {
+    // The states and types are India's.
+    filters.state = ''
+    filters.type = ''
+    if (!country) filters.country = ABROAD
+  }
   const states = all.facets.states
     .map((s) => ({ value: s.slug, label: s.name, count: Number(s.count) }))
     .filter((s) => s.count > 0)
     .sort((a, b) => a.label.localeCompare(b.label, 'en'))
-  const types = TYPE_KEYS.map((t, i) => ({ value: t, label: TYPES[t].label, count: Number(ofType[i].total) })).filter(
-    (t) => t.count > 0,
-  )
+  // When a count failed, no type shows one; a type is left out only when its count really is 0.
+  const counted = ofType.every((list) => list !== null)
+  const types = ofType.flatMap((list, i): Option[] => {
+    if (list && Number(list.total) === 0) return []
+    return [{ value: TYPE_KEYS[i], label: TYPES[TYPE_KEYS[i]].label, count: counted ? Number(list?.total) : undefined }]
+  })
 
-  const filters = readFilters(url.searchParams)
   if (!states.some((s) => s.value === filters.state)) filters.state = ''
   const page = readPage(url.searchParams.get('page'))
   const list = await listColleges(api, toQuery(filters, page))
@@ -120,17 +153,19 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
     throw redirect(`${PATH}?${params}`)
   }
 
-  const filtered = isFiltered(filters)
+  const filtered = abroad || isFiltered(filters)
   return {
     filters,
     filtered,
     colleges: list.items,
     total: Number(list.total),
-    allTotal: Number(all.total),
+    allTotal: abroad ? (country?.count ?? countries.reduce((sum, c) => sum + c.count, 0)) : Number(all.total),
     page,
     pages,
+    countries,
     states,
     types,
+    heading: `MBBS colleges ${!abroad ? 'in India' : country ? `in ${country.label}` : 'abroad'}`,
     brand: context.get(siteConfigContext)?.data?.brand.name ?? null,
     // Later pages of the plain list are pages of their own; a filtered view points at the plain list.
     canonical: canonicalUrl(!filtered && page > 1 ? `${PATH}?page=${page}` : PATH),
@@ -142,15 +177,19 @@ export function headers() {
   return { 'Cache-Control': 'public, s-maxage=300' }
 }
 
+const ABROAD_INTRO = 'Total fees for the whole course, WDOMS listing and NMC 2021 rules, with the date we checked.'
+
 export const meta: Route.MetaFunction = ({ data: page }) => {
-  const title = 'MBBS colleges in India: fees, seats and NMC status'
+  const abroad = Boolean(page?.filters.country)
+  const title = page && abroad ? page.heading : 'MBBS colleges in India: fees, seats and NMC status'
   if (!page) return [{ title }]
   return [
     { title: page.brand ? `${title} | ${page.brand}` : title },
     {
       name: 'description',
-      content:
-        'Compare MBBS colleges in India by state, type and total fees, with seats and NMC recognition checked by our team and the date we checked.',
+      content: abroad
+        ? `${page.heading}. ${ABROAD_INTRO}`
+        : 'Compare MBBS colleges in India by state, type and total fees, with seats and NMC recognition checked by our team and the date we checked.',
     },
     { tagName: 'link', rel: 'canonical', href: page.canonical },
     ...(page.filtered ? [{ name: 'robots', content: 'noindex,follow' }] : []),
@@ -160,28 +199,35 @@ export const meta: Route.MetaFunction = ({ data: page }) => {
 const collegeWord = (n: number) => (n === 1 ? 'college' : 'colleges')
 
 export default function Colleges({ loaderData }: Route.ComponentProps) {
-  const { filters, filtered, colleges, total, allTotal, page, pages, states, types } = loaderData
+  const { filters, filtered, colleges, total, allTotal, page, pages, countries, states, types, heading } = loaderData
   return (
     <>
       <div className="wrap">
         <Crumbs parents={[HOME]} current="Colleges" />
         <header className="page-head" style={{ paddingBottom: 20 }}>
-          <h1>MBBS colleges in India</h1>
-          <p className="lead">
-            Every college here has been checked by our team: total fees, MBBS seats and NMC recognition, with the date we
-            checked.
-          </p>
+          <h1>{heading}</h1>
+          {filters.country ? (
+            <>
+              <p className="lead">{ABROAD_INTRO}</p>
+              <Estimate disclaimer="FOREIGN_COLLEGES_NMC" />
+            </>
+          ) : (
+            <p className="lead">
+              Every college here has been checked by our team: total fees, MBBS seats and NMC recognition, with the date we
+              checked.
+            </p>
+          )}
         </header>
       </div>
 
       <div className="wrap college-list">
-        <CollegeFilters filters={filters} states={states} types={types} />
+        <CollegeFilters filters={filters} countries={countries} states={states} types={types} />
         <div>
           <h2 className="college-count" role="status">
             {filtered && `${formatNumber(total)} of `}
             {formatNumber(allTotal)} {collegeWord(allTotal)}
           </h2>
-          {filtered && <ActiveFilters filters={filters} states={states} />}
+          {isFiltered(filters) && <ActiveFilters filters={filters} states={states} />}
           {colleges.length > 0 ? (
             <ul className="records">
               {colleges.map((c) => (
@@ -192,7 +238,7 @@ export default function Colleges({ loaderData }: Route.ComponentProps) {
             <div className="college-empty">
               <h2>No colleges match these filters.</h2>
               <p>
-                <Link to={PATH}>Clear all filters</Link>
+                <Link to={clearHref(filters)}>Clear all filters</Link>
               </p>
             </div>
           )}
@@ -209,7 +255,8 @@ type Option = { value: string; label: string; count?: number }
 
 const BUDGET_OPTIONS: Option[] = Object.entries(BUDGETS).map(([value, b]) => ({ value, label: b.label }))
 
-function CollegeFilters({ filters, states, types }: { filters: Filters; states: Option[]; types: Option[] }) {
+function CollegeFilters(props: { filters: Filters; countries: Option[]; states: Option[]; types: Option[] }) {
+  const { filters, countries, states, types } = props
   const navigate = useNavigate()
   // Controlled, and synced when the loader's filters change (chips, "Clear all", back button).
   const [form, setForm] = useState(filters)
@@ -218,7 +265,7 @@ function CollegeFilters({ filters, states, types }: { filters: Filters; states: 
     setShown(filters)
     setForm(filters)
   }
-  const active = [filters.type, filters.state, filters.budget].filter(Boolean).length
+  const active = [filters.country, filters.type, filters.state, filters.budget].filter(Boolean).length
 
   /** Choosing a filter or a sort order applies it at once; without JavaScript the button does. */
   function apply(change: Partial<Filters>) {
@@ -252,7 +299,7 @@ function CollegeFilters({ filters, states, types }: { filters: Filters; states: 
           onChange={(e) => setForm({ ...form, q: e.target.value })}
         />
         <p className="hint" id="college-q-hint">
-          Type one name or city, for example KGMU or Lucknow.
+          Type one name or city{!filters.country && ', for example KGMU or Lucknow'}.
         </p>
       </div>
       <div className="field">
@@ -277,8 +324,22 @@ function CollegeFilters({ filters, states, types }: { filters: Filters; states: 
         </summary>
       </details>
       <div className="filters-body">
-        <Choices legend="Type" name="type" options={types} value={form.type} onPick={(v) => apply({ type: v as Type | '' })} />
-        <Choices legend="State" name="state" options={states} value={form.state} onPick={(v) => apply({ state: v })} />
+        {countries.length > 0 && (
+          <Choices
+            legend="Country"
+            name="country"
+            none="India"
+            options={[{ value: ABROAD, label: 'All countries abroad' }, ...countries]}
+            value={form.country}
+            onPick={(v) => apply({ country: v, state: '', type: '' })}
+          />
+        )}
+        {!filters.country && (
+          <>
+            <Choices legend="Type" name="type" options={types} value={form.type} onPick={(v) => apply({ type: v as Type | '' })} />
+            <Choices legend="State" name="state" options={states} value={form.state} onPick={(v) => apply({ state: v })} />
+          </>
+        )}
         <Choices
           legend="Budget, whole course"
           name="budget"
@@ -297,15 +358,17 @@ function CollegeFilters({ filters, states, types }: { filters: Filters; states: 
 function Choices(props: {
   legend: string
   name: string
+  /** The choice for "not set". */
+  none?: string
   options: Option[]
   value: string
   onPick: (value: string) => void
 }) {
-  const { legend, name, options, value, onPick } = props
+  const { legend, name, none = 'All', options, value, onPick } = props
   return (
     <fieldset>
       <legend className="legend">{legend}</legend>
-      {[{ value: '', label: 'All' } as Option, ...options].map((o) => (
+      {[{ value: '', label: none } as Option, ...options].map((o) => (
         <label className="check" key={o.value}>
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onPick(o.value)} />
           <span>
@@ -338,7 +401,7 @@ function ActiveFilters({ filters, states }: { filters: Filters; states: Option[]
           </span>
         </Link>
       ))}
-      <Link className="clear-all" to={PATH} preventScrollReset>
+      <Link className="clear-all" to={clearHref(filters)} preventScrollReset>
         Clear all
       </Link>
     </div>

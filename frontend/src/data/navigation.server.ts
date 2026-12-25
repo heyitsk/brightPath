@@ -13,7 +13,7 @@ import {
 } from './navigation'
 
 /**
- * Menu, footer and tab bar data. Countries, their colleges and the state pages come from
+ * Menu, footer and tab bar data. Countries and the state pages come from
  * GET /navigation/explore; "Study in India" from loadIndia(). `featured` is the site config's
  * featured colleges. The result goes through publishedOnly(), so only links to live pages reach
  * the menus, footer and tab bar.
@@ -84,15 +84,16 @@ async function loadIndia(api: ServerApi, featured: CollegeCard[]): Promise<Explo
   const [all, ...types] = await Promise.all([
     menuList(api, { kind: 'INDIA', pageSize: picked.length ? 1 : MENU_POPULAR }),
     // facets.ownership also counts foreign colleges, so each type's count is asked for on its own.
-    ...Object.entries(COLLEGE_TYPES).map(async ([type, { label, ownership }]): Promise<CountItem> => {
+    ...Object.entries(COLLEGE_TYPES).map(async ([type, { label, ownership }]): Promise<CountItem | null> => {
       const list = await menuList(api, { kind: 'INDIA', ownership, pageSize: 1 })
-      return { label, href: `/colleges?type=${type}`, published: true, count: Number(list?.total ?? 0) }
+      return list && { label, href: `/colleges?type=${type}`, published: true, count: Number(list.total) }
     }),
   ])
   if (all && Number(all.total) === 0) return null
   return {
     total: all && Number(all.total),
-    types: types.filter((t) => t.count > 0),
+    // With a count missing, the whole block is left out: a list without that type would look complete.
+    types: types.every((t) => t !== null) ? types.filter((t) => t.count > 0) : [],
     states: (all?.facets.states ?? [])
       .map((s): CountItem => ({ label: s.name, href: `/colleges?state=${s.slug}`, published: true, count: Number(s.count) }))
       .filter((s) => s.count > 0)

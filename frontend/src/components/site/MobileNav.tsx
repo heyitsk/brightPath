@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { hasAbroad, hasExplore, type Navigation } from '../../data/navigation'
+import { abroadListHref, abroadTotal, COLLEGES, hasAbroad, hasExplore, type Navigation } from '../../data/navigation'
 import { Icon } from '../Icon'
 import { formatNumber } from '../shared/format'
 import { CollegeSearch, ViewAllColleges } from './CollegeSearch'
@@ -8,6 +8,8 @@ import { MenuLink } from './MenuLink'
 export const MOBILE_NAV_ID = 'mnav'
 /** States in the phone sheet (the desktop menu shows six). */
 const PHONE_STATES = 5
+/** Countries in the phone sheet (the desktop menu shows all). */
+const PHONE_COUNTRIES = 6
 
 /** Menu button below 1080 px. Opens the navy sheet. */
 export function MobileNavButton({
@@ -42,6 +44,7 @@ export function MobileNavButton({
 export function MobileNav({ navigation, open }: { navigation: Navigation; open: boolean }) {
   const { explore, dropdowns, tools, about, contact } = navigation
   const { india } = explore
+  const total = abroadTotal(explore)
   const links = [...tools.map((t) => t.item), about, contact].filter((item) => item.published)
   return (
     <nav className={open ? 'mobile-nav open' : 'mobile-nav'} id={MOBILE_NAV_ID} aria-label="Main">
@@ -50,42 +53,41 @@ export function MobileNav({ navigation, open }: { navigation: Navigation; open: 
           <p className="m-title">Explore colleges</p>
           <div className="m-explore">
             {hasAbroad(explore) && (
-              <>
-                <p className="m-label">
-                  <Icon name="plane" size={16} /> Study abroad
-                </p>
-                {explore.countries.map((c, i) => (
-                  <details key={c.href} open={i === 0}>
-                    <summary>
-                      {c.label}
-                      {c.published && c.total != null && <span className="cnt">{c.total}</span>}
-                      {c.alert && (
-                        <>
-                          {' '}
-                          <span className="mark red" style={{ marginLeft: 6 }}>
-                            <Icon name="alert" size={12} /> {c.alert.mobile}
-                          </span>
-                        </>
-                      )}
-                      <Icon name="chevron" size={18} />
-                    </summary>
-                    <ul>
-                      {c.mobileColleges.map((college) => (
-                        <li key={college.href}>
-                          <MenuLink item={college} />
-                        </li>
-                      ))}
-                      {c.published && c.total != null && (
-                        <li>
-                          <MenuLink className="mega-all" item={c}>
-                            {c.total === 1 ? 'The 1 college' : `All ${c.total} colleges`} <Icon name="arrow" size={14} />
-                          </MenuLink>
-                        </li>
-                      )}
-                    </ul>
-                  </details>
-                ))}
-              </>
+              <details>
+                <summary>
+                  <span className="m-flag">
+                    <Icon name="plane" size={16} />
+                  </span>
+                  Study abroad
+                  <Icon name="chevron" size={18} />
+                </summary>
+                <div className="m-india">
+                  <ul>
+                    {explore.countries.slice(0, PHONE_COUNTRIES).map((c) => (
+                      <li key={c.href}>
+                        <MenuLink item={c}>
+                          {c.label}{' '}
+                          {c.alert && (
+                            <span className="mark red" style={{ marginLeft: 8 }}>
+                              <Icon name="alert" size={12} /> NMC alert
+                            </span>
+                          )}{' '}
+                          {c.count > 0 && <span className="cnt">{formatNumber(c.count)}</span>}
+                        </MenuLink>
+                      </li>
+                    ))}
+                    {total > 0 && (
+                      <li>
+                        <MenuLink className="mega-all" item={{ ...COLLEGES, href: abroadListHref() }}>
+                          {explore.countries.length === 1 ? 'The 1 country' : `All ${explore.countries.length} countries`}{' '}
+                          <Icon name="arrow" size={14} />
+                        </MenuLink>
+                      </li>
+                    )}
+                  </ul>
+                  {total > 0 && <ViewAllColleges total={total} abroad />}
+                </div>
+              </details>
             )}
             {india && (
               <details>

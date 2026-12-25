@@ -27,9 +27,9 @@ export const COLLEGE_TYPES = {
   trust: { label: OWNERSHIP.INDIA.TRUST, ownership: 'TRUST' },
 } as const
 
-/** "Pune, Maharashtra · Government" for an Indian college, "Kazan · Public university" for one abroad. */
+/** "Pune, Maharashtra · Government" for an Indian college, "Kazan, Russia · Public university" for one abroad. */
 export function collegePlace(c: CollegeCard): string {
-  const where = c.kind === 'INDIA' ? [c.city, c.state?.name].filter(Boolean).join(', ') : c.city
+  const where = [c.city, c.kind === 'INDIA' ? c.state?.name : c.country?.name].filter(Boolean).join(', ')
   return c.ownership ? `${where} · ${OWNERSHIP[c.kind][c.ownership]}` : where
 }
 

@@ -1,5 +1,5 @@
 /*
-  Menu, footer and tab bar data. Countries, their colleges and the state pages come from
+  Menu, footer and tab bar data. Countries and the state pages come from
   GET /navigation/explore, "Study in India" from GET /colleges/ (see navigation.server.ts);
   labels and fixed links stay here, as the handoff says. Components only depend on the Navigation type below.
 
@@ -24,19 +24,11 @@ export type NavItem = {
   published: boolean
 }
 
-export type ExploreCountry = NavItem & {
-  /** Number of live colleges in the country; null = unknown, no count is shown. */
-  total: number | null
-  /** Short alert text, shown as a red mark (an NMC alert in the country). */
-  alert?: { menu: string; mobile: string }
-  /** Colleges shown in the desktop mega menu. */
-  colleges: NavItem[]
-  /** Colleges shown in the phone sheet (shorter list). */
-  mobileColleges: NavItem[]
-}
-
 /** A link to a filtered college list, with the number of colleges in it. */
 export type CountItem = NavItem & { count: number }
+
+/** A live country in "Study abroad": its page, or its college list while it has none. `alert`: NMC has an alert there. */
+export type ExploreCountry = CountItem & { alert: boolean }
 
 /** "Study in India": blocks of a fixed size, however many colleges are ready. An empty one is not shown. */
 export type ExploreIndia = {
@@ -91,8 +83,11 @@ export const isLive = (href: string) => FIXED_PAGES.has(href)
 
 const item = (label: string, href: string): NavItem => ({ label, href, published: FIXED_PAGES.has(href) })
 
-/** The list of Indian colleges. */
+/** The college list; it opens on the Indian colleges. */
 export const COLLEGES = item('Colleges', '/colleges')
+
+/** The list of foreign colleges: every country, or one. */
+export const abroadListHref = (slug = 'abroad') => `${COLLEGES.href}?country=${slug}`
 
 export const countryHref = (slug: string) => `/mbbs-abroad/${slug}`
 export const stateHref = (slug: string) => `/neet-counselling/${slug}`
@@ -119,8 +114,6 @@ const REGIONS: { title: string; slugs: string[] }[] = [
   { title: 'Asia and more', slugs: [] },
 ]
 
-/** Colleges each country shows in the phone sheet. */
-const MOBILE_COLLEGES = 4
 /** Coming-soon countries named in the menu's "Coming next" line (the design shows three). */
 const NEXT_COUNTRIES = 3
 /** Country pages named in the footer's "Study MBBS" column. */
@@ -166,16 +159,18 @@ export function buildNavigation(data: ExploreResponse | null, india: ExploreIndi
   /** State counselling pages. Menus list only these, never a state without a page. */
   const statePageItems = statePages.map((s): NavItem => ({ label: s.name, href: stateHref(s.slug), published: true }))
 
-  const countries: ExploreCountry[] = explore.countries.map((c) => {
-    const colleges = c.colleges.map((college) => collegeLink(college, college.shortName ?? college.name))
-    return {
-      ...countryPage(c),
-      total: Number(c.liveCollegeCount),
-      alert: c.nmcAlert ? { menu: 'NMC alert', mobile: 'Alert' } : undefined,
-      colleges,
-      mobileColleges: colleges.slice(0, MOBILE_COLLEGES),
-    }
-  })
+  const countries = explore.countries
+    .map((c): ExploreCountry => {
+      const count = Number(c.liveCollegeCount)
+      return {
+        label: c.name,
+        href: c.hasPage ? countryHref(c.slug) : abroadListHref(c.slug),
+        published: c.hasPage || (COLLEGES.published && count > 0),
+        count,
+        alert: c.nmcAlert,
+      }
+    })
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'en'))
 
   const regionOf = (slug: string) => {
     const i = REGIONS.findIndex((r) => r.slugs.includes(slug))
@@ -188,7 +183,7 @@ export function buildNavigation(data: ExploreResponse | null, india: ExploreIndi
 
   return {
     explore: {
-      abroadNote: 'Every college is listed in WDOMS. Alerts shown in red.',
+      abroadNote: 'WDOMS listing and NMC alerts are shown on each college.',
       countries,
       nextCountries: explore.comingSoon.slice(0, NEXT_COUNTRIES).map((c) => c.name),
       indiaNote: 'Fees and closing ranks',
@@ -414,8 +409,9 @@ type Explore = Navigation['explore']
  * "Study abroad" has something to show: a live country with a page or with a listed college. The
  * whole block (heading, WDOMS line, "Coming next") is shown only then.
  */
-export const hasAbroad = (explore: Explore) =>
-  explore.countries.some((c) => c.published || c.colleges.some((college) => college.published))
+export const hasAbroad = (explore: Explore) => explore.countries.some((c) => c.published)
+/** All live foreign colleges. */
+export const abroadTotal = (explore: Explore) => explore.countries.reduce((sum, c) => sum + c.count, 0)
 /** The "Explore colleges" menu has something to show. */
 export const hasExplore = (explore: Explore) => hasAbroad(explore) || explore.india !== null
 
@@ -428,9 +424,7 @@ const published = (items: NavItem[]) => items.filter((i) => i.published)
  * their place in the type; the components render them only when they are published.
  */
 export function publishedOnly(nav: Navigation): Navigation {
-  const countries = nav.explore.countries
-    .map((c) => ({ ...c, colleges: published(c.colleges), mobileColleges: published(c.mobileColleges) }))
-    .filter((c) => c.published || c.colleges.length > 0)
+  const countries = nav.explore.countries.filter((c) => c.published)
   const dropdowns = nav.dropdowns
     .map((menu) => ({
       ...menu,
