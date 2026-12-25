@@ -13,7 +13,7 @@ export type SitemapData = paths['/sitemap']['get']['responses'][200]['content'][
 type Entry = { path: string; updatedAt?: string }
 
 /** Fixed public pages. /neet (the guides list) is added only when a guide is published: without one it is a 404. */
-const FIXED_PATHS = ['/', '/neet-rank-predictor', '/news', '/privacy']
+const FIXED_PATHS = ['/', '/neet-rank-predictor', '/colleges', '/news', '/privacy']
 
 const escapeXml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] as string)
