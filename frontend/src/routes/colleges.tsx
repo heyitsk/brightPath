@@ -110,7 +110,10 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
   // facets.ownership also counts foreign colleges, so each type's count is asked for on its own.
   const [all, ...ofType] = await Promise.all([
     listColleges(api, { kind: 'INDIA', pageSize: 1 }),
-    ...(abroad ? [] : TYPE_KEYS).map((t) => listColleges(api, { kind: 'INDIA', ownership: TYPES[t].ownership, pageSize: 1 })),
+    // Only a count: without it the page still works.
+    ...(abroad ? [] : TYPE_KEYS).map((t) =>
+      listColleges(api, { kind: 'INDIA', ownership: TYPES[t].ownership, pageSize: 1 }).catch(() => null),
+    ),
   ])
   const countries = all.facets.countries
     .map((c) => ({ value: c.slug, label: c.name, count: Number(c.count) }))
@@ -133,9 +136,12 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
     .map((s) => ({ value: s.slug, label: s.name, count: Number(s.count) }))
     .filter((s) => s.count > 0)
     .sort((a, b) => a.label.localeCompare(b.label, 'en'))
-  const types = ofType
-    .map((list, i) => ({ value: TYPE_KEYS[i], label: TYPES[TYPE_KEYS[i]].label, count: Number(list.total) }))
-    .filter((t) => t.count > 0)
+  // When a count failed, no type shows one; a type is left out only when its count really is 0.
+  const counted = ofType.every((list) => list !== null)
+  const types = ofType.flatMap((list, i): Option[] => {
+    if (list && Number(list.total) === 0) return []
+    return [{ value: TYPE_KEYS[i], label: TYPES[TYPE_KEYS[i]].label, count: counted ? Number(list?.total) : undefined }]
+  })
 
   if (!states.some((s) => s.value === filters.state)) filters.state = ''
   const page = readPage(url.searchParams.get('page'))
