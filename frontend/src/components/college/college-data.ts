@@ -3,7 +3,7 @@
   the API through the server-only client, so components and route components import only its
   types and use these helpers at render time.
 */
-import type { AbroadCollegePage, CollegeCard, CollegePage, IndiaCollegePage } from '../../data/colleges'
+import type { AbroadCollegePage, CollegeCard, CollegeList, CollegePage, IndiaCollegePage } from '../../data/colleges'
 
 export const isAbroad = (c: CollegePage): c is AbroadCollegePage => c.kind === 'ABROAD' && c.abroad !== null
 export const isIndia = (c: CollegePage): c is IndiaCollegePage => c.kind === 'INDIA' && c.india !== null
@@ -26,6 +26,13 @@ export const COLLEGE_TYPES = {
   deemed: { label: OWNERSHIP.INDIA.DEEMED, ownership: 'DEEMED' },
   trust: { label: OWNERSHIP.INDIA.TRUST, ownership: 'TRUST' },
 } as const
+
+/** The types that have colleges, in COLLEGE_TYPES order, with their counts from the facets of a kind=INDIA list. */
+export const collegeTypeCounts = (facet: CollegeList['facets']['ownership']) =>
+  Object.entries(COLLEGE_TYPES).flatMap(([value, { label, ownership }]) => {
+    const count = Number(facet.find((o) => o.value === ownership)?.count ?? 0)
+    return count > 0 ? [{ value, label, count }] : []
+  })
 
 /** "Pune, Maharashtra · Government" for an Indian college, "Kazan, Russia · Public university" for one abroad. */
 export function collegePlace(c: CollegeCard): string {
