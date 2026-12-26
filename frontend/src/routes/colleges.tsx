@@ -4,7 +4,7 @@ import { apiFor } from '../api/client.server'
 import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
 import { CollegeRecord } from '../components/college/CollegeRecord'
-import { COLLEGE_TYPES as TYPES } from '../components/college/college-data'
+import { COLLEGE_TYPES as TYPES, collegeTypeCounts } from '../components/college/college-data'
 import { Crumbs } from '../components/shared/Crumbs'
 import { Estimate } from '../components/shared/Estimate'
 import { formatNumber } from '../components/shared/format'
@@ -26,7 +26,6 @@ const MAX_Q = 100
 
 /* Filter values as they appear in the URL (types: COLLEGE_TYPES). */
 type Type = keyof typeof TYPES
-const TYPE_KEYS = Object.keys(TYPES) as Type[]
 
 const BUDGETS = {
   'under-10-lakh': { label: 'Under ₹10 lakh', minFeeInr: undefined, maxFeeInr: 1_000_000 },
@@ -107,14 +106,7 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
   const api = apiFor(request)
   const filters = readFilters(url.searchParams)
   const abroad = filters.country !== ''
-  // facets.ownership also counts foreign colleges, so each type's count is asked for on its own.
-  const [all, ...ofType] = await Promise.all([
-    listColleges(api, { kind: 'INDIA', pageSize: 1 }),
-    // Only a count: without it the page still works.
-    ...(abroad ? [] : TYPE_KEYS).map((t) =>
-      listColleges(api, { kind: 'INDIA', ownership: TYPES[t].ownership, pageSize: 1 }).catch(() => null),
-    ),
-  ])
+  const all = await listColleges(api, { kind: 'INDIA', pageSize: 1 })
   const countries = all.facets.countries
     .map((c) => ({ value: c.slug, label: c.name, count: Number(c.count) }))
     .filter((c) => c.count > 0)
@@ -136,12 +128,7 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
     .map((s) => ({ value: s.slug, label: s.name, count: Number(s.count) }))
     .filter((s) => s.count > 0)
     .sort((a, b) => a.label.localeCompare(b.label, 'en'))
-  // When a count failed, no type shows one; a type is left out only when its count really is 0.
-  const counted = ofType.every((list) => list !== null)
-  const types = ofType.flatMap((list, i): Option[] => {
-    if (list && Number(list.total) === 0) return []
-    return [{ value: TYPE_KEYS[i], label: TYPES[TYPE_KEYS[i]].label, count: counted ? Number(list?.total) : undefined }]
-  })
+  const types = collegeTypeCounts(all.facets.ownership)
 
   if (!states.some((s) => s.value === filters.state)) filters.state = ''
   const page = readPage(url.searchParams.get('page'))
