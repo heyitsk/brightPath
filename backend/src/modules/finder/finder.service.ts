@@ -9,7 +9,7 @@ import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { basicIndiaWhere } from "../college/college.public.service";
 import { verifyUnlockToken } from "../enquiry/unlock-token";
-import { getRank } from "../neet/neet.service";
+import { getDataSources, getRank } from "../neet/neet.service";
 import type { Category as NeetCategory } from "../neet/rank-engine";
 import { getPublicSiteConfig, getSetting } from "../site/site.service";
 import type { Static } from "elysia";
@@ -151,9 +151,23 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
   const openStates = new Set(openStatesList);
   const unlocked = verifyUnlockToken(unlockToken) !== null;
 
-  // ---- the closing-rank year: the newest year any Finder college has ----
-  const latest = await prisma.closingRank.aggregate({ where: { college: { is: finderIndiaWhere } }, _max: { year: true } });
-  const closingYear = latest._max.year;
+  // ---- the rows the student can use: regular rounds, their categories, PwD only if PwD ----
+  const usableRows = {
+    round: { in: [...COMPARED_ROUNDS] },
+    quota: { in: [...NATIONAL_QUOTAS, "STATE"] },
+    category: { in: usableCategories(input.category) },
+    ...(input.pwd ? {} : { isPwd: false }),
+  } satisfies Prisma.ClosingRankWhereInput;
+
+  // Each list (counselling body, quota, category, PwD) counts in its own newest year: states publish at different times, so one
+  // body's new year must not hide another's latest list, nor a category the new file does not have (D-298).
+  const lists = await prisma.closingRank.groupBy({
+    by: ["counsellingBodyId", "quota", "category", "isPwd"],
+    where: { ...usableRows, college: { is: finderIndiaWhere } },
+    _max: { year: true },
+  });
+  const latestLists = lists.map((l) => ({ counsellingBodyId: l.counsellingBodyId, quota: l.quota, category: l.category, isPwd: l.isPwd, year: l._max.year! }));
+  const closingYear = latestLists.length ? Math.max(...latestLists.map((l) => l.year)) : null;
 
   // ---- the student's rank range ----
   let rankRange: RankRange | null = null;
@@ -174,21 +188,17 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
   const interpretation = { interpretedAs: parsed?.interpretedAs ?? [], unparsed: parsed?.unparsed ?? [], notes: parsed?.notes ?? [] };
   if (!rankRange || closingYear === null) return { outcome, student, india: empty, ...interpretation, meta };
 
-  // ---- the rows the student can use (latest year, regular rounds, their categories, PwD only if PwD) ----
   const collegeFilter: Prisma.CollegeWhereInput[] = [finderIndiaWhere];
   if (ownership?.length) collegeFilter.push({ ownership: { in: ownership } });
   if (stateSlugs?.length) collegeFilter.push({ state: { is: { slug: { in: stateSlugs } } } });
   const rows = await prisma.closingRank.findMany({
     where: {
-      year: closingYear,
-      round: { in: [...COMPARED_ROUNDS] },
-      quota: { in: [...NATIONAL_QUOTAS, "STATE"] },
-      category: { in: usableCategories(input.category) },
-      ...(input.pwd ? {} : { isPwd: false }),
+      ...usableRows,
+      OR: latestLists,
       college: { is: { AND: collegeFilter } },
     },
     select: {
-      collegeId: true, quota: true, quotaLabel: true, category: true, categoryLabel: true, isPwd: true, round: true, closingRank: true,
+      collegeId: true, year: true, quota: true, quotaLabel: true, category: true, categoryLabel: true, isPwd: true, round: true, closingRank: true,
       counsellingBody: { select: { code: true, name: true } },
       college: { select: { stateId: true, ownership: true, state: { select: { code: true } } } },
     },
@@ -225,10 +235,11 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
     if (!fit) continue;
 
     const reasons: Array<{ code: string; text: string }> = [];
-    const where = `${r.counsellingBody.code} ${closingYear}, ${ROUND_WORDS[r.round] ?? r.round}`;
+    const where = `${r.counsellingBody.code} ${r.year}, ${ROUND_WORDS[r.round] ?? r.round}`;
     if (fit === "LIKELY") reasons.push({ code: "CLOSING_RANK_ABOVE_YOUR_RANGE", text: `Last closing rank was AIR ${fmt(r.closingRank)} (${where}), higher than your likely rank.` });
     if (fit === "CLOSE") reasons.push({ code: "CLOSING_RANK_IN_YOUR_RANGE", text: `Last closing rank was AIR ${fmt(r.closingRank)} (${where}), inside your likely rank range: a close call, keep it as a backup.` });
     if (fit === "STRETCH") reasons.push({ code: "CLOSING_RANK_JUST_BELOW_YOUR_RANGE", text: `Last closing rank was AIR ${fmt(r.closingRank)} (${where}), a little better than your likely rank: a stretch.` });
+    if (basisYear !== null && basisYear !== r.year) reasons.push({ code: "NEET_YEAR_DIFFERS", text: `Your likely rank comes from NEET ${basisYear} data and this closing rank is from ${r.year}, so treat the match as an estimate.` });
     if (r.category === "OPEN") reasons.push({ code: "OPEN_TO_ALL_CATEGORIES", text: "These seats have no category: open to every student." });
     else if (r.category === "GENERAL" && input.category !== "GENERAL") reasons.push({ code: "GENERAL_SEAT", text: `Compared with the General (open merit) seats, which ${input.category} students can also take.` });
     if (r.route === "HOME_STATE") reasons.push({ code: "HOME_STATE_QUOTA", text: `State-quota seat in your home state, ${home!.name}.` });
@@ -249,7 +260,7 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
         },
         fit,
         compared: {
-          year: closingYear, counsellingBody: r.counsellingBody, quota: r.quota, quotaLabel: r.quotaLabel, category: r.category, categoryLabel: r.categoryLabel,
+          year: r.year, counsellingBody: r.counsellingBody, quota: r.quota, quotaLabel: r.quotaLabel, category: r.category, categoryLabel: r.categoryLabel,
           isPwd: r.isPwd, round: r.round, closingRank: r.closingRank,
         },
         reasons,
@@ -284,14 +295,12 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
   };
 }
 
-/** Rank range for a score, on the same year's scale as the closing ranks when that year is published (else the newest). */
+/**
+ * Rank range for a score, on the same year's scale as the newest closing ranks when that year has score counts. Otherwise the newest
+ * year that has them: NTA published none for some years (NEET 2025), and such a year can be published without being usable here.
+ */
 async function rankForScore(score: number, category: NeetCategory, pwd: boolean, preferYear: number | null) {
-  if (preferYear !== null) {
-    try {
-      return (await getRank({ score, category, pwd, year: preferYear })).result;
-    } catch (e) {
-      if (!(e instanceof AppError) || e.status !== 422) throw e;
-    }
-  }
-  return (await getRank({ score, category, pwd })).result;
+  const { years } = await getDataSources();
+  const year = years.find((y) => y.year === preferYear && y.rankData)?.year;
+  return (await getRank({ score, category, pwd, ...(year === undefined ? {} : { year }) })).result;
 }

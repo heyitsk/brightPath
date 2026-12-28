@@ -424,11 +424,11 @@ export interface paths {
         put?: never;
         /**
          * College Finder (Indian colleges)
-         * @description Matches the student against past closing ranks. Send `score` (turned into an All-India rank range with the newest published NEET data on the same year as the closing ranks) or `rank`, plus `category`, `pwd` and `homeStateSlug`.
+         * @description Matches the student against past closing ranks. Send `score` (turned into an All-India rank range with the NEET data of the newest closing-rank year, or the newest year with score counts when that year has none) or `rank`, plus `category`, `pwd` and `homeStateSlug`.
          *
          *     - **Seats counted:** All-India, deemed and central-institute seats for everyone; state-quota seats for home-state students, and for everyone at private colleges of states whose private seats are open to all (setting `finder.privateStateQuotaOpenStates`, UP for now). Minority, NRI, management and ESIC seats are not counted (shown on the college page).
          *     - **Categories:** the student's own, General and Open to all; PwD seats only for PwD students.
-         *     - **Closing rank compared:** the highest in rounds 1-3 of the latest year; stray rounds are not used.
+         *     - **Closing rank compared:** the highest in rounds 1-3; stray rounds are not used. Each list (counselling body, quota, category) counts in its own latest year, so results can be from different years (`compared.year`).
          *     - **Colleges:** ready ones, and BASIC ones whose details are still being checked (`detailLevel`). Abroad results are not in the Finder yet.
          *     - **Gating:** without a valid `X-Unlock-Token` only the first `finder.freeResultsPerGroup` results are sent and `locked` counts the rest; with it, every result in pages of 20 (`nextCursor`).
          *     - `outcome` BELOW_CUTOFF / NO_RANK_DATA come with no results. 404 `NOT_PUBLISHED_YET` when a score is sent and no NEET year is published. 422 when neither or both of `score` and `rank` are sent, or the home state is unknown.
@@ -5117,7 +5117,7 @@ export interface operations {
                                 from: string | number;
                                 to: string | number;
                             } | null;
-                            /** @description NEET year whose data turned the score into a rank; null when a rank was given */
+                            /** @description NEET year whose data turned the score into a rank; null when a rank was given. Can differ from a result's `compared.year` (reason `NEET_YEAR_DIFFERS`) */
                             basisYear: (string | number) | null;
                             rankGiven: boolean;
                             /** @enum {string} */
@@ -5181,7 +5181,7 @@ export interface operations {
                             locked: string | number;
                             /** @description More unlocked results: send it back as `cursor` */
                             nextCursor: string | null;
-                            /** @description The counselling year the closing ranks are from */
+                            /** @description The newest counselling year among the closing ranks used. Lists can be from different years: show each result's own `compared.year` */
                             closingRankYear: (string | number) | null;
                         };
                         /** @description One chip per thing understood, in the order found */
