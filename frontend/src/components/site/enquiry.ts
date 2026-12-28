@@ -45,6 +45,12 @@ export async function sendEnquiry(body: EnquiryBody, idempotencyKey: string): Pr
   return { kind: 'failed' }
 }
 
+/** "98765 43210" for a 10-digit number as typed; anything else is shown as the student typed it. */
+export function phoneLine(typed: string): string {
+  const digits = typed.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
+  return digits.length === 10 ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` : typed.trim()
+}
+
 const UNLOCK_TOKEN = 'bp.unlockToken'
 const UNLOCK_EXPIRES = 'bp.unlockExpiresAt'
 
@@ -55,5 +61,26 @@ export function saveUnlock(token: string, expiresAt: string) {
     localStorage.setItem(UNLOCK_EXPIRES, expiresAt)
   } catch {
     // Not stored: the Finder will simply ask again.
+  }
+}
+
+/** The kept unlock token, or null when there is none, it has run out or storage is off. */
+export function readUnlock(): string | null {
+  try {
+    const token = localStorage.getItem(UNLOCK_TOKEN)
+    const expires = Date.parse(localStorage.getItem(UNLOCK_EXPIRES) ?? '')
+    return token && expires > Date.now() ? token : null
+  } catch {
+    return null
+  }
+}
+
+/** Forgets a token the Finder no longer accepts. */
+export function clearUnlock() {
+  try {
+    localStorage.removeItem(UNLOCK_TOKEN)
+    localStorage.removeItem(UNLOCK_EXPIRES)
+  } catch {
+    // Storage is off: nothing was kept.
   }
 }

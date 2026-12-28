@@ -342,7 +342,7 @@ Nothing else changed in 0.26.0.
 - `score` (NEET marks) **or** `rank` (All-India Rank). Exactly one; both or neither is 422 on `score`.
 - `category`: GENERAL, EWS, OBC, SC or ST. Optional `pwd`.
 - `homeStateSlug`: the student's home state (decides which state-quota seats count). An unknown slug is 422 on `homeStateSlug`; fill the dropdown from `GET /counselling/states`.
-- Optional filters: `budgetInr` (whole course, rupees), `ownership[]` (GOVERNMENT / PRIVATE / DEEMED), `stateSlugs[]`, `text` (the search box), `cursor` (next page).
+- Optional filters: `budgetInr` (whole course, rupees), `ownership[]` (GOVERNMENT / PRIVATE / DEEMED; PRIVATE includes trust-run colleges since API 0.34.1), `stateSlugs[]`, `text` (the search box), `cursor` (next page).
 - Header `X-Unlock-Token`: the `unlockToken` saved from `POST /enquiries` (section 8). **Send it on every Finder call when you have it.**
 
 **Answer:**

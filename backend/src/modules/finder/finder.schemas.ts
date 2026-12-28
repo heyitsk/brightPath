@@ -15,7 +15,7 @@ export const FinderSearchBody = t.Object({
   pwd: t.Optional(t.Boolean({ description: "true if the student has a benchmark disability (PwD). Default false." })),
   homeStateSlug: t.String({ minLength: 1, maxLength: 60, pattern: "^[a-zA-Z0-9-]+$", description: "The student's home (domicile) state, e.g. `uttar-pradesh`. Decides which state-quota seats count." }),
   budgetInr: t.Optional(t.Integer({ minimum: 0, maximum: 2_000_000_000, description: "Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note." })),
-  ownership: t.Optional(t.Array(FinderOwnershipSchema, { maxItems: 3, description: "Only these kinds of college" })),
+  ownership: t.Optional(t.Array(FinderOwnershipSchema, { maxItems: 3, description: "Only these kinds of college. PRIVATE includes trust-run colleges (`ownership` TRUST in the results)" })),
   stateSlugs: t.Optional(t.Array(slug, { maxItems: 40, description: "Only colleges in these states" })),
   text: t.Optional(t.String({ maxLength: 200, description: 'The search box in plain words, e.g. "private in UP under 1 crore". Structured fields win over what is read from it.' })),
   cursor: t.Optional(t.String({ maxLength: 40, description: "`india.nextCursor` from the previous answer (unlocked results only)" })),

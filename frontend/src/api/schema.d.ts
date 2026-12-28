@@ -5046,7 +5046,7 @@ export interface operations {
                     homeStateSlug: string;
                     /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
                     budgetInr?: string | number;
-                    /** @description Only these kinds of college */
+                    /** @description Only these kinds of college. PRIVATE includes trust-run colleges (`ownership` TRUST in the results) */
                     ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
                     /** @description Only colleges in these states */
                     stateSlugs?: string[];
@@ -5068,7 +5068,7 @@ export interface operations {
                     homeStateSlug: string;
                     /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
                     budgetInr?: string | number;
-                    /** @description Only these kinds of college */
+                    /** @description Only these kinds of college. PRIVATE includes trust-run colleges (`ownership` TRUST in the results) */
                     ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
                     /** @description Only colleges in these states */
                     stateSlugs?: string[];
@@ -5090,7 +5090,7 @@ export interface operations {
                     homeStateSlug: string;
                     /** @description Whole-course budget in rupees. Colleges with a known fee above it are left out; colleges whose fees are not checked yet stay, with a note. */
                     budgetInr?: string | number;
-                    /** @description Only these kinds of college */
+                    /** @description Only these kinds of college. PRIVATE includes trust-run colleges (`ownership` TRUST in the results) */
                     ownership?: ("GOVERNMENT" | "PRIVATE" | "DEEMED")[];
                     /** @description Only colleges in these states */
                     stateSlugs?: string[];

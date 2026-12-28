@@ -64,6 +64,14 @@ export function IndiaCollege(props: Props & { ranks: Ranks | null; filters: Clos
       <div className="wrap">
         <Crumbs parents={[HOME, counselling]} current={college.name} />
         <Header college={college} />
+        {college.detailLevel === 'BASIC' && (
+          <div className="callout" style={{ marginTop: 0, marginBottom: 32 }}>
+            <h3>
+              <Icon name="clock" /> We are still checking this college
+            </h3>
+            <p>Its closing ranks are recorded. Fees, seats and other details may be missing until our team has checked them.</p>
+          </div>
+        )}
       </div>
       <hr className="perf" />
       <div className="wrap" style={{ paddingTop: 40, paddingBottom: 64 }}>
