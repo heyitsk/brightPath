@@ -358,6 +358,7 @@ Nothing else changed in 0.26.0.
     - `compared`: the closing rank the fit is based on (year, counselling body, quota, category label, round, closing AIR)
     - `reasons[]`: `{code, text}`. Show `text` as-is.
   - `totalMatched`, `locked`, `nextCursor`, `closingRankYear`
+  - **Years can differ between results (API 0.34.0):** each counselling list is used in its own latest year. Show `compared.year` beside each closing rank; `closingRankYear` is only the newest one. In a score search, a result from a year other than `basisYear` has the reason `NEET_YEAR_DIFFERS`.
 - `interpretedAs[]`: chips for the search box. `unparsed[]`: bits that could not be read. `notes[]`: e.g. "Colleges abroad are not in the College Finder yet". Show notes under the chips.
 - `meta.disclaimer`: show it with the results.
 

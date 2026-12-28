@@ -92,7 +92,7 @@ export const FinderSearchResponse = t.Object({
   }),
   student: t.Object({
     rankRange: nullable(t.Object({ from: t.Integer(), to: t.Integer() }), "The All-India rank range used; from = best likely rank"),
-    basisYear: nullable(t.Integer(), "NEET year whose data turned the score into a rank; null when a rank was given"),
+    basisYear: nullable(t.Integer(), "NEET year whose data turned the score into a rank; null when a rank was given. Can differ from a result's `compared.year` (reason `NEET_YEAR_DIFFERS`)"),
     rankGiven: t.Boolean(),
     category: FinderCategorySchema,
     pwd: t.Boolean(),
@@ -103,7 +103,7 @@ export const FinderSearchResponse = t.Object({
     totalMatched: t.Integer(),
     locked: t.Integer({ description: "Results not sent until the student leaves their details (enquiry form → unlock token)" }),
     nextCursor: nullable(t.String(), "More unlocked results: send it back as `cursor`"),
-    closingRankYear: nullable(t.Integer(), "The counselling year the closing ranks are from"),
+    closingRankYear: nullable(t.Integer(), "The newest counselling year among the closing ranks used. Lists can be from different years: show each result's own `compared.year`"),
   }),
   interpretedAs: ParseResponseSchema.properties.interpretedAs,
   unparsed: ParseResponseSchema.properties.unparsed,

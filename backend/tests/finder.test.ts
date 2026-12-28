@@ -49,11 +49,11 @@ async function college(slug: string, stateCode: string, ownership: "GOVERNMENT" 
   return c;
 }
 
-async function rank(slug: string, bodyCode: string, quota: string, categoryLabel: string, category: string | null, round: string, closingRank: number, quotaLabel: string | null = null) {
+async function rank(slug: string, bodyCode: string, quota: string, categoryLabel: string, category: string | null, round: string, closingRank: number, quotaLabel: string | null = null, year = YEAR) {
   const b = await prisma.counsellingBody.findUniqueOrThrow({ where: { code: bodyCode } });
   const s = await prisma.source.upsert({ where: { id: "00000000-0000-7000-8000-000000000001" }, update: {}, create: { id: "00000000-0000-7000-8000-000000000001", kind: "OTHER", title: "Finder test allotment list", url: "https://example.org/allotment.pdf" } });
   await prisma.closingRank.create({
-    data: { collegeId: ids[slug]!, counsellingBodyId: b.id, year: YEAR, quota: quota as never, quotaLabel, category: category as never, categoryLabel, round: round as never, closingRank, sourceId: s.id, checkedAt: new Date() },
+    data: { collegeId: ids[slug]!, counsellingBodyId: b.id, year, quota: quota as never, quotaLabel, category: category as never, categoryLabel, round: round as never, closingRank, sourceId: s.id, checkedAt: new Date() },
   });
 }
 
@@ -155,6 +155,29 @@ describe("finder: matching", () => {
   });
 });
 
+describe("finder: each list in its own latest year (D-298)", () => {
+  const upObc = { rank: 18_000, category: "OBC", homeStateSlug: "uttar-pradesh" };
+  const compared = (r: { body: unknown }) => Object.fromEntries(body(r).india.items.map((i: any) => [i.college.slug, [i.compared.year, i.compared.closingRank]]));
+
+  test("a new year for one body replaces its own old list and leaves the other bodies' lists in place", async () => {
+    await rank(slugs.kaDeemed, "MCC", "DEEMED", "Open to all", "OPEN", "ROUND_1", 55_000, null, YEAR + 1);
+    const r = await search(upObc);
+    expect(compared(r)).toEqual({ [slugs.upGovt]: [YEAR, 20_000], [slugs.kaDeemed]: [YEAR + 1, 55_000], [slugs.upPrivate]: [YEAR, 300_000] });
+    expect(body(r).india.closingRankYear).toBe(YEAR + 1);
+    expect(body(r).india.items[1].reasons[0].text).toContain(`MCC ${YEAR + 1}, round 1`);
+  });
+
+  test("a category the new file does not have keeps its older list", async () => {
+    await rank(slugs.upPrivate, "UP-DGME", "STATE", "Open to all", "OPEN", "ROUND_1", 250_000, null, YEAR + 1);
+    expect(compared(await search(upObc))).toMatchObject({ [slugs.upGovt]: [YEAR, 20_000], [slugs.upPrivate]: [YEAR + 1, 250_000] });
+  });
+
+  test("a new year with only a stray round does not hide the last regular rounds", async () => {
+    await rank(slugs.upGovt, "UP-DGME", "STATE", "OBC", "OBC", "STRAY", 70_000, null, YEAR + 1);
+    expect(compared(await search(upObc))).toMatchObject({ [slugs.upGovt]: [YEAR, 20_000] });
+  });
+});
+
 describe("finder: gating", () => {
   test("without a valid token only the free results are sent; locked ones are absent from the payload", async () => {
     for (const unlock of [false, "forged.token"] as const) {
@@ -188,6 +211,17 @@ describe("finder: score, validation", () => {
     const r = await search({ score: 600, category: "OBC", homeStateSlug: "uttar-pradesh" });
     expect(body(r).student).toMatchObject({ rankRange: expected, basisYear: YEAR, rankGiven: false });
     expect(found(r)).toEqual([slugs.upGovt, slugs.kaDeemed, slugs.upPrivate]);
+
+    // The closing ranks' own year is published without score counts (as NEET 2025 is): use the newest year that has them, and say so.
+    expect(body(r).india.items.flatMap((i: any) => i.reasons.map((x: any) => x.code))).not.toContain("NEET_YEAR_DIFFERS");
+    await prisma.closingRank.updateMany({ data: { year: YEAR + 1 } });
+    expect((await call("/admin/neet/years", { method: "POST", headers: h, json: { year: YEAR + 1, appeared: 100, rankData: false, sourceId: source.id, checkedAt: new Date(Date.now() - 86_400_000).toISOString() } })).status).toBe(201);
+    expect((await call(`/admin/neet/years/${YEAR + 1}/cutoffs`, { method: "PUT", headers: h, json: { cutoffs: EXACT_CUTOFFS } })).status).toBe(200);
+    expect((await call(`/admin/neet/years/${YEAR + 1}/publish`, { method: "POST", headers: h })).status).toBe(200);
+    const other = await search({ score: 600, category: "OBC", homeStateSlug: "uttar-pradesh" });
+    expect(body(other)).toMatchObject({ outcome: "OK", student: { rankRange: expected, basisYear: YEAR }, india: { closingRankYear: YEAR + 1 } });
+    expect(found(other)).toEqual([slugs.upGovt, slugs.kaDeemed, slugs.upPrivate]);
+    for (const i of body(other).india.items) expect(i.reasons.map((x: any) => x.code)).toContain("NEET_YEAR_DIFFERS");
 
     const low = await search({ score: 100, category: "GENERAL", homeStateSlug: "uttar-pradesh" });
     expect(body(low)).toMatchObject({ outcome: "BELOW_CUTOFF", student: { rankRange: null }, india: { items: [], totalMatched: 0 } });
