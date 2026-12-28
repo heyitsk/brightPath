@@ -137,6 +137,16 @@ describe("finder: matching", () => {
     expect(body(ok).india.items.find((i: any) => i.college.slug === slugs.kaDeemed).reasons.map((x: any) => x.code)).toContain("FITS_BUDGET");
   });
 
+  test("private includes trust-run colleges, from the field and from the search box (D-299)", async () => {
+    await prisma.college.update({ where: { id: ids[slugs.upPrivate]! }, data: { ownership: "TRUST" } });
+    const base = { rank: 18_000, category: "OBC", homeStateSlug: "uttar-pradesh" };
+    const r = await search({ ...base, ownership: ["PRIVATE"] });
+    expect(found(r)).toEqual([slugs.upPrivate]);
+    expect(body(r).india.items[0].college.ownership).toBe("TRUST");
+    expect(found(await search({ ...base, text: "private" }))).toEqual([slugs.upPrivate]);
+    expect(found(await search({ ...base, ownership: ["GOVERNMENT", "DEEMED"] }))).toEqual([slugs.upGovt, slugs.kaDeemed]);
+  });
+
   test("the search box: filters from text, explicit fields win", async () => {
     const r = await search({ rank: 18_000, category: "OBC", homeStateSlug: "bihar", text: "private colleges in UP under 1 crore" });
     expect(found(r)).toEqual([slugs.upPrivate]);

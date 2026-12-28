@@ -1,0 +1,26 @@
+/* College Finder page styles, copied from the v3 design (src/pages/03-college-finder.html, page css). */
+@layer components {
+.finder{display:grid;gap:24px;padding-bottom:64px}@media(min-width:1000px){.finder{grid-template-columns:360px minmax(0,1fr);gap:36px;align-items:start}}
+.carry{display:flex;gap:10px;align-items:center;background:var(--cover);color:var(--cover-ink);border-radius:var(--r);padding:10px 12px;margin-bottom:16px;font-size:.9375rem}.carry b{font-variant-numeric:tabular-nums}
+.summary{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}.summary h2{font-size:1.5rem}
+.group-h{display:flex;align-items:center;gap:10px;margin:24px 0 10px;font-size:1.125rem}.group-h .count{font-family:var(--mono);font-size:.8125rem;color:var(--muted)}
+.gate{border:2px solid var(--cover);border-radius:var(--r-lg);overflow:hidden;margin-top:16px}.gate-top{background:var(--cover);color:var(--cover-ink);padding:18px 20px}.gate-top h3{color:#fff}.gate-top p{margin:6px 0 0;color:var(--cover-muted)}.gate form{padding:20px}
+}
+
+/* States and parts the v3 preview does not draw. Built from existing tokens only. */
+@layer components {
+.finder>*{min-width:0}
+.finder fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+.finder .legend{margin-bottom:6px;padding:0}
+.finder form>.check{margin-bottom:12px}
+.finder .carry svg{flex:none}
+.finder-results[aria-busy="true"]>:not(.res-status){opacity:.45;transition:opacity .15s}
+.finder-results .res-status{margin:0 0 12px;font-weight:600}
+.finder-results .callout .btn{margin-top:12px}
+.finder-results .record .why svg{color:var(--violet)}
+/* The results column is too narrow for the three-column card: the facts go in a row under the reasons. */
+@media(min-width:560px){.finder-results .record{grid-template-columns:minmax(0,1fr) auto;align-items:start}.finder-results .record .facts{grid-column:1/-1;order:1;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 32px}.finder-results .record .actions{min-width:0}}
+.finder-results .more{margin:16px 0 0}
+.understood{margin-bottom:16px}
+.understood p{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 6px}
+}

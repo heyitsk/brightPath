@@ -72,6 +72,8 @@ export const meta: Route.MetaFunction = ({ data }) => {
       name: 'description',
       content: `${college.name} in ${college.city}, ${college.state?.name ?? ''}. ${seats}fees, hospital and how to get a seat. Each fact shows the date it was checked.`,
     },
+    // A college whose details are still being checked has a page, but search engines should not list it yet.
+    ...(college.indexable ? [] : [{ name: 'robots', content: 'noindex,follow' }]),
   ]
 }
 

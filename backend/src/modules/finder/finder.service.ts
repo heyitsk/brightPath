@@ -25,6 +25,8 @@ export const COMPARED_ROUNDS = ["ROUND_1", "ROUND_2", "ROUND_3"] as const;
 export const NATIONAL_QUOTAS = ["ALL_INDIA", "DEEMED", "CENTRAL_INSTITUTE"] as const;
 /** Ownerships whose state-quota seats a listed state opens to every student (D-277). */
 const OPEN_STATE_QUOTA_OWNERSHIP: ReadonlySet<CollegeOwnership> = new Set(["PRIVATE", "TRUST", "DEEMED"]);
+/** Ownerships a chosen college type covers: trust-run colleges are private to a student (D-299). */
+export const ownershipsOf = (types: readonly ParsedOwnership[]): CollegeOwnership[] => types.flatMap((t): CollegeOwnership[] => (t === "PRIVATE" ? ["PRIVATE", "TRUST"] : [t]));
 /** Unlocked results per page. */
 export const PAGE_SIZE = 20;
 
@@ -189,7 +191,7 @@ export async function searchFinder(input: FinderInput, unlockToken: string | nul
   if (!rankRange || closingYear === null) return { outcome, student, india: empty, ...interpretation, meta };
 
   const collegeFilter: Prisma.CollegeWhereInput[] = [finderIndiaWhere];
-  if (ownership?.length) collegeFilter.push({ ownership: { in: ownership } });
+  if (ownership?.length) collegeFilter.push({ ownership: { in: ownershipsOf(ownership) } });
   if (stateSlugs?.length) collegeFilter.push({ state: { is: { slug: { in: stateSlugs } } } });
   const rows = await prisma.closingRank.findMany({
     where: {
