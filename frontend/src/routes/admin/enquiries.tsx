@@ -4,7 +4,7 @@ import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall } from '../../api/errors'
 import { RequireSection } from '../../components/admin/crud/RequireSection'
 import { SectionError } from '../../components/admin/crud/SectionError'
-import { ChannelBanner, DeliveryBadges, EnquiryStatusBadge, EnquiryTags } from '../../components/admin/enquiries/components'
+import { ChannelBanner, DeliveryBadges, EnquiryStatusBadge, EnquiryTags, PhoneOtpBanner } from '../../components/admin/enquiries/components'
 import {
   assigneeFilterChoices,
   isStatus,
@@ -111,6 +111,7 @@ function Enquiries({ loaderData }: Route.ComponentProps) {
       </p>
 
       <ChannelBanner channels={layout?.enquiryChannels ?? []} isAdmin={layout?.user.role === 'ADMIN'} />
+      <PhoneOtpBanner state={layout?.phoneOtp ?? null} />
 
       <nav aria-label="Enquiry status" className="adm-actions adm-tabs" style={{ marginTop: 16 }}>
         <Link className="btn btn-secondary" to={href({ status: null })} aria-current={status === null ? 'page' : undefined}>
@@ -237,7 +238,15 @@ function Results({ first, firstCursor }: { first: EnquiryListItem[]; firstCursor
                   <Link to={`${ENQUIRIES_HREF}/${e.id}`}>{e.name}</Link>
                   <EnquiryTags isRepeat={e.isRepeat} anonymised={e.anonymised} />
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>{e.phoneMasked ?? '–'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {e.phoneMasked ?? '–'}
+                  {e.phoneVerified && (
+                    <>
+                      {' '}
+                      <span className="adm-badge on">Confirmed</span>
+                    </>
+                  )}
+                </td>
                 <td className="hide-sm">{e.city ?? '–'}</td>
                 <td>
                   <EnquiryStatusBadge status={e.status} />

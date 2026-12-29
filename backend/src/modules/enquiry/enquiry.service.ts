@@ -1,16 +1,17 @@
 import { randomUUID } from "node:crypto";
 import type { Static } from "elysia";
 import { Prisma } from "../../generated/prisma/client";
-import type { FieldError } from "../../lib/errors";
 import { AppError } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { prisma } from "../../lib/prisma";
-import { fail } from "../college/college.service";
 import { pageWhere } from "../college/college.public.service";
 import { getRank } from "../neet/neet.service";
 import { getActiveDisclaimers } from "../site/site.service";
 import { enqueueDeliveries, type DeliveryChannelName } from "./enquiry.queue";
 import type { CreateEnquiryBody } from "./enquiry.schemas";
+import { checkForm } from "./enquiry.form";
+import { phoneOtpState } from "./otp/otp.service";
+import { phoneVerifiedAt } from "./otp/phone-proof";
 import { normaliseIndianMobile } from "./phone";
 import { signUnlockToken } from "./unlock-token";
 
@@ -26,50 +27,25 @@ export const SAME_PHONE_WINDOW_MS = 10 * 60_000;
 /** At most this many enquiries are stored per phone per day; past that the latest is returned. */
 export const PER_PHONE_PER_DAY = 3;
 
-const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u;
-const CITY = /^[\p{L}\p{M}][\p{L}\p{M}\d .,'()-]*$/u;
-const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
-
 export interface RequestMeta {
   ipHash: string | null;
   userAgent: string | null;
   idempotencyKey: string | null;
+  /** The X-Phone-Proof header, from POST /enquiries/otp/verify. */
+  phoneProof?: string | null;
 }
 
 export interface EnquiryReceived {
   enquiryId: string;
   receivedAt: string;
   alreadyReceived: boolean;
-  unlockToken: string;
-  unlockExpiresAt: string;
+  unlockToken: string | null;
+  unlockExpiresAt: string | null;
 }
 
-function answer(id: string, receivedAt: Date, alreadyReceived: boolean): EnquiryReceived {
-  const { token, expiresAt } = signUnlockToken(id, receivedAt);
-  return { enquiryId: id, receivedAt: receivedAt.toISOString(), alreadyReceived, unlockToken: token, unlockExpiresAt: expiresAt.toISOString() };
-}
-
-/** Every rule at once, so the form can show all the problems together. */
-function checkForm(body: Body) {
-  const fields: FieldError[] = [];
-  const name = tidy(body.name);
-  if (name.length < 2 || name.length > 80) fields.push({ path: "name", message: "Enter your name (2 to 80 characters)." });
-  else if (!NAME.test(name)) fields.push({ path: "name", message: "Use only letters, spaces, dots, apostrophes and hyphens in the name." });
-
-  const phone = normaliseIndianMobile(body.phone);
-  if (!phone) fields.push({ path: "phone", message: "Enter a 10-digit Indian mobile number, such as 98765 43210." });
-
-  const city = tidy(body.city);
-  if (city.length < 2 || city.length > 80) fields.push({ path: "city", message: "Enter your city (2 to 80 characters)." });
-  else if (!CITY.test(city)) fields.push({ path: "city", message: "Enter the name of your city." });
-
-  if (body.consent !== true) fields.push({ path: "consent", message: "Tick this box so we're allowed to call you." });
-
-  const message = body.message === undefined ? null : body.message.trim() || null;
-  if (message && message.length > 1000) fields.push({ path: "message", message: "Keep the message under 1000 characters." });
-
-  if (fields.length > 0) fail(fields);
-  return { name, phone: phone!, city, message };
+function answer(id: string, receivedAt: Date, alreadyReceived: boolean, unlock: boolean): EnquiryReceived {
+  const signed = unlock ? signUnlockToken(id, receivedAt) : null;
+  return { enquiryId: id, receivedAt: receivedAt.toISOString(), alreadyReceived, unlockToken: signed?.token ?? null, unlockExpiresAt: signed?.expiresAt.toISOString() ?? null };
 }
 
 /** A path on this site or an https address; anything else is dropped (it is only a hint for staff). */
@@ -137,18 +113,45 @@ async function buildContext(ctx: Body["context"]) {
 
 /** Returns the answer and whether a new enquiry was stored (201) or an existing one returned (200). */
 export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ created: boolean; body: EnquiryReceived }> {
-  const form = checkForm(body);
+  const { inForce: codesInForce } = await phoneOtpState();
+  const typed = normaliseIndianMobile(body.phone);
+  const verifiedAt = typed ? phoneVerifiedAt(meta.phoneProof, typed) : null;
+  const isUnlock = body.source === "FINDER_UNLOCK";
+  // With codes in force, the unlock form must bring proof that the number was confirmed (D-300).
+  const missingProof = codesInForce && isUnlock && !verifiedAt;
+  const form = checkForm(
+    body,
+    { city: !(isUnlock && (codesInForce || verifiedAt)) },
+    missingProof
+      ? [{ path: "phoneProof", message: meta.phoneProof ? "Your number needs to be confirmed again. Ask for a new code." : "Your number needs to be confirmed with a code first. Please reload the page." }]
+      : [],
+  );
+  // Every way out below goes through this: with codes in force, only a confirmed number unlocks the
+  // Finder, whichever form was sent and even when the enquiry is one we already had.
+  const unlock = !codesInForce || verifiedAt !== null;
 
   // Honeypot: people never see the field, so anything in it is a bot. It gets an ordinary-looking
   // answer and nothing is saved, so it learns nothing.
   if (body.website?.trim()) {
     logger.info({ source: body.source }, "enquiry honeypot filled; not saved");
-    return { created: true, body: answer(randomUUID(), new Date(), false) };
+    return { created: true, body: answer(randomUUID(), new Date(), false, !codesInForce) };
   }
 
-  if (meta.idempotencyKey) {
-    const same = await prisma.enquiry.findUnique({ where: { idempotencyKey: meta.idempotencyKey }, select: { id: true, createdAt: true } });
-    if (same) return { created: false, body: answer(same.id, same.createdAt, true) };
+  /** Marks an enquiry we already had as confirmed. Only ever one with this same number. */
+  const confirm = async (db: Prisma.TransactionClient, id: string) => {
+    if (verifiedAt) await db.enquiry.updateMany({ where: { id, phoneE164: form.phone, phoneVerifiedAt: null }, data: { phoneVerifiedAt: verifiedAt } });
+  };
+
+  let idempotencyKey = meta.idempotencyKey;
+  if (idempotencyKey) {
+    const same = await prisma.enquiry.findUnique({ where: { idempotencyKey }, select: { id: true, createdAt: true, phoneE164: true } });
+    if (same && verifiedAt && same.phoneE164 !== form.phone) {
+      // A confirmed number that is not the one saved under this key: a different enquiry, so save it.
+      idempotencyKey = null;
+    } else if (same) {
+      await confirm(prisma, same.id);
+      return { created: false, body: answer(same.id, same.createdAt, true, unlock) };
+    }
   }
 
   const [context, disclaimers] = await Promise.all([buildContext(body.context), getActiveDisclaimers()]);
@@ -162,11 +165,15 @@ export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ cr
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`enquiry:${form.phone}`}))`;
 
       const latest = await tx.enquiry.findFirst({ where: { phoneE164: form.phone }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true } });
-      if (latest && now.getTime() - latest.createdAt.getTime() < SAME_PHONE_WINDOW_MS) return { ...latest, created: false };
+      if (latest && now.getTime() - latest.createdAt.getTime() < SAME_PHONE_WINDOW_MS) {
+        await confirm(tx, latest.id);
+        return { ...latest, created: false };
+      }
 
       const today = await tx.enquiry.count({ where: { phoneE164: form.phone, createdAt: { gte: new Date(now.getTime() - 86_400_000) } } });
       if (latest && today >= PER_PHONE_PER_DAY) {
         logger.warn({ enquiryId: latest.id }, "per-phone daily enquiry limit reached; returning the latest");
+        await confirm(tx, latest.id);
         return { ...latest, created: false };
       }
 
@@ -178,6 +185,7 @@ export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ cr
         data: {
           name: form.name,
           phoneE164: form.phone,
+          phoneVerifiedAt: verifiedAt,
           city: form.city,
           message: form.message,
           source: body.source,
@@ -190,7 +198,7 @@ export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ cr
           userAgent: meta.userAgent?.slice(0, 300) ?? null,
           isRepeat: Boolean(first),
           repeatOfId: first?.id ?? null,
-          idempotencyKey: meta.idempotencyKey,
+          idempotencyKey,
           deliveries: { create: CHANNELS.map((channel) => ({ channel })) },
         },
         select: { id: true, createdAt: true },
@@ -199,9 +207,12 @@ export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ cr
     });
   } catch (err) {
     // Two requests with the same Idempotency-Key at the same moment: the loser returns the winner's row.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002" && meta.idempotencyKey) {
-      const same = await prisma.enquiry.findUnique({ where: { idempotencyKey: meta.idempotencyKey }, select: { id: true, createdAt: true } });
-      if (same) return { created: false, body: answer(same.id, same.createdAt, true) };
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002" && idempotencyKey) {
+      const same = await prisma.enquiry.findUnique({ where: { idempotencyKey }, select: { id: true, createdAt: true } });
+      if (same) {
+        await confirm(prisma, same.id);
+        return { created: false, body: answer(same.id, same.createdAt, true, unlock) };
+      }
     }
     throw err;
   }
@@ -210,5 +221,5 @@ export async function createEnquiry(body: Body, meta: RequestMeta): Promise<{ cr
     await enqueueDeliveries(result.id, CHANNELS);
     logger.info({ enquiryId: result.id, source: body.source }, "enquiry received");
   }
-  return { created: result.created, body: answer(result.id, result.createdAt, !result.created) };
+  return { created: result.created, body: answer(result.id, result.createdAt, !result.created, unlock) };
 }

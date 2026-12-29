@@ -14,6 +14,7 @@ const SOURCE_LABELS: Record<string, string> = {
   HEADER_CTA: "Talk to a counsellor",
   COUNTRY_PAGE: "Country page",
   STATE_PAGE: "State counselling page",
+  FINDER: "College Finder (call back)",
   HOME: "Home page",
 };
 const PREFERENCE_LABELS: Record<string, string> = { INDIA: "India", ABROAD: "Abroad", BOTH: "India or abroad" };

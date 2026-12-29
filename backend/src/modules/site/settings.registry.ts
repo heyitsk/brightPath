@@ -1,4 +1,5 @@
 import { t, type TSchema } from "elysia";
+import { otpNotReadyReason, PHONE_OTP_DAILY_LIMIT_SETTING, PHONE_OTP_SETTING } from "../enquiry/otp";
 import { describeSchema, type JsonSchema } from "../../lib/schema-words";
 
 // Every setting the backend knows about. Staff can change values at runtime (no deploy); the
@@ -17,6 +18,8 @@ export interface SettingDef {
   default: unknown;
   /** Plain-words description of a valid value, e.g. "a phone number of 7 to 20 characters". Needed only where the schema alone cannot say (patterns). */
   valueHint?: string;
+  /** Why a well-formed value cannot be used right now, in plain words; null = fine. */
+  refuse?: (value: unknown) => string | null;
 }
 
 export const SETTINGS: SettingDef[] = [
@@ -42,6 +45,18 @@ export const SETTINGS: SettingDef[] = [
   { key: "home.featuredCountries", description: "Countries featured on the homepage, in order (slugs, at most 8). Only live countries are shown.", isPublic: false, schema: t.Array(t.String({ minLength: 1, maxLength: 120, pattern: "^[a-z0-9-]+$" }), { maxItems: 8 }), default: [], valueHint: "a list of up to 8 country slugs, such as russia" },
   { key: "home.featuredColleges", description: "Colleges featured on the homepage, in order (slugs, at most 8). Only colleges live on the site are shown.", isPublic: false, schema: t.Array(t.String({ minLength: 1, maxLength: 120, pattern: "^[a-z0-9-]+$" }), { maxItems: 8 }), default: [], valueHint: "a list of up to 8 college slugs" },
   { key: "finder.freeResultsPerGroup", description: "How many India and how many abroad results are shown before a student leaves their details.", isPublic: true, schema: t.Integer({ minimum: 0, maximum: 20 }), default: 2 },
+  {
+    key: PHONE_OTP_SETTING,
+    description: "Phone codes in the College Finder. On = a student sees the full list only after entering a code sent to their mobile by SMS (MSG91; each SMS costs money). Off = leaving their details is enough. Can be turned on only once the MSG91 keys are on the server.",
+    isPublic: false,
+    schema: t.Boolean(),
+    default: false,
+    refuse: (value) => {
+      const reason = value === true ? otpNotReadyReason() : null;
+      return reason && `Phone codes cannot be turned on yet: ${reason}`;
+    },
+  },
+  { key: PHONE_OTP_DAILY_LIMIT_SETTING, description: "The most phone codes (SMS) sent in a day for the whole site, to limit what misuse can cost. When it is reached, nobody can unlock the College Finder until the next day.", isPublic: false, schema: t.Integer({ minimum: 1, maximum: 20_000 }), default: 300 },
   { key: "finder.stretchPct", description: "A college counts as a stretch if its past closing rank is within this percent beyond the student's likely rank.", isPublic: false, schema: t.Integer({ minimum: 0, maximum: 50 }), default: 15 },
   { key: "finder.privateStateQuotaOpenStates", description: "States (codes such as UP) whose PRIVATE colleges' state-quota seats are open to students from every state. For these, the College Finder matches the state-quota closing ranks of private colleges for every student, not only home-state students (D-277).", isPublic: false, schema: t.Array(t.String({ minLength: 2, maxLength: 3, pattern: "^[A-Z]{2,3}$" }), { maxItems: 40 }), default: ["UP"], valueHint: "a list of state codes in capitals, such as UP" },
   { key: "enquiry.alertEmails", description: "Counsellor email addresses that receive an alert for every new enquiry.", isPublic: false, schema: t.Array(t.String({ format: "email", maxLength: 254 }), { maxItems: 20 }), default: [] },

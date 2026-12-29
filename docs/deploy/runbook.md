@@ -227,7 +227,7 @@ Enquiries are always saved. Each one has two deliveries: an alert email to the c
 
 1. Create a Resend account for the client. **Domains → Add domain** → `mbbspathfinder.com` (or the brand domain, Q-2).
 2. Add the DNS records Resend shows (an MX and a TXT for SPF on the `send` subdomain, a TXT for DKIM) in Hostinger → Domains → DNS. Wait until Resend shows the domain as **Verified**.
-3. **API Keys → Create** with "Sending access" only. Put it in `deploy/.env` as `RESEND_API_KEY`, and set `EMAIL_FROM`, for example `BrightPath <alerts@mbbspathfinder.com>` (it must be on the verified domain).
+3. **API Keys → Create** with "Sending access" only. Put it in `deploy/.env` as `RESEND_API_KEY`, and set `EMAIL_FROM`, for example `BrightPath <alerts@mail.mbbspathfinder.com>` (it must be on the verified domain).
 4. Run `deploy.sh`. In the admin, an ADMIN sets the site setting `enquiry.alertEmails` to the counsellors' addresses (up to 20). Without at least one address the email channel stays "not set up yet".
 
 Each email carries an idempotency key (`enquiry-<id>`), so a retry never sends a second email.
@@ -254,3 +254,51 @@ Uses the same Resend key. An ADMIN puts the addresses in the site setting `news.
 ### 7.5 A student asks to be erased
 
 An ADMIN opens the enquiry and presses **Anonymise**. All enquiries from that phone are anonymised and the student's Sheet row is blanked by the worker (only the enquiry id and "Anonymised" remain). If the answer says rows were not queued, find the enquiry id in column A of the Sheet and clear that row by hand. Alert emails already sent stay in counsellors' inboxes: ask them to delete it. Enquiries older than `enquiry.retentionMonths` (default 24) are anonymised automatically every day, and their Sheet rows are blanked the same way. The blank rows stay in the Sheet; deleting them is a manual tidy-up (Q-3).
+
+## 8. Phone codes for the College Finder (MSG91 OTP Widget)
+
+While this is on, a student sees the full College Finder list only after entering a 6-digit code sent to their mobile by SMS, and the enquiry is saved only then. It is **off by default**, and while it is off the form works as before. Other call-back forms never ask for a code. Our server calls MSG91; nothing from MSG91 runs in the student's browser.
+
+### 8.1 No DLT registration for now
+
+MSG91 lets an OTP Widget send SMS in India without your own DLT registration, as long as it uses **MSG91's default template and default sender** ([FAQ](https://msg91.com/help/msg91-common-faq-s), [subscription](https://msg91.com/help/sendotp/how-to-integrate-the-new-login-with-otp-widget/msg91-otp-widget-subscription-)). MSG91 says about this setup:
+- The SMS does not name the business.
+- The OTP section shows no logs for it, and the account's own communication limit and price block do not apply. Set the widget's **Monthly Cap** instead.
+- It is meant for use until your own template is approved; MSG91 recommends registering with DLT. That needs only a change in the widget later, not in our code.
+- Each SMS is charged to the widget's subscription, not the SMS wallet.
+
+### 8.2 The widget (once)
+
+MSG91 dashboard → **OTP** → **Create New Widget**:
+
+| Setting | Value | Why |
+|---|---|---|
+| Verification type | OTP (not magic link) | the form asks for a code |
+| Contact point, primary channel | Mobile number, SMS | |
+| OTP length | **6** | the form accepts only 6 digits |
+| OTP expiry | **15 minutes** (the shortest allowed) | the site stops accepting a code after 15 minutes |
+| Template | MSG91's default | no DLT, see 8.1 |
+| Captcha validation | **Off** (it is on by default) | server calls do not support it |
+| Invisible OTP, Mobile integration | **Off** | server calls do not support it |
+| Country-wise restriction | Allow all | requests come from our server, which may not be in India; the site itself only texts Indian mobile numbers |
+| Demo credentials | **Skip. Never add any** | a demo number with a fixed code would open the Finder without an SMS |
+| User existence validation | Off | |
+| Upgrade → Show details → **Monthly Cap** | the most you want to spend in a month | sending stops when it is reached |
+
+Do not put the widget id in a web page, and do not make a widget **Token**: that is for browser use, and with captcha off anyone holding both could send SMS on your account.
+
+### 8.3 Switching it on
+
+1. In `deploy/.env`: `MSG91_AUTH_KEY` (dashboard → **Authkey**; secret) and `MSG91_WIDGET_ID` (shown on the widget). Both or neither: with only one the API does not start.
+2. Run `deploy.sh`.
+3. In the admin, an ADMIN sets `finder.phoneOtp` to `true`. It is refused while a key is missing. `finder.phoneOtpDailyLimit` (default 300) is the most SMS in a day for the whole site; when it is used up, nobody can unlock until 24 hours after the first of them.
+4. **Test at once with your own phone** on `/college-finder`: search, enter your number, enter the code. The enquiry then shows "Confirmed" in the admin. Mark it as spam or anonymise it afterwards.
+
+To switch off, set `finder.phoneOtp` to `false`; it takes effect straight away. Students who unlocked the list before the switch keep it until their 30 days are over.
+
+### 8.4 Limits and problems
+
+- Per number: one SMS a minute, 4 an hour, 6 a day. Per visitor: 10 an hour, 30 a day. 5 wrong guesses per code. If Redis is down, no SMS is sent.
+- `dc logs api | grep -i "phone code"` shows why a code was not sent. Numbers and codes are never logged. `AuthenticationFailure` = wrong auth key; `Invalid Widget Id` = wrong widget id; `Invalid Captcha Token` = captcha is still on; `gave no request id` = Invisible OTP is still on.
+- "Phone codes are switched on but cannot be sent" in the admin: the keys were removed from `.env`. The Finder then opens **without** a code.
+- To change the auth key: make a new one in MSG91, put it in `.env`, run `deploy.sh`, then delete the old one.

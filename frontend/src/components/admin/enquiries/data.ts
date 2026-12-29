@@ -27,6 +27,7 @@ export const SOURCE_LABEL: Record<EnquirySource, string> = {
   STATE_PAGE: 'State page',
   COMPARE: 'Compare',
   FINDER_UNLOCK: 'College Finder',
+  FINDER: 'College Finder (call back)',
   HOME: 'Home page',
 }
 

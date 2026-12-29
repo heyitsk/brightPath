@@ -92,6 +92,7 @@ const DESCRIPTIONS: Record<number, string> = {
   422: "Validation failed. See `error.fields` for each problem",
   429: "Too many requests. See the `Retry-After` header",
   500: "Unexpected server error",
+  503: "Cannot be done right now. See the `Retry-After` header when there is one",
 };
 
 /** Documents error statuses on a route: `response: { 200: Body, ...errorResponses(401, 422) }`. */

@@ -193,7 +193,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 `POST /enquiries` connects "Talk to a counsellor" (`components/site/TalkToCounsellor.tsx`), the Contact page and, later, the Finder's unlock form. Counsellor alerts (Sheet + email) are sent in the background by the worker (Phase 6b); the form doesn't wait for them.
 
 **Body:** `name`, `phone`, `city`, `consent` (the `ENQUIRY_CONSENT` checkbox), `source`, plus optional `message`, `pageUrl`, `context` and `website`.
-- `source`: where the form is. One of `HOME` (the form on the home page, new in 0.25.0), `HEADER_CTA` (the "Talk to a counsellor" button in the header), `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK`.
+- `source`: where the form is. One of `HOME` (the form on the home page, new in 0.25.0), `HEADER_CTA` (the "Talk to a counsellor" button in the header), `CONTACT`, `PREDICTOR`, `COLLEGE_PAGE`, `COUNTRY_PAGE`, `STATE_PAGE`, `COMPARE`, `FINDER_UNLOCK` (the unlock form only), `FINDER` (the call-back form on the Finder page, API 0.35.0).
 - `message`: Contact page only.
 - `pageUrl`: the current path.
 - `context`: what the student was doing. Fill in what you have:
@@ -215,6 +215,8 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 
 **Unlock token:** the body has `unlockToken` and `unlockExpiresAt` (30 days). Keep them in `localStorage`. The College Finder reads it from the `X-Unlock-Token` header to show every result (section 13).
 
+**While phone codes are on (API 0.35.0, D-300; `finder.phoneOtp` in `GET /site/config`):** `unlockToken` and `unlockExpiresAt` are `null` for every form except the Finder's unlock form with a confirmed number. Don't overwrite a kept token with null. See section 13.
+
 **Send it from the browser, not from a server action.** The 5-per-hour limit is per visitor IP. If the website's server sent the form without forwarding the visitor's IP (section 7), every student would share one limit of 5 an hour. Posting straight from the browser to `https://api.<domain>/enquiries` avoids this. CORS already allows the site's own address.
 
 ---
@@ -228,6 +230,8 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
 - `failedDeliveries`, for a badge on the failed-deliveries screen
 - `channels[]` (`{ channel, ready, reason }`). When a channel is not ready, show a banner with `reason`, for example "Email is not set up yet: RESEND_API_KEY is not set on the server." Enquiries still arrive; they're sent once the channel is set up.
 
+- `phoneOtp` (`{ switchedOn, inForce, reason }`, API 0.35.0): `switchedOn` without `inForce` means the Finder opens without a code; show a banner with `reason`.
+
 **List:** `GET /admin/enquiries`, newest first, cursor paging (`limit`, `cursor`, `nextCursor`).
 - **Filters:**
   - `status`: one tab per status; label the tabs with `counts`, which ignores the status filter.
@@ -238,6 +242,7 @@ Not needed while `site.publicLaunched` is false (only staff use the site then).
   - `q`: a name, or the last 4 or more digits of a phone. Fewer than 4 digits returns 422 on `q`.
 - **Row:**
   - `name`, `phoneMasked` (`+91 98xxxxx210`), `city`, `source`, `status`, `assignedTo`
+  - `phoneVerified` (API 0.35.0): the student confirmed the number with an SMS code. Show a "Confirmed" tag. The detail has `phoneVerifiedAt`. `city` can be null.
   - `rankSummary`: one line, show it as-is.
   - `isRepeat`: show a "Repeat" tag.
   - `anonymised`
@@ -365,6 +370,12 @@ Nothing else changed in 0.26.0.
 **Gating (the "2 of 12" design):**
 - **Without a valid token:** only the first 2 results come back (setting `finder.freeResultsPerGroup`). `locked` says how many more there are; they are **not in the answer at all**. Show "Unlock N more" with the enquiry form (`source: "FINDER_UNLOCK"`). Then save the token and search again with it.
 - **With a valid token:** every result, 20 per page. Send `nextCursor` back as `cursor` for more.
+
+**Phone codes (API 0.35.0, D-300, off by default).** When `finder.phoneOtp` in `GET /site/config` is `true`, the unlock form has two steps, all from the browser:
+1. Name, mobile and consent (no city) to `POST /enquiries/otp/send`. 422 is the same as for the enquiry form. `resendAfterSec` is the wait before "send again"; asking sooner answers `sent: false`. The messages of 409, 429 and 503 are written for students.
+2. The 6-digit code to `POST /enquiries/otp/verify`. Wrong or old: 422 on `code`. Right: `phoneProof`, which goes in the `X-Phone-Proof` header of `POST /enquiries` with `source: "FINDER_UNLOCK"`. Keep the proof (30 minutes) if that call fails, so the student does not need a new code. 422 on `phoneProof` = ask for a new code.
+
+Tokens kept from before the switch stay valid until they run out. Locally, run the API with `OTP_PROVIDER=fake`: nothing is sent and the code is `123456`.
 
 **Errors:** 404 `NOT_PUBLISHED_YET` when a score is sent and no NEET year is published: show the same "coming soon" as the rank predictor, or ask for the rank.
 

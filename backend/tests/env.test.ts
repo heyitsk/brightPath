@@ -53,6 +53,13 @@ describe("parseEnv", () => {
       }
     };
 
+    test("refuses the fake phone codes, whatever else is set", () => {
+      expect(problemsOf({ ...prod, OTP_PROVIDER: "fake" })).toContain("OTP_PROVIDER must not be fake in production");
+      expect(problemsOf({ ...prod, OTP_PROVIDER: "fake", MSG91_AUTH_KEY: "k", MSG91_WIDGET_ID: "t" })).toContain("OTP_PROVIDER must not be fake");
+      expect(parseEnv({ ...prod, MSG91_AUTH_KEY: "k", MSG91_WIDGET_ID: "t" }).OTP_PROVIDER).toBe("msg91");
+      expect(parseEnv({ ...base, OTP_PROVIDER: "fake" }).OTP_PROVIDER).toBe("fake");
+    });
+
     test("a complete production env passes", () => {
       expect(parseEnv(prod).CORS_ORIGINS).toEqual(["https://admin.example.com"]);
     });
@@ -118,6 +125,12 @@ describe("parseEnv", () => {
       expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "not an address" })).toContain("EMAIL_FROM must be an address");
       expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "BrightPath <alerts@mbbspathfinder.com>" })).toBe("");
       expect(problemsOf({ ...base, RESEND_API_KEY: "re_x", EMAIL_FROM: "alerts@mbbspathfinder.com" })).toBe("");
+    });
+    test("the MSG91 key and widget id are optional but go together", () => {
+      expect(parseEnv(base).MSG91_AUTH_KEY).toBeNull();
+      expect(problemsOf({ ...base, MSG91_AUTH_KEY: "k" })).toContain("MSG91_AUTH_KEY and MSG91_WIDGET_ID must be set together");
+      expect(problemsOf({ ...base, MSG91_WIDGET_ID: "t" })).toContain("must be set together");
+      expect(problemsOf({ ...base, MSG91_AUTH_KEY: "k", MSG91_WIDGET_ID: "t" })).toBe("");
     });
     test("the Google key and Sheet id go together, and the key must be a real key file", () => {
       expect(problemsOf({ ...base, GOOGLE_SHEET_ID: "abc" })).toContain("must be set together");

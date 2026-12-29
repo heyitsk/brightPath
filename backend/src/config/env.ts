@@ -106,6 +106,13 @@ export function parseEnv(source: Source) {
     GOOGLE_SHEET_ID: optional("GOOGLE_SHEET_ID"),
     /** The tab inside the Sheet that receives one row per enquiry. */
     GOOGLE_SHEET_TAB: str("GOOGLE_SHEET_TAB", "Enquiries"),
+    // ---- phone codes for the College Finder (D-300). Optional: without them the switch cannot be turned on.
+    /** MSG91 auth key (secret, server only). Set together with the widget id. */
+    MSG91_AUTH_KEY: optional("MSG91_AUTH_KEY"),
+    /** The id of the OTP Widget in MSG91. Its required settings are in the runbook, section 8. */
+    MSG91_WIDGET_ID: optional("MSG91_WIDGET_ID"),
+    /** `fake` sends nothing and accepts the code 123456. For tests and local development only. */
+    OTP_PROVIDER: oneOf("OTP_PROVIDER", ["msg91", "fake"], "msg91"),
     /** News tool (plan §15): the worker schedules fetches only while this is on. */
     NEWS_SCHEDULER_ENABLED: bool("NEWS_SCHEDULER_ENABLED", NODE_ENV !== "test"),
     /** Sent to government sites so their administrators can see who is reading and reach us. */
@@ -122,6 +129,9 @@ export function parseEnv(source: Source) {
       if (!origin.startsWith("https://") || /localhost|127\.0\.0\.1/.test(origin)) {
         problems.push(`CORS_ORIGIN must list only https:// addresses that are not localhost in production (got "${origin}")`);
       }
+    }
+    if (env.OTP_PROVIDER === "fake") {
+      problems.push("OTP_PROVIDER must not be fake in production (anyone could unlock with the test code)");
     }
     if (env.NEWS_CONTACT_EMAIL.endsWith(".invalid")) {
       problems.push("NEWS_CONTACT_EMAIL must be a real address in production (government sites see it)");
@@ -144,6 +154,9 @@ export function parseEnv(source: Source) {
   }
   if (Boolean(env.GOOGLE_SERVICE_ACCOUNT_JSON_B64) !== Boolean(env.GOOGLE_SHEET_ID)) {
     problems.push("GOOGLE_SERVICE_ACCOUNT_JSON_B64 and GOOGLE_SHEET_ID must be set together");
+  }
+  if (Boolean(env.MSG91_AUTH_KEY) !== Boolean(env.MSG91_WIDGET_ID)) {
+    problems.push("MSG91_AUTH_KEY and MSG91_WIDGET_ID must be set together");
   }
   if (env.GOOGLE_SERVICE_ACCOUNT_JSON_B64) {
     try {
