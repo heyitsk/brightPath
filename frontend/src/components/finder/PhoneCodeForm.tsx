@@ -187,6 +187,10 @@ function CodeStep(props: {
           {...describe('code', error)}
         />
       </Field>
+      {/* MSG91's default message, used until our own is registered (runbook 8.1). Remove this line then. */}
+      <p className="code-from">
+        The SMS comes from <b>CInfoS</b> and mentions "InfoT Portal". That is our SMS provider, and the code is for this page.
+      </p>
       <button className="btn btn-primary btn-block" type="submit" disabled={busy !== null}>
         {busy === 'check' ? 'Checking…' : proof ? 'Try again' : submitLabel}
       </button>

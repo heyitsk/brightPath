@@ -262,7 +262,7 @@ While this is on, a student sees the full College Finder list only after enterin
 ### 8.1 No DLT registration for now
 
 MSG91 lets an OTP Widget send SMS in India without your own DLT registration, as long as it uses **MSG91's default template and default sender** ([FAQ](https://msg91.com/help/msg91-common-faq-s), [subscription](https://msg91.com/help/sendotp/how-to-integrate-the-new-login-with-otp-widget/msg91-otp-widget-subscription-)). MSG91 says about this setup:
-- The SMS does not name the business.
+- The SMS does not name the business. It comes from "CInfoS" and says "InfoT Portal" (seen 29 December 2026), so the form explains this under the code box. When the widget uses your own template, remove that line from `frontend/src/components/finder/PhoneCodeForm.tsx`.
 - The OTP section shows no logs for it, and the account's own communication limit and price block do not apply. Set the widget's **Monthly Cap** instead.
 - It is meant for use until your own template is approved; MSG91 recommends registering with DLT. That needs only a change in the widget later, not in our code.
 - Each SMS is charged to the widget's subscription, not the SMS wallet.
