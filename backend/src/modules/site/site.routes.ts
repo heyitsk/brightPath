@@ -47,6 +47,7 @@ export const siteRoutes = new Elysia({ prefix: "/site", tags: ["Site"] }).get(
           ),
           finder: t.Object({
             freeResultsPerGroup: t.Integer({ description: "India and abroad results shown before the student leaves their details" }),
+            phoneOtp: t.Boolean({ description: "True = the unlock form must confirm the mobile number with a code (`POST /enquiries/otp/send`, then `/verify`) before `POST /enquiries`" }),
           }),
           hero: t.Object(
             {

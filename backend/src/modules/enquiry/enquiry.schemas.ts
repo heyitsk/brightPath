@@ -16,9 +16,10 @@ export const EnquirySourceSchema = t.Union(
     t.Literal("HEADER_CTA"),
     t.Literal("COUNTRY_PAGE"),
     t.Literal("STATE_PAGE"),
+    t.Literal("FINDER"),
     t.Literal("HOME"),
   ],
-  { description: "Where on the site the form was sent from. FINDER_UNLOCK is the College Finder's \"see all results\" form; HOME is the form on the home page; HEADER_CTA is the \"Talk to a counsellor\" button in the header" },
+  { description: "Where on the site the form was sent from. FINDER_UNLOCK is the College Finder's \"see all results\" form (it may need a phone code); FINDER is the call-back form on the same page; HOME is the form on the home page; HEADER_CTA is the \"Talk to a counsellor\" button in the header" },
 );
 
 const slugList = (what: string) =>
@@ -42,7 +43,7 @@ export const EnquiryContextSchema = t.Object(
 export const CreateEnquiryBody = t.Object({
   name: t.String({ maxLength: 200, description: "Student's (or parent's) name, 2 to 80 characters" }),
   phone: t.String({ maxLength: 30, description: "Indian mobile number. Spaces, dashes and a leading +91, 91 or 0 are fine: `98765 43210`, `+91-98765-43210`" }),
-  city: t.String({ maxLength: 200, description: "City, 2 to 80 characters" }),
+  city: t.Optional(t.String({ maxLength: 200, description: "City, 2 to 80 characters. Needed on every form except the Finder's unlock form with a confirmed number" })),
   consent: t.Boolean({ description: "The consent box (text: the `ENQUIRY_CONSENT` disclaimer). Must be true" }),
   source: EnquirySourceSchema,
   message: t.Optional(t.String({ maxLength: 2000, description: "Contact page only: the student's message, at most 1000 characters" })),
@@ -56,8 +57,8 @@ export const EnquiryReceivedSchema = t.Object(
     enquiryId: t.String({ format: "uuid", description: "Quote it if the student calls about this enquiry" }),
     receivedAt: t.String({ format: "date-time" }),
     alreadyReceived: t.Boolean({ description: "True when this is an answer to a repeat of an enquiry we already have (a double-click, the same number again within minutes, or more than 3 in a day). Show the same \"received\" message either way" }),
-    unlockToken: t.String({ description: "Send it as the `X-Unlock-Token` header to the College Finder to see every result. Keep it in the browser (e.g. localStorage) until `unlockExpiresAt`" }),
-    unlockExpiresAt: t.String({ format: "date-time", description: "The token stops working after this (30 days)" }),
+    unlockToken: t.Union([t.String(), t.Null()], { description: "Null while phone codes are in force and this request had no `X-Phone-Proof`. Send it as the `X-Unlock-Token` header to the College Finder to see every result. Keep it in the browser (e.g. localStorage) until `unlockExpiresAt`" }),
+    unlockExpiresAt: t.Union([t.String({ format: "date-time" }), t.Null()], { description: "The token stops working after this (30 days). Null when there is no token" }),
   },
   { description: "The enquiry is saved. Counsellors are alerted in the background; the student never waits for that" },
 );

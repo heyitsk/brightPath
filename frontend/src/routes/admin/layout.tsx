@@ -1,7 +1,7 @@
 import { Form, isRouteErrorResponse, NavLink, Outlet, redirect } from 'react-router'
 import { adminApi } from '../../api/client.browser'
 import { handleApiError, safeCall } from '../../api/errors'
-import type { EnquiryChannel } from '../../components/admin/enquiries/types'
+import type { EnquiryChannel, PhoneOtpState } from '../../components/admin/enquiries/types'
 import { canOpen, ENQUIRIES_HREF, NEWS_HREF, sectionsFor } from '../../components/admin/sections'
 import { ADMIN_BRAND_NAME } from '../../components/site/config'
 import { formatNumber } from '../../components/shared/format'
@@ -42,7 +42,8 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const enquiriesNew = enquiryData ? Number(enquiryData.new) : 0
   // Read by the enquiry list for its "not set up yet" banner, so it needs no second stats call.
   const enquiryChannels: EnquiryChannel[] = enquiryData?.channels ?? []
-  return { user, newsWaiting, enquiriesNew, enquiryChannels }
+  const phoneOtp: PhoneOtpState | null = enquiryData?.phoneOtp ?? null
+  return { user, newsWaiting, enquiriesNew, enquiryChannels, phoneOtp }
 }
 clientLoader.hydrate = true as const
 

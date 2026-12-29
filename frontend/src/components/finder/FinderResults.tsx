@@ -7,10 +7,12 @@ import { Icon } from '../Icon'
 import { fmt, formatRange, num } from '../rank/labels'
 import { Estimate } from '../shared/Estimate'
 import { formatInrShort, NOT_RECORDED } from '../shared/format'
+import { useSiteConfig } from '../site/config'
 import { clearUnlock, phoneLine, readUnlock } from '../site/enquiry'
 import { EnquiryForm, type Received } from '../site/EnquiryForm'
 import { MenuLink } from '../site/MenuLink'
 import { enquiryContext, toBody, type FinderItem, type FinderQuery, type FinderResponse } from './finder'
+import { PhoneCodeForm } from './PhoneCodeForm'
 
 /** The full list, once the student has left their details. `next` is the cursor of the following page. */
 type Full = { items: FinderItem[]; next: string | null }
@@ -39,6 +41,7 @@ const colleges = (n: number) => (n === 1 ? 'college' : 'colleges')
  */
 export function FinderResults({ query, data }: { query: FinderQuery; data: FinderResponse }) {
   const total = num(data.india.totalMatched)
+  const { phoneOtp } = useSiteConfig().finder
   const [full, setFull] = useState<Full | null>(null)
   const [status, setStatus] = useState<Status>('start')
   const [received, setReceived] = useState<Received | null>(null)
@@ -67,6 +70,15 @@ export function FinderResults({ query, data }: { query: FinderQuery; data: Finde
       current = false
     }
   }, [hasLocked, token, query])
+
+  const unlockForm = {
+    context: enquiryContext(query, data.india.items),
+    submitLabel: `Show all ${fmt(total)} colleges`,
+    onReceived: (r: Received) => {
+      setStatus('start')
+      setReceived(r)
+    },
+  }
 
   /** The next page, or the first one again after it failed. */
   async function more() {
@@ -115,19 +127,11 @@ export function FinderResults({ query, data }: { query: FinderQuery; data: Finde
               {fmt(data.india.locked)} more {colleges(num(data.india.locked))} match your details
             </h3>
             <p>
-              Leave your name and number to see the full list. A counsellor gets your details, so they can help on the first
-              call.
+              {phoneOtp ? 'Confirm your mobile number' : 'Leave your name and number'} to see the full list. A counsellor gets your
+              details, so they can help on the first call.
             </p>
           </div>
-          <EnquiryForm
-            source="FINDER_UNLOCK"
-            context={enquiryContext(query, data.india.items)}
-            submitLabel={`Show all ${fmt(total)} colleges`}
-            onReceived={(r) => {
-              setStatus('start')
-              setReceived(r)
-            }}
-          />
+          {phoneOtp ? <PhoneCodeForm {...unlockForm} /> : <EnquiryForm source="FINDER_UNLOCK" {...unlockForm} />}
         </div>
       )}
       {loading && (

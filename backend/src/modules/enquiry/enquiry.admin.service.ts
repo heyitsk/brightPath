@@ -7,6 +7,7 @@ import { rankLine } from "./delivery/content";
 import type { EnquiryContext } from "./delivery/types";
 import { queueWithin, type DeliveryChannelName } from "./enquiry.queue";
 import { requeueDelivery } from "./enquiry.worker";
+import { phoneOtpState } from "./otp/otp.service";
 import { maskPhone } from "./phone";
 
 // The staff side of enquiries (plan step 6c): the list, one enquiry, status and assignee, notes,
@@ -93,6 +94,7 @@ function listRow(e: ListRow) {
     receivedAt: e.createdAt.toISOString(),
     name: e.name,
     phoneMasked: maskPhone(e.phoneE164),
+    phoneVerified: e.phoneVerifiedAt !== null,
     city: e.city,
     source: e.source,
     status: e.status,
@@ -143,6 +145,7 @@ async function detailDto(e: DetailRow) {
     updatedAt: e.updatedAt.toISOString(),
     name: e.name,
     phone: e.phoneE164,
+    phoneVerifiedAt: e.phoneVerifiedAt?.toISOString() ?? null,
     city: e.city,
     message: e.message,
     source: e.source,
@@ -234,7 +237,7 @@ export async function enquiryStats(now = new Date()) {
     prisma.enquiryDelivery.count({ where: { status: "FAILED", enquiry: { anonymisedAt: null } } }),
   ]);
   const byStatus = Object.fromEntries(ALL_STATUSES.map((s) => [s, grouped.find((g) => g.status === s)?._count._all ?? 0])) as Record<EnquiryStatus, number>;
-  return { new: byStatus.NEW, newLast24h, byStatus, failedDeliveries: failed, channels: await channelStates() };
+  return { new: byStatus.NEW, newLast24h, byStatus, failedDeliveries: failed, channels: await channelStates(), phoneOtp: await phoneOtpState() };
 }
 
 // ---- deliveries ----

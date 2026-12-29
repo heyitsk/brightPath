@@ -211,6 +211,7 @@ function factRows(e: Enquiry): [string, ReactNode][] {
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : typeof v === 'number' ? String(v) : null)
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
   const rows: [string, ReactNode | null][] = [
+    ['Number confirmed', e.phoneVerifiedAt && `By SMS code, ${formatDateTimeIndia(e.phoneVerifiedAt)}`],
     ['City', e.city],
     ['From', SOURCE_LABEL[e.source]],
     ['Page', e.pageUrl],

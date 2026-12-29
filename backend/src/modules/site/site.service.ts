@@ -5,6 +5,7 @@ import { AppError, type FieldError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { DISCLAIMER_DEFS, DISCLAIMER_DEFS_BY_KEY } from "./disclaimers";
 import { cleanText, publicAnnouncement, stripId, stripStatus, type StripValues } from "./site.homepage";
+import { otpNotReadyReason, PHONE_OTP_SETTING } from "../enquiry/otp";
 import { SETTINGS, SETTINGS_BY_KEY, describeExpectedValue } from "./settings.registry";
 import { featuredAdminView, featuredProblems, publicFeatured } from "../content/featured.service";
 
@@ -43,6 +44,8 @@ export async function updateSetting(actor: AuditActor, key: string, value: unkno
   if (!Value.Check(def.schema, value)) {
     throw AppError.invalid("Please fix 1 thing below.", [{ path: "value", message: describeExpectedValue(def) }]);
   }
+  const refused = def.refuse?.(value);
+  if (refused) throw AppError.invalid("Please fix 1 thing below.", [{ path: "value", message: refused }]);
   const before = await prisma.siteSetting.findUnique({ where: { key } });
   await prisma.$transaction(async (tx) => {
     await tx.siteSetting.upsert({ where: { key }, create: { key, value: value as never, updatedById: actor.id }, update: { value: value as never, updatedById: actor.id } });
@@ -219,7 +222,10 @@ export function getPublicSiteConfig() {
         legalName: v("company.legalName") as string | null,
         registrationDetails: v("company.registrationDetails") as string | null,
       },
-      finder: { freeResultsPerGroup: v("finder.freeResultsPerGroup") as number },
+      finder: {
+        freeResultsPerGroup: v("finder.freeResultsPerGroup") as number,
+        phoneOtp: (v(PHONE_OTP_SETTING) as boolean) && otpNotReadyReason() === null,
+      },
       hero: { headline: v("hero.headline") as string | null, subtext: v("hero.subtext") as string | null },
       announcement: publicAnnouncement(stripFrom(settings), new Date()),
       disclaimers: Object.fromEntries(Object.values(disclaimers).map((d) => [d.key, { version: d.version, text: d.text }])),

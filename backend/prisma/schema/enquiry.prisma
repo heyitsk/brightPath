@@ -11,6 +11,8 @@ enum EnquirySource {
   HEADER_CTA
   COUNTRY_PAGE
   STATE_PAGE
+  /// The call-back form on the College Finder page (D-300). The unlock form is FINDER_UNLOCK.
+  FINDER
   HOME
 }
 
@@ -41,6 +43,8 @@ model Enquiry {
   name               String
   /// +91XXXXXXXXXX. Null once anonymised.
   phoneE164          String?
+  /// When the student confirmed the number with a code sent by SMS (D-300). Null = never, or anonymised.
+  phoneVerifiedAt    DateTime?
   city               String?
   /// Free text from the Contact page.
   message            String?

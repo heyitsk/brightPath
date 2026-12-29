@@ -4,6 +4,7 @@ type Json<T> = T extends { content: { 'application/json': infer J } } ? J : neve
 
 export type EnquiryStats = Json<paths['/admin/enquiries/stats']['get']['responses'][200]>
 export type EnquiryChannel = EnquiryStats['channels'][number]
+export type PhoneOtpState = EnquiryStats['phoneOtp']
 export type EnquiryList = Json<paths['/admin/enquiries']['get']['responses'][200]>
 export type EnquiryListItem = EnquiryList['items'][number]
 export type EnquiryQuery = NonNullable<paths['/admin/enquiries']['get']['parameters']['query']>

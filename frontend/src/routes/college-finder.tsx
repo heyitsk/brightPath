@@ -108,9 +108,9 @@ export default function CollegeFinder({ loaderData }: Route.ComponentProps) {
           )}
         </div>
       </div>
-      {/* With locked results the unlock form is on the page, and it is the same form. */}
+      {/* With locked results the unlock form is on the page instead (the two share their field ids). */}
       {result && Number(result.india.locked) === 0 && (
-        <TalkToCounsellor key={key} source="FINDER_UNLOCK" context={enquiryContext(query, result.india.items)} />
+        <TalkToCounsellor key={key} source="FINDER" context={enquiryContext(query, result.india.items)} />
       )}
     </>
   )

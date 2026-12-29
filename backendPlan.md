@@ -20,7 +20,7 @@ Companion file: [`history.md`](history.md) records every decision and its reason
 | 6 | Staff admin | Staff login with roles, data entry, CSV import, audit log, enquiry handling |
 
 ### Out of scope now (PDF §7)
-B2B referral portal, commissions/payments, AI chatbot, separate recognised-colleges directory tool, CRM integration (enquiries must stay exportable so a CRM move is "one step"), NEET PG pages (menu only), student accounts/OTP login.
+B2B referral portal, commissions/payments, AI chatbot, separate recognised-colleges directory tool, CRM integration (enquiries must stay exportable so a CRM move is "one step"), NEET PG pages (menu only), student accounts/OTP login (a phone code for the Finder unlock was added later, D-300; it is not a login).
 
 ---
 
@@ -207,7 +207,7 @@ Andhra Pradesh B1 (open to all India) and B2 (AP local) are both quota `OTHER`; 
 6. Each channel retries independently (exponential backoff, ~8 attempts); on exhaustion status `FAILED` and it shows on an admin "failed deliveries" list with a one-click requeue. A failure in one channel never blocks the other or the saved enquiry ("Backup copy" requirement).
 7. **Idempotency**: `Idempotency-Key` header (double-click safe) + a 10-minute same-phone window returns the existing row; later repeats are stored with `isRepeat=true, repeatOfId`.
 8. `unlockToken`: HMAC-signed `{enquiryId, exp}` (30-day TTL), stateless. Sent in `X-Unlock-Token` to the finder.
-9. Abuse controls: honeypot field, per-IP limit (5/hour), per-phone limit (3/day), optional Cloudflare Turnstile verification behind a feature flag (off by default; no OTP in v1).
+9. Abuse controls: honeypot field, per-IP limit (5/hour), per-phone limit (3/day), optional Cloudflare Turnstile verification behind a feature flag (off by default). Phone codes by SMS (MSG91 OTP Widget) for the Finder unlock form only, off by default (D-300).
 
 ### 5.5 Staff auth and roles (Phase 1)
 - Email + password (argon2id), opaque session in an httpOnly, Secure, SameSite=Lax cookie; mutating admin routes also require an `Origin` match + a custom header (CSRF).
@@ -405,7 +405,7 @@ Suggested order is by dependency and by priority (rank predictor before finder).
 
 ## 9. Configuration (env)
 `NODE_ENV, PORT, LOG_LEVEL, CORS_ORIGIN, DATABASE_URL, REDIS_URL` (exist) plus:
-`UNLOCK_TOKEN_SECRET, IP_HASH_SALT, SESSION_TTL_DAYS, ADMIN_BOOTSTRAP_EMAIL, ADMIN_BOOTSTRAP_PASSWORD, RESEND_API_KEY, EMAIL_FROM, GOOGLE_SERVICE_ACCOUNT_JSON_B64, GOOGLE_SHEET_ID, GOOGLE_SHEET_TAB, TURNSTILE_SECRET (optional), STORAGE_* (imports/media), PUBLIC_SITE_URL`.
+`UNLOCK_TOKEN_SECRET, IP_HASH_SALT, SESSION_TTL_DAYS, ADMIN_BOOTSTRAP_EMAIL, ADMIN_BOOTSTRAP_PASSWORD, RESEND_API_KEY, EMAIL_FROM, GOOGLE_SERVICE_ACCOUNT_JSON_B64, GOOGLE_SHEET_ID, GOOGLE_SHEET_TAB, MSG91_AUTH_KEY + MSG91_WIDGET_ID (optional, together), OTP_PROVIDER (`fake` for local use only), TURNSTILE_SECRET (optional), STORAGE_* (imports/media), PUBLIC_SITE_URL`.
 Counsellor alert emails and finder gate size are **settings in the DB**, not env, so staff can change them without a deploy.
 
 ---
@@ -459,7 +459,7 @@ Counsellor alert emails and finder gate size are **settings in the DB**, not env
 ---
 
 ## 14. Defaults I chose without asking (owner may overturn; all logged in `history.md`)
-Staff login by email+password with sessions (not JWT); editors may publish (no second-person approval); 24-month enquiry retention; 90-day staleness window; free finder results = 2 per group; stretch band = +15%; no phone OTP and Turnstile off by default; Indian mobile numbers only; imports stored locally in dev and S3-compatible in prod; menu links stay in the frontend.
+Staff login by email+password with sessions (not JWT); editors may publish (no second-person approval); 24-month enquiry retention; 90-day staleness window; free finder results = 2 per group; stretch band = +15%; Turnstile off by default; no phone OTP (changed by D-300: available for the Finder unlock, off by default); Indian mobile numbers only; imports stored locally in dev and S3-compatible in prod; menu links stay in the frontend.
 
 ---
 

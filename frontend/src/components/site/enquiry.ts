@@ -23,10 +23,11 @@ export type EnquiryResult =
 /**
  * Sends the form from the browser (never from the website's server: the hourly limit is per
  * visitor IP). The same Idempotency-Key on every retry of one form stores one enquiry.
+ * `phoneProof` says the number was confirmed with a code (the College Finder's unlock form).
  */
-export async function sendEnquiry(body: EnquiryBody, idempotencyKey: string): Promise<EnquiryResult> {
+export async function sendEnquiry(body: EnquiryBody, idempotencyKey: string, phoneProof?: string): Promise<EnquiryResult> {
   const result = await safeCall(
-    publicBrowserApi.POST('/enquiries', { body, params: { header: { 'idempotency-key': idempotencyKey } } }),
+    publicBrowserApi.POST('/enquiries', { body, params: { header: { 'idempotency-key': idempotencyKey, ...(phoneProof ? { 'x-phone-proof': phoneProof } : {}) } } }),
   )
   const { status } = result.response
   const data = (result as { data?: EnquiryReceived }).data
@@ -54,8 +55,13 @@ export function phoneLine(typed: string): string {
 const UNLOCK_TOKEN = 'bp.unlockToken'
 const UNLOCK_EXPIRES = 'bp.unlockExpiresAt'
 
-/** Keeps the College Finder unlock token. Storage may be off or full (private mode); that is fine. */
-export function saveUnlock(token: string, expiresAt: string) {
+/**
+ * Keeps the College Finder unlock token, when there is one: while phone codes are on, only an enquiry
+ * with a confirmed number gets it, and one without must not wipe a token kept from before.
+ * Storage may be off or full (private mode); that is fine.
+ */
+export function saveUnlock({ unlockToken: token, unlockExpiresAt: expiresAt }: EnquiryReceived) {
+  if (!token || !expiresAt) return
   try {
     localStorage.setItem(UNLOCK_TOKEN, token)
     localStorage.setItem(UNLOCK_EXPIRES, expiresAt)

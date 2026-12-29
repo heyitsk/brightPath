@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { CHANNEL_LABEL, DELIVERY_LABEL, STATUS_LABEL } from './data'
-import type { ChannelName, DeliveryStatus, EnquiryChannel, EnquiryStatus } from './types'
+import type { ChannelName, DeliveryStatus, EnquiryChannel, EnquiryStatus, PhoneOtpState } from './types'
 
 const CHANNEL_NAME: Record<ChannelName, string> = { GOOGLE_SHEET: 'The Google Sheet', EMAIL: 'Email' }
 const ALERT_EMAILS_SETTING = 'enquiry.alertEmails'
@@ -35,6 +35,20 @@ export function EnquiryTags({ isRepeat, anonymised }: { isRepeat: boolean; anony
         </>
       )}
     </>
+  )
+}
+
+/** Shown when phone codes are switched on but cannot be sent: the Finder then opens without one. */
+export function PhoneOtpBanner({ state }: { state: PhoneOtpState | null }) {
+  if (!state?.switchedOn || state.inForce) return null
+  return (
+    <div className="callout" role="status">
+      <p style={{ marginTop: 0 }}>
+        <strong>Phone codes are switched on but cannot be sent</strong>
+        {state.reason ? `: ${state.reason}` : '.'}
+      </p>
+      <p>Until this is fixed, students open the College Finder's full list without confirming their number.</p>
+    </div>
   )
 }
 

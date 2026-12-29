@@ -39,7 +39,7 @@ export async function anonymiseEnquiries(ids: string[], actor: AuditActor | null
     const now = new Date();
     await tx.enquiry.updateMany({
       where: { id: { in: todo } },
-      data: { name: ANONYMISED_NAME, phoneE164: null, city: null, message: null, ipHash: null, userAgent: null, pageUrl: null, idempotencyKey: null, anonymisedAt: now },
+      data: { name: ANONYMISED_NAME, phoneE164: null, phoneVerifiedAt: null, city: null, message: null, ipHash: null, userAgent: null, pageUrl: null, idempotencyKey: null, anonymisedAt: now },
     });
     // The only free text in the context is what the student typed into the Finder's search box.
     await tx.$executeRaw`UPDATE enquiries SET context = context - 'searchText' WHERE id = ANY(${todo}::uuid[])`;

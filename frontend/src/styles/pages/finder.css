@@ -21,6 +21,10 @@
 /* The results column is too narrow for the three-column card: the facts go in a row under the reasons. */
 @media(min-width:560px){.finder-results .record{grid-template-columns:minmax(0,1fr) auto;align-items:start}.finder-results .record .facts{grid-column:1/-1;order:1;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 32px}.finder-results .record .actions{min-width:0}}
 .finder-results .more{margin:16px 0 0}
+.gate .code-from{margin:0 0 14px;font-size:.875rem;color:var(--muted)}
+.gate .code-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.gate .code-more .btn{flex:1 1 170px;font-variant-numeric:tabular-nums}
+.gate .code-more .btn[disabled]:hover{background:#c7cfd8;color:#4b5565}
 .understood{margin-bottom:16px}
 .understood p{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 6px}
 }
