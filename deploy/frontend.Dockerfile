@@ -12,6 +12,9 @@ COPY . .
 ARG VITE_API_URL
 RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build argument is required" && exit 1)
 ENV VITE_API_URL=$VITE_API_URL
+# Optional: the AI counsellor chat window script. Empty = no chat window.
+ARG VITE_COUNSELLOR_WIDGET_URL=""
+ENV VITE_COUNSELLOR_WIDGET_URL=$VITE_COUNSELLOR_WIDGET_URL
 RUN bun run build
 
 FROM oven/bun:1.3.13 AS deps

@@ -20,6 +20,7 @@ import { CoverBar } from './components/site/CoverBar'
 import { SiteFooter } from './components/site/SiteFooter'
 import { TabBar } from './components/site/TabBar'
 import { tabBarItems } from './components/site/tabs'
+import { whatsappHref } from './components/site/config'
 import { SampleBand, TopBar } from './components/site/TopBar'
 import { CLOSED_NAVIGATION } from './data/navigation'
 import { exploreContext, exploreLoaderFor, getNavigation, lazyExplore } from './data/navigation.server'
@@ -121,6 +122,9 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
 export type PublicRootData = Extract<Awaited<ReturnType<typeof loader>>, { admin: false }>
 export type SiteConfig = PublicRootData['siteConfig']
 
+/** The AI counsellor chat window (test). Empty = not loaded. It stays hidden unless the visitor opened the site with ?ai=1. */
+const COUNSELLOR_WIDGET_URL: string = import.meta.env.VITE_COUNSELLOR_WIDGET_URL ?? ''
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const error = useRouteError()
   const root = useRouteLoaderData<typeof loader>('root')
@@ -140,6 +144,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
         <ScrollRestoration />
         <Scripts />
+        {COUNSELLOR_WIDGET_URL && root?.admin === false ? (
+          <script
+            src={COUNSELLOR_WIDGET_URL}
+            data-contact={whatsappHref(root.siteConfig.contact.whatsapp ?? root.siteConfig.contact.phone) ?? '/'}
+            defer
+          />
+        ) : null}
       </body>
     </html>
   )

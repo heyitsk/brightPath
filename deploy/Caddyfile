@@ -23,5 +23,11 @@ www.{$SITE_HOST} {
 		# Largest upload is a 10 MB import file.
 		max_size 12MB
 	}
-	reverse_proxy api:4000
+	# The AI counsellor (only when its containers run; see docker-compose.prod.yml).
+	handle_path /counsellor/* {
+		reverse_proxy counsellor:8000
+	}
+	handle {
+		reverse_proxy api:4000
+	}
 }

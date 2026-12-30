@@ -99,6 +99,8 @@ services:
       dockerfile: ../deploy/frontend.Dockerfile
       args:
         VITE_API_URL: https://${API_HOST}
+        # The AI counsellor chat window (off when empty). Hidden from visitors unless they open the site with ?ai=1.
+        VITE_COUNSELLOR_WIDGET_URL: ${COUNSELLOR_WIDGET_URL:-}
     image: brightpath-frontend:latest
     restart: unless-stopped
     environment:
@@ -130,6 +132,52 @@ services:
       - api
       - web
     mem_limit: 128m
+    logging: *logging
+
+  # AI counsellor (separate repo: sufipvt/AI-COUNSELLOR, cloned next to this one as ../../ai-counsellor).
+  # Off until COMPOSE_PROFILES includes "counsellor". Served at https://API_HOST/counsellor/ by Caddy.
+  # Its secrets (GROQ_API_KEY, GROQ_MODEL) go in deploy/counsellor.env.
+  counsellor:
+    profiles: ["counsellor"]
+    build:
+      context: ${COUNSELLOR_DIR:-../../ai-counsellor}
+    image: brightpath-counsellor:latest
+    restart: unless-stopped
+    env_file:
+      - path: counsellor.env
+        required: false
+    environment:
+      REDIS_HOST: counsellor-redis
+      REDIS_PORT: "6379"
+      # College questions use the live API inside the Docker network.
+      COLLEGE_API_URL: http://api:4000
+      SITE_URL: https://${SITE_HOST}
+      ALLOWED_ORIGINS: https://${SITE_HOST},https://www.${SITE_HOST},https://${API_HOST}
+      ROOT_PATH: /counsellor
+    volumes:
+      - counsellor_chroma:/app/chroma_db
+      - counsellor_models:/app/.cache/huggingface
+    depends_on:
+      api:
+        condition: service_started
+      counsellor-redis:
+        condition: service_healthy
+    mem_limit: 2g
+    logging: *logging
+
+  # Redis Stack (vector search) for the counsellor's caches; separate from the site's Redis, which must stay noeviction.
+  counsellor-redis:
+    profiles: ["counsellor"]
+    image: redis/redis-stack:7.4.0-v2
+    restart: unless-stopped
+    volumes:
+      - counsellor_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
     logging: *logging
 
   # Monitoring agent: ships metrics and logs to Grafana Cloud (docs/deploy/runbook.md, "Monitoring").
@@ -167,3 +215,6 @@ volumes:
   redis_data:
   caddy_data:
   caddy_config:
+  counsellor_chroma:
+  counsellor_models:
+  counsellor_redis:
