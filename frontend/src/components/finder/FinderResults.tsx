@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { publicBrowserApi } from '../../api/client.public.browser'
 import { safeCall } from '../../api/errors'
 import { collegeLink } from '../../data/navigation'
+import { track } from '../../track'
 import { quotaText, type Quota } from '../college/closing-rank-labels'
 import { Icon } from '../Icon'
 import { fmt, formatRange, num } from '../rank/labels'
@@ -13,6 +14,7 @@ import { EnquiryForm, type Received } from '../site/EnquiryForm'
 import { MenuLink } from '../site/MenuLink'
 import { enquiryContext, toBody, type FinderItem, type FinderQuery, type FinderResponse } from './finder'
 import { PhoneCodeForm } from './PhoneCodeForm'
+import { UnlockGate } from './UnlockGate'
 
 /** The full list, once the student has left their details. `next` is the cursor of the following page. */
 type Full = { items: FinderItem[]; next: string | null }
@@ -75,6 +77,7 @@ export function FinderResults({ query, data }: { query: FinderQuery; data: Finde
     context: enquiryContext(query, data.india.items),
     submitLabel: `Show all ${fmt(total)} colleges`,
     onReceived: (r: Received) => {
+      track('lead_submit')
       setStatus('start')
       setReceived(r)
     },
@@ -121,18 +124,9 @@ export function FinderResults({ query, data }: { query: FinderQuery; data: Finde
         ))}
       </ul>
       {gated && (
-        <div className="gate">
-          <div className="gate-top">
-            <h3>
-              {fmt(data.india.locked)} more {colleges(num(data.india.locked))} match your details
-            </h3>
-            <p>
-              {phoneOtp ? 'Confirm your mobile number' : 'Leave your name and number'} to see the full list. A counsellor gets your
-              details, so they can help on the first call.
-            </p>
-          </div>
+        <UnlockGate locked={num(data.india.locked)}>
           {phoneOtp ? <PhoneCodeForm {...unlockForm} /> : <EnquiryForm source="FINDER_UNLOCK" {...unlockForm} />}
-        </div>
+        </UnlockGate>
       )}
       {loading && (
         <p className="more" role="status">

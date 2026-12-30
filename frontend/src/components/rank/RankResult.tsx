@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { track } from '../../track'
 import { Icon } from '../Icon'
 import { finderHref } from '../finder/finder'
 import { Estimate } from '../shared/Estimate'
@@ -24,12 +25,18 @@ export function RankResult({ data }: { data: RankResponse }) {
       <DataPage result={result} />
       <Estimate text={meta.disclaimer.text} disclaimer={meta.disclaimer.key} />
       {result.outcome === 'OK' && (
-        <Link
-          className="btn btn-secondary"
-          to={finderHref({ by: 'score', value: String(result.score), category: result.category, pwd: result.pwd })}
-        >
-          See colleges for this score <Icon name="arrow" />
-        </Link>
+        <div>
+          <Link
+            className="btn btn-primary btn-block"
+            to={finderHref({ by: 'score', value: String(result.score), category: result.category, pwd: result.pwd })}
+            onClick={() => track('see_colleges_click')}
+          >
+            See colleges for this score <Icon name="arrow" />
+          </Link>
+          <p className="muted small" style={{ margin: '8px 0 0' }}>
+            See which colleges fit your rank, with closing ranks and fees
+          </p>
+        </div>
       )}
       <Explain result={result} />
       {otherYears.length > 0 && <OtherYears result={result} otherYears={otherYears} />}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { track } from '../../track'
 import { phoneLine, saveUnlock, sendEnquiry, type EnquiryContext } from '../site/enquiry'
 import type { Received } from '../site/EnquiryForm'
 import { ConsentField, Field, Honeypot, NameField, PhoneField, ProblemBox } from '../site/enquiry-fields'
@@ -37,6 +38,7 @@ export function PhoneCodeForm(props: { context: EnquiryContext; submitLabel: str
         setDetails(typed)
         setResendAt(nextAt)
         setCodeSent(true)
+        track('code_sent')
       }}
     />
   )
