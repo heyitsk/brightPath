@@ -25,6 +25,33 @@
 .gate .code-more{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .gate .code-more .btn{flex:1 1 170px;font-variant-numeric:tabular-nums}
 .gate .code-more .btn[disabled]:hover{background:#c7cfd8;color:#4b5565}
+.gate-rows{display:grid;gap:12px;padding:20px 20px 0;filter:blur(4px)}
+.gate-rows>div{display:grid;gap:10px;padding:16px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r-lg)}
+.gate-rows span{height:12px;width:45%;background:var(--line)}
+.gate-rows span:first-child{height:16px;width:70%;background:var(--muted)}
+.gate-cta{padding:20px;text-align:center}
+.gate-cta p{margin:10px auto 0}
+/* The unlock pop-up: a full-screen sheet on phones, a centred two-column box from 600px. */
+html:has(.unlock[open]){overflow:hidden}
+.unlock{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sheet);color:var(--ink);overflow:hidden}
+.unlock::backdrop{background:rgba(20,32,58,.6)}
+.unlock-body{height:100%;overflow-y:auto;overscroll-behavior:contain}
+.unlock-close{position:absolute;top:8px;right:8px;z-index:1;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--r);background:var(--cover);color:var(--cover-ink);cursor:pointer}
+.unlock-why{background:var(--cover);color:var(--cover-ink);padding:20px 60px 20px 20px}
+.unlock-why h2{font-size:1.5rem}
+.unlock-why ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.unlock-why li{display:flex;gap:10px;font-size:.9375rem;line-height:1.45}
+.unlock-why svg{flex:none;margin-top:2px;color:var(--foil)}
+/* A 44px tap area for the privacy link, without moving the text around it. */
+.unlock .check a{display:inline-block;padding:11px 0;margin:-11px 0}
+@media(min-width:600px){
+.unlock{width:min(840px,calc(100% - 32px));height:fit-content;max-height:calc(100dvh - 32px);margin:auto;border-radius:var(--r-lg);box-shadow:var(--shadow-2)}
+.unlock[open]{display:flex}
+.unlock-body{flex:1;height:auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.unlock-why{padding:32px 24px}
+.unlock-close{background:var(--sheet);color:var(--ink)}
+.gate .unlock-body form{padding:56px 28px 28px}
+}
 .understood{margin-bottom:16px}
 .understood p{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 6px}
 }
