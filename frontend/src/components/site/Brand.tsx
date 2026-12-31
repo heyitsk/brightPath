@@ -16,7 +16,7 @@ export function Brand() {
   const tagline = useHasAbroad() ? 'MBBS admissions, India and abroad' : 'MBBS admissions in India'
   return (
     <Link className="brand" to="/">
-      {/* 1173 x 449 source: 40 px tall on phones, 48 px from 600 px up. */}
+      {/* 985 x 378 source: 40 px tall on phones, 48 px from 600 px up. */}
       {LOGO_SRC && (
         <img src={LOGO_SRC} alt="" width={125} height={48} className="h-10 w-auto min-[600px]:h-12" />
       )}
