@@ -1,6 +1,6 @@
 import { createContext, type RouterContextProvider } from 'react-router'
 import { apiFor, type ServerApi } from '../api/client.server'
-import { COLLEGE_TYPES } from '../components/college/college-data'
+import { collegeTypeCounts } from '../components/college/college-data'
 import { listColleges, type CollegeCard, type CollegeList, type CollegeListQuery } from './colleges'
 import {
   buildNavigation,
@@ -61,7 +61,7 @@ const MENU_STATES = 6
 const MENU_POPULAR = 6
 const MENU_TTL_MS = 60_000
 
-/** One entry per distinct query below (six at most), shared by all visitors: the menu is the same for everyone. */
+/** One entry per distinct query below (two at most), shared by all visitors: the menu is the same for everyone. */
 const menuLists = new Map<string, { expires: number; call: Promise<CollegeList | null> }>()
 
 /** listColleges() for the menu, asked at most once a minute. null when it failed; a failure is not kept. */
@@ -81,19 +81,13 @@ function menuList(api: ServerApi, query: CollegeListQuery): Promise<CollegeList 
 /** "Study in India": counts by type and state, and the homepage's featured colleges (else the first ready ones). */
 async function loadIndia(api: ServerApi, featured: CollegeCard[]): Promise<ExploreIndia | null> {
   const picked = featured.filter((c) => c.kind === 'INDIA')
-  const [all, ...types] = await Promise.all([
-    menuList(api, { kind: 'INDIA', pageSize: picked.length ? 1 : MENU_POPULAR }),
-    // facets.ownership also counts foreign colleges, so each type's count is asked for on its own.
-    ...Object.entries(COLLEGE_TYPES).map(async ([type, { label, ownership }]): Promise<CountItem | null> => {
-      const list = await menuList(api, { kind: 'INDIA', ownership, pageSize: 1 })
-      return list && { label, href: `/colleges?type=${type}`, published: true, count: Number(list.total) }
-    }),
-  ])
+  const all = await menuList(api, { kind: 'INDIA', pageSize: picked.length ? 1 : MENU_POPULAR })
   if (all && Number(all.total) === 0) return null
   return {
     total: all && Number(all.total),
-    // With a count missing, the whole block is left out: a list without that type would look complete.
-    types: types.every((t) => t !== null) ? types.filter((t) => t.count > 0) : [],
+    types: collegeTypeCounts(all?.facets.ownership ?? []).map(
+      ({ value, label, count }): CountItem => ({ label, href: `/colleges?type=${value}`, published: true, count }),
+    ),
     states: (all?.facets.states ?? [])
       .map((s): CountItem => ({ label: s.name, href: `/colleges?state=${s.slug}`, published: true, count: Number(s.count) }))
       .filter((s) => s.count > 0)
