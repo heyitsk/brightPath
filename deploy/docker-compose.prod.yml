@@ -134,13 +134,15 @@ services:
     mem_limit: 128m
     logging: *logging
 
-  # AI counsellor (separate repo: sufipvt/AI-COUNSELLOR, cloned next to this one as ../../ai-counsellor).
+  # AI counsellor (separate repo: sufipvt/AI-COUNSELLOR). Each deploy builds it from the repo's main
+  # branch on GitHub, so its updates go live with a normal redeploy. COUNSELLOR_SOURCE can point at a
+  # local folder or another branch instead (e.g. ../../ai-counsellor).
   # Off until COMPOSE_PROFILES includes "counsellor". Served at https://API_HOST/counsellor/ by Caddy.
-  # Its secrets (GROQ_API_KEY, GROQ_MODEL) go in deploy/counsellor.env.
+  # Its settings (GROQ_API_KEY, GROQ_MODEL, COUNSELLOR_ADMIN_KEY, CHAT_DAILY_LIMIT) go in deploy/counsellor.env.
   counsellor:
     profiles: ["counsellor"]
     build:
-      context: ${COUNSELLOR_DIR:-../../ai-counsellor}
+      context: ${COUNSELLOR_SOURCE:-https://github.com/sufipvt/AI-COUNSELLOR.git#main}
     image: brightpath-counsellor:latest
     restart: unless-stopped
     env_file:
