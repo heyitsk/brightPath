@@ -2,6 +2,7 @@ import { Fragment, type CSSProperties } from 'react'
 import { collegeLink } from '../../data/navigation'
 import { COMPARE_LIVE } from '../../features'
 import type { AbroadCollegePage } from '../../data/colleges'
+import { compareHref } from '../compare/compare'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { TalkToCounsellor } from '../site/TalkToCounsellor'
@@ -96,7 +97,7 @@ export function AbroadCollege({ college }: Props) {
             {COMPARE_LIVE && (
               <MenuLink
                 className="btn btn-secondary btn-block"
-                item={{ label: 'Compare with similar colleges', href: '/compare', published: COMPARE_LIVE }}
+                item={{ label: 'Compare with similar colleges', href: compareHref([college.slug, ...college.nearby.slice(0, 2).map((n) => n.slug)]), published: COMPARE_LIVE }}
               />
             )}
           </div>
@@ -175,7 +176,7 @@ function Header({ college }: Props) {
           </a>
           {/* Shown once the compare page exists (COMPARE_LIVE in features.ts). */}
           {COMPARE_LIVE && (
-            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: COMPARE_LIVE }}>
+            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: compareHref([college.slug]), published: COMPARE_LIVE }}>
               <Icon name="scale" /> Add to compare
             </MenuLink>
           )}
