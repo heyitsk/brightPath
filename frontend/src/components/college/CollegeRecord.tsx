@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { CollegeCard } from '../../data/colleges'
 import { collegeLink } from '../../data/navigation'
 import { Icon } from '../Icon'
@@ -42,8 +43,8 @@ export function CollegeMarks({ c }: { c: CollegeCard }) {
   )
 }
 
-/** One college card in a `.records` list: name, place, marks, then total fees, seats or course length, and the check date. */
-export function CollegeRecord({ c }: { c: CollegeCard }) {
+/** One college card in a `.records` list: name, place, marks, then total fees, seats or course length, and the check date. `pick`: the tick box to compare it, where the page has one. */
+export function CollegeRecord({ c, pick }: { c: CollegeCard; pick?: ReactNode }) {
   return (
     <li className="record" style={{ gridTemplateColumns: '1fr' }}>
       <div>
@@ -74,6 +75,7 @@ export function CollegeRecord({ c }: { c: CollegeCard }) {
           <dd>{c.dataCheckedAt ? formatDate(c.dataCheckedAt) : NO_DATE}</dd>
         </div>
       </dl>
+      {pick}
     </li>
   )
 }

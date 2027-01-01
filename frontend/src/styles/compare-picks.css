@@ -1,0 +1,18 @@
+/* Ticking colleges to compare (components/compare/picks.tsx), on the College Finder and the college list. Existing tokens only. */
+@layer components {
+.pick{align-items:center;width:fit-content;font-weight:600;cursor:pointer}
+.pick input{margin:0}
+.pick:has(:disabled){color:var(--muted);cursor:not-allowed}
+/* It needs JavaScript. */
+@media(scripting:none){.pick{display:none}}
+.pick-bar{position:sticky;bottom:calc(69px + env(safe-area-inset-bottom));z-index:30;display:grid;gap:10px;margin-top:16px;padding:12px;background:var(--cover);color:var(--cover-ink);border:1px solid var(--foil);border-radius:var(--r-lg);box-shadow:var(--shadow-2)}
+.pick-bar ul{list-style:none;display:flex;gap:6px;margin:0;padding:0;min-width:0}
+.pick-bar li{flex:1 1 0;min-width:0;max-width:260px}
+.pick-bar li button{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 10px;background:var(--cover-2);color:inherit;border:0;border-radius:var(--r);font:inherit;font-size:.8125rem;cursor:pointer}
+.pick-bar li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-bar li svg{flex:none}
+.pick-go{display:flex;gap:8px;align-items:center}
+.pick-go .btn{white-space:nowrap;padding-left:16px;padding-right:16px}
+.pick-go>span{margin-right:auto;font-size:.9375rem;font-weight:600}
+@media(min-width:1080px){.pick-bar{bottom:12px;grid-template-columns:minmax(0,1fr) auto;align-items:center}}
+}

@@ -4,6 +4,8 @@ import { safeCall } from '../../api/errors'
 import { collegeLink } from '../../data/navigation'
 import { track } from '../../track'
 import { quotaText, type Quota } from '../college/closing-rank-labels'
+import { PickBox } from '../compare/picks'
+import type { Picks } from '../compare/use-picks'
 import { Icon } from '../Icon'
 import { fmt, formatRange, num } from '../rank/labels'
 import { Estimate } from '../shared/Estimate'
@@ -41,7 +43,7 @@ const colleges = (n: number) => (n === 1 ? 'college' : 'colleges')
  * free results; a student who has left their details gets the rest from the browser, where the token is kept.
  * Render it with a key per search.
  */
-export function FinderResults({ query, data }: { query: FinderQuery; data: FinderResponse }) {
+export function FinderResults({ query, data, picks }: { query: FinderQuery; data: FinderResponse; picks: Picks }) {
   const total = num(data.india.totalMatched)
   const { phoneOtp } = useSiteConfig().finder
   const [full, setFull] = useState<Full | null>(null)
@@ -120,7 +122,7 @@ export function FinderResults({ query, data }: { query: FinderQuery; data: Finde
       </h3>
       <ul className="records">
         {items.map((i) => (
-          <ResultCard key={i.college.slug} item={i} />
+          <ResultCard key={i.college.slug} item={i} picks={picks} />
         ))}
       </ul>
       {gated && (
@@ -227,7 +229,7 @@ const FIT = {
 
 const OWNERSHIP = { GOVERNMENT: 'Government', PRIVATE: 'Private', DEEMED: 'Deemed university', TRUST: 'Trust' } as const
 
-function ResultCard({ item }: { item: FinderItem }) {
+function ResultCard({ item, picks }: { item: FinderItem; picks: Picks }) {
   const { college: c, compared, fit } = item
   const place = [
     [c.city, c.state?.name].filter(Boolean).join(', '),
@@ -272,6 +274,7 @@ function ResultCard({ item }: { item: FinderItem }) {
       </dl>
       <div className="actions">
         <MenuLink className="btn btn-secondary" item={collegeLink(c, 'Details')} aria-label={`Details: ${c.name}`} />
+        <PickBox picks={picks} college={c} />
       </div>
     </li>
   )
