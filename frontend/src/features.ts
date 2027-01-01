@@ -10,5 +10,5 @@
 /** The "Request a call back" form in TalkToCounsellor (POST /enquiries, sent from the browser). */
 export const CALLBACK_FORM_LIVE = true
 
-/** "Add to compare" and "Compare with similar colleges" on college pages. Turn on when /compare exists. */
-export const COMPARE_LIVE = false
+/** "Add to compare" and "Compare with similar colleges" on college pages. Off hides them. */
+export const COMPARE_LIVE = true

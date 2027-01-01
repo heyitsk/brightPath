@@ -1,5 +1,6 @@
 import { COMPARE_LIVE } from '../../features'
 import type { ClosingRanks as Ranks, ClosingRanksQuery, CollegePage, IndiaCollegePage } from '../../data/colleges'
+import { compareHref } from '../compare/compare'
 import { Icon } from '../Icon'
 import { MenuLink } from '../site/MenuLink'
 import { usePlaceLink } from '../site/config'
@@ -202,7 +203,7 @@ function Header({ college }: Props) {
           </a>
           {/* Shown once the compare page exists (COMPARE_LIVE in features.ts). */}
           {COMPARE_LIVE && (
-            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: '/compare', published: COMPARE_LIVE }}>
+            <MenuLink className="btn btn-light btn-block" item={{ label: 'Add to compare', href: compareHref([college.slug]), published: COMPARE_LIVE }}>
               <Icon name="scale" /> Add to compare
             </MenuLink>
           )}

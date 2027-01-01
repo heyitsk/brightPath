@@ -14,7 +14,8 @@ export type Fee = NonNullable<CollegePage['fee']>
 /** The title of the college's fee notice among its sources, if it has one. */
 export const feeSourceTitle = (c: CollegePage): string | null => c.sources.find((s) => s.purpose === 'FEE_NOTICE')?.title ?? null
 
-const OWNERSHIP = {
+/** Type of college in plain words, by kind of college. */
+export const OWNERSHIP = {
   INDIA: { GOVERNMENT: 'Government', PRIVATE: 'Private', DEEMED: 'Deemed university', TRUST: 'Trust' },
   ABROAD: { GOVERNMENT: 'Public university', PRIVATE: 'Private university', DEEMED: 'Deemed university', TRUST: 'Trust' },
 } as const
