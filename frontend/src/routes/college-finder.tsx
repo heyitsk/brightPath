@@ -3,6 +3,8 @@ import { apiFor, unwrap } from '../api/client.server'
 import { safeCall } from '../api/errors'
 import type { components } from '../api/schema'
 import { siteConfigContext } from '../api/site-config.server'
+import { PickBar } from '../components/compare/picks'
+import { usePicks } from '../components/compare/use-picks'
 import { checkQuery, enquiryContext, PATH, readQuery, toBody, type FieldErrors, type FinderResponse } from '../components/finder/finder'
 import { FinderForm } from '../components/finder/FinderForm'
 import { FinderResults } from '../components/finder/FinderResults'
@@ -68,6 +70,7 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
 export default function CollegeFinder({ loaderData }: Route.ComponentProps) {
   const { query, states, errors, result, problem } = loaderData
   const navigation = useNavigation()
+  const picks = usePicks()
   const busy = navigation.state === 'loading' && navigation.location.pathname === PATH
   // A new search starts the form and the results afresh; back and forward fill the form in again.
   const key = JSON.stringify(query)
@@ -94,7 +97,7 @@ export default function CollegeFinder({ loaderData }: Route.ComponentProps) {
             </p>
           )}
           {result ? (
-            <FinderResults key={key} query={query} data={result} />
+            <FinderResults key={key} query={query} data={result} picks={picks} />
           ) : problem ? (
             <div className="callout" role="alert" style={{ margin: 0 }}>
               <h3>We could not search</h3>
@@ -106,6 +109,7 @@ export default function CollegeFinder({ loaderData }: Route.ComponentProps) {
               <p>Enter your NEET score or All-India Rank, category and home state, then press Find colleges.</p>
             </div>
           )}
+          <PickBar picks={picks} category={query.category} />
         </div>
       </div>
       {/* With locked results the unlock form is on the page instead (the two share their field ids). */}

@@ -1,6 +1,6 @@
 # Compare page: plan
 
-*2027-01-01. Branch `feat/frontend-compare`. **The page is built (steps 1 to 3); both decisions below were accepted by the owner.** Ticking colleges in the Finder and college list is the next PR.*
+*2027-01-01. Branch `feat/frontend-compare`. **The page is built (steps 1 to 3); both decisions below were accepted by the owner.** Ticking colleges in the College Finder and the college list is built too (second PR, D-302).*
 
 ## Goal
 A student puts 2 or 3 colleges side by side (Indian, foreign or mixed), sees what differs, and can share the link or ask a counsellor about them.

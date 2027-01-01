@@ -5,6 +5,8 @@ import { siteConfigContext } from '../api/site-config.server'
 import { Icon } from '../components/Icon'
 import { CollegeRecord } from '../components/college/CollegeRecord'
 import { COLLEGE_TYPES as TYPES, collegeTypeCounts } from '../components/college/college-data'
+import { PickBar, PickBox } from '../components/compare/picks'
+import { usePicks } from '../components/compare/use-picks'
 import { Crumbs } from '../components/shared/Crumbs'
 import { Estimate } from '../components/shared/Estimate'
 import { formatNumber } from '../components/shared/format'
@@ -187,6 +189,7 @@ const collegeWord = (n: number) => (n === 1 ? 'college' : 'colleges')
 
 export default function Colleges({ loaderData }: Route.ComponentProps) {
   const { filters, filtered, colleges, total, allTotal, page, pages, countries, states, types, heading } = loaderData
+  const picks = usePicks()
   return (
     <>
       <div className="wrap">
@@ -218,7 +221,7 @@ export default function Colleges({ loaderData }: Route.ComponentProps) {
           {colleges.length > 0 ? (
             <ul className="records">
               {colleges.map((c) => (
-                <CollegeRecord key={c.slug} c={c} />
+                <CollegeRecord key={c.slug} c={c} pick={<PickBox picks={picks} college={c} />} />
               ))}
             </ul>
           ) : (
@@ -230,6 +233,7 @@ export default function Colleges({ loaderData }: Route.ComponentProps) {
             </div>
           )}
           {pages > 1 && <Pager filters={filters} page={page} pages={pages} />}
+          <PickBar picks={picks} />
         </div>
       </div>
       {/* The API has no source of its own for this list; the enquiry's page URL tells it from a college page. */}
